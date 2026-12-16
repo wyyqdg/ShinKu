@@ -143,6 +143,7 @@ fun TranslationOptionsContent(
     onOpenGlossary: (() -> Unit)? = null,
     onShowOlderTranslations: (() -> Unit)? = null,
 ) {
+    val languageLabel = localizedLanguageLabel(targetLanguage)
     var confirmClear by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -213,7 +214,7 @@ fun TranslationOptionsContent(
         OptionRow(
             icon = Icons.Outlined.AutoAwesomeMotion,
             title = stringResource(MR.strings.shinku_pre_translate_chapter),
-            subtitle = stringResource(MR.strings.shinku_pre_translate_chapter_subtitle_pages, totalPages, targetLanguage),
+            subtitle = stringResource(MR.strings.shinku_pre_translate_chapter_subtitle_pages, totalPages, languageLabel),
             iconTint = MaterialTheme.colorScheme.tertiary,
             onClick = {
                 onDismissRequest()
@@ -224,7 +225,7 @@ fun TranslationOptionsContent(
         OptionRow(
             icon = Icons.Outlined.Language,
             title = stringResource(MR.strings.shinku_translation_languages_title),
-            subtitle = stringResource(MR.strings.shinku_translation_target_format, targetLanguage),
+            subtitle = stringResource(MR.strings.shinku_translation_target_format, languageLabel),
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = {
                 onDismissRequest()

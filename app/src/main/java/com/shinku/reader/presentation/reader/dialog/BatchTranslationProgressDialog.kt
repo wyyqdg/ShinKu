@@ -54,6 +54,7 @@ fun BatchTranslationProgressDialog(
     onRunInBackground: (() -> Unit)?,
     onCancel: () -> Unit,
 ) {
+    val languageLabel = localizedLanguageLabel(targetLanguage)
     val progress = if (totalPages > 0) {
         (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -96,7 +97,7 @@ fun BatchTranslationProgressDialog(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = stringResource(MR.strings.shinku_translating_into, targetLanguage.uppercase()),
+                        text = stringResource(MR.strings.shinku_translating_into, languageLabel),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -163,7 +164,7 @@ fun BatchTranslationProgressDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             SanctuaryOverlineBadge(
-                                text = targetLanguage.uppercase(),
+                                text = languageLabel.uppercase(),
                                 compact = true,
                                 color = MaterialTheme.colorScheme.secondary,
                             )

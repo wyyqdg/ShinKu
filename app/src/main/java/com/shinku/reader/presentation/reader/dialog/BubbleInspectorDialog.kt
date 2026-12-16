@@ -47,6 +47,7 @@ fun BubbleInspectorDialog(
     onDismissRequest: () -> Unit,
     onRetranslatePage: () -> Unit,
 ) {
+    val languageLabel = localizedLanguageLabel(targetLanguage)
     var selectedIndex by rememberSaveable(pageNumber, targetLanguage) { mutableIntStateOf(0) }
     val index = selectedIndex.coerceIn(0, blocks.lastIndex.coerceAtLeast(0))
     val context = LocalContext.current
@@ -60,7 +61,7 @@ fun BubbleInspectorDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(MR.strings.reader_inspect_bubble), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(MR.strings.reader_inspect_page, pageNumber, targetLanguage), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(MR.strings.reader_inspect_page, pageNumber, languageLabel), style = MaterialTheme.typography.bodySmall)
             }
         },
         text = {

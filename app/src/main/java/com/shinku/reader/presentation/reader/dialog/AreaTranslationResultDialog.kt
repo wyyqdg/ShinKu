@@ -59,6 +59,7 @@ fun AreaTranslationResultDialog(
     onSelectAnotherArea: () -> Unit,
     onApplyOverlay: (() -> Unit)? = null,
 ) {
+    val languageLabel = localizedLanguageLabel(targetLanguage)
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
@@ -144,7 +145,7 @@ fun AreaTranslationResultDialog(
                         ) {
                             Box(Modifier.weight(1f)) {
                                 SanctuaryOverlineBadge(
-                                    text = stringResource(MR.strings.shinku_translation_badge_format, targetLanguage),
+                                    text = stringResource(MR.strings.shinku_translation_badge_format, languageLabel),
                                     compact = true,
                                 )
                             }

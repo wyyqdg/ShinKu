@@ -273,7 +273,8 @@ class ReaderActivity : BaseActivity() {
             lifecycleScope.launchNonCancellable {
                 val initResult = viewModel.init(manga, chapter/* SY --> */, page/* SY <-- */)
                 if (!initResult.getOrDefault(false)) {
-                    val exception = initResult.exceptionOrNull() ?: IllegalStateException("Unknown err")
+                    val exception = initResult.exceptionOrNull()
+                        ?: IllegalStateException(stringResource(MR.strings.unknown_error))
                     withUIContext {
                         setInitialChapterError(exception)
                     }
@@ -366,13 +367,9 @@ class ReaderActivity : BaseActivity() {
 
                     is ReaderViewModel.Event.ShowSnackbar -> {
                         lifecycleScope.launch {
-                            val msg = stringResource(event.stringRes)
+                            val msg = stringResource(event.stringRes, *event.args.toTypedArray())
                             toast(msg)
                         }
-                    }
-
-                    is ReaderViewModel.Event.ShowToast -> {
-                        toast(event.message)
                     }
                 }
             }

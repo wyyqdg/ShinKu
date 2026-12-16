@@ -14,6 +14,7 @@ import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.preference.toggle
 import com.shinku.reader.core.common.storage.UniFileTempFileManager
 import com.shinku.reader.core.common.util.lang.launchIO
@@ -189,6 +190,8 @@ class ReaderViewModel(
     private val eventChannel = Channel<Event>()
     val eventFlow = eventChannel.receiveAsFlow()
 
+    private fun localized(resource: StringResource, vararg args: Any): String = app.stringResource(resource, *args)
+
     /**
      * The manga loaded in the reader. It can be null when instantiated for a short time.
      */
@@ -257,7 +260,7 @@ class ReaderViewModel(
         // SY <--
 
         val selectedChapter = chapters.find { it.id == chapterId }
-            ?: error("Requested chapter of id $chapterId not found in chapter list")
+            ?: error(localized(MR.strings.chapter_not_found))
 
         val chaptersForReader = when {
             (readerPreferences.skipRead().get() || readerPreferences.skipFiltered().get()) -> {
@@ -1616,9 +1619,9 @@ class ReaderViewModel(
         manga: Manga,
     ): Uri {
         val stream1 = page1.stream!!
-        ImageUtil.findImageType(stream1) ?: throw Exception("Not an image")
+        ImageUtil.findImageType(stream1) ?: throw Exception(localized(MR.strings.shinku_not_an_image))
         val stream2 = page2.stream!!
-        ImageUtil.findImageType(stream2) ?: throw Exception("Not an image")
+        ImageUtil.findImageType(stream2) ?: throw Exception(localized(MR.strings.shinku_not_an_image))
         val imageBitmap = ImageDecoder.newInstance(stream1())?.decode()!!
         val imageBitmap2 = ImageDecoder.newInstance(stream2())?.decode()!!
 
@@ -1728,7 +1731,7 @@ class ReaderViewModel(
                 pages.forEach { it.showTranslation = false }
                 shinkuPreferences.liveTranslation().set(false)
                 eventChannel.trySend(Event.UpdateAllTranslations)
-                eventChannel.trySend(Event.ShowToast("Translation overlay hidden"))
+                eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_translation_overlay_hidden))
             } else {
                 // Master Enable: Show overlay across ALL translated pages in the chapter
                 shinkuPreferences.liveTranslation().set(true)
@@ -1747,7 +1750,7 @@ class ReaderViewModel(
 
                 if (hasAnyTranslation) {
                     eventChannel.trySend(Event.UpdateAllTranslations)
-                    eventChannel.trySend(Event.ShowToast("Translation overlay restored"))
+                    eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_translation_overlay_restored))
                 } else if (batchTranslationJob?.isActive != true) {
                     // If not yet translated, translate the current active page immediately
                     onTranslation()
@@ -1762,12 +1765,12 @@ class ReaderViewModel(
             ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.pager.PagerViewer)?.currentPage as? ReaderPage
             ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer)?.currentPage as? ReaderPage
             ?: run {
-                eventChannel.trySend(Event.ShowToast("No active page selected"))
+                eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_no_active_page_selected))
                 return
             }
 
         if (page.status != Page.State.Ready) {
-            eventChannel.trySend(Event.ShowToast("Page is still loading..."))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_page_still_loading))
             return
         }
 
@@ -1781,7 +1784,7 @@ class ReaderViewModel(
                 null
             }
         } ?: run {
-            eventChannel.trySend(Event.ShowToast("Page image not available for translation"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_page_image_not_available_translation))
             return
         }
 
@@ -1790,7 +1793,7 @@ class ReaderViewModel(
         if (!forceRefresh && page.showTranslation) {
             page.showTranslation = false
             eventChannel.trySend(Event.TranslationOverlayReady(page))
-            eventChannel.trySend(Event.ShowToast("Translation overlay hidden"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_translation_overlay_hidden))
             return
         }
 
@@ -1819,12 +1822,20 @@ class ReaderViewModel(
                         return@launchIO
                     }
                 }
-                val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: throw Exception("Failed to decode image")
+                val bitmap = ImageDecoder.newInstance(stream())?.decode()
+                    ?: throw Exception(localized(MR.strings.shinku_failed_decode_image))
                 val (key, translatedBlocks) = translateBitmap(bitmap, profile)
 
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (translatedBlocks.isEmpty()) {
-                    mutableState.update { it.copy(dialog = Dialog.AiInsight("Translation", "No text detected on page.")) }
+                    mutableState.update {
+                        it.copy(
+                            dialog = Dialog.AiInsight(
+                                localized(MR.strings.translation_result),
+                                localized(MR.strings.shinku_no_text_detected_on_page),
+                            ),
+                        )
+                    }
                     return@launchIO
                 }
 
@@ -1834,14 +1845,30 @@ class ReaderViewModel(
 
                 mutableState.update { it.copy(dialog = null) } // Close loading dialog
                 eventChannel.send(Event.TranslationOverlayReady(page))
-                eventChannel.send(Event.ShowToast("Live Translation active (${translatedBlocks.size} blocks)"))
+                eventChannel.send(
+                    Event.ShowSnackbar(MR.strings.shinku_live_translation_active, listOf(translatedBlocks.size)),
+                )
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: ReaderTranslationFailure) {
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Translation failed • Original text", e.originalText)) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_translation_failed_original_text),
+                            e.originalText,
+                        ),
+                    )
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Translation Error", e.message ?: "Unknown error")) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_translation_error),
+                            localized(MR.strings.shinku_translation_error_message),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -2013,17 +2040,17 @@ class ReaderViewModel(
 
     fun startBatchChapterTranslation(targetChapter: ReaderChapter? = null) {
         val chapter = targetChapter ?: state.value.currentChapter ?: run {
-            eventChannel.trySend(Event.ShowToast("No active chapter"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_no_active_chapter))
             return
         }
         val pages = chapter.pages ?: run {
-            eventChannel.trySend(Event.ShowToast("Chapter pages not ready"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_chapter_pages_not_ready))
             return
         }
 
         val chapterId = chapter.chapter.id ?: 0L
         if (chapterId <= 0L) {
-            eventChannel.trySend(Event.ShowToast("Chapter ID invalid"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_chapter_id_invalid))
             return
         }
 
@@ -2036,8 +2063,8 @@ class ReaderViewModel(
             mutableState.update {
                 it.copy(
                     dialog = Dialog.AiInsight(
-                        "AI API Key Required",
-                        "Please configure your AI Provider API Key in Settings > ShinKu AI & Engines, or select 'Standard ML Kit' for free on-device translation.",
+                        localized(MR.strings.shinku_ai_key_required_title),
+                        localized(MR.strings.shinku_ai_key_required_batch),
                     ),
                 )
             }
@@ -2141,7 +2168,9 @@ class ReaderViewModel(
                     dialog = if (it.dialog is Dialog.BatchTranslation) null else it.dialog,
                 )
             }
-            eventChannel.send(Event.ShowToast("Chapter translation complete ($translatedCount pages translated)"))
+            eventChannel.send(
+                Event.ShowSnackbar(MR.strings.shinku_chapter_translation_complete, listOf(translatedCount)),
+            )
         }
     }
 
@@ -2154,7 +2183,7 @@ class ReaderViewModel(
                 dialog = if (it.dialog is Dialog.BatchTranslation) null else it.dialog,
             )
         }
-        eventChannel.trySend(Event.ShowToast("Chapter translation cancelled"))
+        eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_chapter_translation_cancelled))
     }
 
     fun showBatchTranslationProgress() {
@@ -2183,7 +2212,7 @@ class ReaderViewModel(
                 }
                 eventChannel.trySend(Event.UpdateAllTranslations)
             }
-            eventChannel.trySend(Event.ShowToast("Chapter translation cleared"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_chapter_translation_cleared))
         }
     }
 
@@ -2422,12 +2451,12 @@ class ReaderViewModel(
 
     fun onFootnotes() {
         val page = (state.value.dialog as? Dialog.PageActions)?.page ?: return
-        performAiAction(page, "Interactive Footnotes") { text ->
+        performAiAction(page, localized(MR.strings.action_interactive_footnotes)) { text ->
             val apiKey = shinkuPreferences.geminiApiKey().get().trim()
             val model = shinkuPreferences.geminiModel().get()
             val activeEngine = aiEngineRegistry.getActiveEngine()
             if (!activeEngine.isAvailable && apiKey.isBlank()) {
-                "Please configure your AI API Key in Settings > ShinKu AI & Engines to enable Interactive Footnotes."
+                localized(MR.strings.shinku_ai_key_required_footnotes)
             } else {
                 geminiVibeSearch.explainFootnotes(text, apiKey, model) { destination, prompt ->
                     authorizeRemoteContext(destination, prompt, MR.strings.remote_ai_ocr_title)
@@ -2440,12 +2469,12 @@ class ReaderViewModel(
         val page = (state.value.dialog as? Dialog.PageActions)?.page ?: return
         val currentChapter = state.value.currentChapter
         val activeManga = currentChapter?.manga ?: manga
-        performAiAction(page, "Who's Here? • Lore Codex") { text ->
+        performAiAction(page, localized(MR.strings.shinku_ai_codex_title)) { text ->
             val apiKey = shinkuPreferences.geminiApiKey().get().trim()
             val model = shinkuPreferences.geminiModel().get()
             val activeEngine = aiEngineRegistry.getActiveEngine()
             if (!activeEngine.isAvailable && apiKey.isBlank()) {
-                "Please configure your AI API Key in Settings > ShinKu AI & Engines to enable the Spoiler-Safe Character & Lore Codex."
+                localized(MR.strings.shinku_ai_key_required_codex)
             } else {
                 geminiVibeSearch.explainCharacterAndLoreCodex(
                     text = text,
@@ -2468,7 +2497,7 @@ class ReaderViewModel(
             ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.pager.PagerViewer)?.currentPage as? ReaderPage
             ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer)?.currentPage as? ReaderPage
             ?: run {
-                eventChannel.trySend(Event.ShowToast("No active page selected"))
+                eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_no_active_page_selected))
                 return
             }
 
@@ -2486,16 +2515,23 @@ class ReaderViewModel(
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
                 val stream = getPageStream(page, chapter?.pageLoader)
-                    ?: throw Exception("Page image not available for OCR")
+                    ?: throw Exception(localized(MR.strings.shinku_page_image_not_available_ocr))
                 val bitmap = ImageDecoder.newInstance(stream())?.decode()
-                    ?: throw Exception("Failed to decode page image")
+                    ?: throw Exception(localized(MR.strings.shinku_failed_decode_page_image))
                 if (ImageUtil.isBlackOrBlank(bitmap)) {
-                    throw Exception("Decoded image content is blank")
+                    throw Exception(localized(MR.strings.shinku_decoded_image_blank))
                 }
                 mutableState.update { it.copy(dialog = Dialog.AreaOcr(page, bitmap)) }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Area OCR Error", e.message ?: "Failed to decode page")) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_area_ocr_error),
+                            localized(MR.strings.shinku_area_ocr_error_message),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -2591,7 +2627,7 @@ class ReaderViewModel(
 
         mutableState.update { it.copy(dialog = null) }
         eventChannel.trySend(Event.TranslationOverlayReady(page))
-        eventChannel.trySend(Event.ShowToast("Translation placed over selected area"))
+        eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_translation_placed_over_area))
     }
 
     private fun boundedTranslationArea(rect: android.graphics.Rect, width: Int, height: Int): android.graphics.Rect {
@@ -2631,7 +2667,7 @@ class ReaderViewModel(
         val height = bottom - top
 
         if (width <= 0 || height <= 0) {
-            eventChannel.trySend(Event.ShowToast("Invalid area selected"))
+            eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_invalid_area_selected))
             return
         }
 
@@ -2652,7 +2688,12 @@ class ReaderViewModel(
 
                 if (rawText.isBlank()) {
                     mutableState.update {
-                        it.copy(dialog = Dialog.AiInsight("Area Translation", "No text detected in selected area."))
+                        it.copy(
+                            dialog = Dialog.AiInsight(
+                                localized(MR.strings.shinku_area_translation_title),
+                                localized(MR.strings.shinku_area_translation_no_text),
+                            ),
+                        )
                     }
                     return@launchIO
                 }
@@ -2715,11 +2756,23 @@ class ReaderViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ReaderTranslationFailure) {
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Translation failed • Original text", e.originalText)) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_translation_failed_original_text),
+                            e.originalText,
+                        ),
+                    )
+                }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
                 mutableState.update {
-                    it.copy(dialog = Dialog.AiInsight("Translation Error", e.message ?: "Failed to translate area"))
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_translation_error),
+                            localized(MR.strings.shinku_area_translation_failed_message),
+                        ),
+                    )
                 }
             }
         }
@@ -2727,9 +2780,9 @@ class ReaderViewModel(
 
     fun onChapterRecap() {
         val currentChapter = state.value.currentChapter
-        val currentChapterName = currentChapter?.chapter?.name ?: "Current Chapter"
+        val currentChapterName = currentChapter?.chapter?.name ?: localized(MR.strings.reader_current_chapter)
         val activeManga = currentChapter?.manga ?: manga
-        val mangaTitle = activeManga?.title ?: "Unknown Series"
+        val mangaTitle = activeManga?.title ?: localized(MR.strings.shinku_unknown_series)
         val currentChapterId = currentChapter?.chapter?.id
 
         viewModelScope.launchIO {
@@ -2739,7 +2792,7 @@ class ReaderViewModel(
                 val model = shinkuPreferences.geminiModel().get()
                 val activeEngine = aiEngineRegistry.getActiveEngine()
                 val recap = if (!activeEngine.isAvailable && apiKey.isBlank()) {
-                    "Please configure your AI API Key in Settings > ShinKu AI & Engines to enable Story So Far Recaps."
+                    localized(MR.strings.shinku_ai_key_required_recap)
                 } else {
                     // Only take chapters strictly up to the chapter currently being read to prevent spoilers/skew
                     val currentIndex = if (currentChapterId != null) {
@@ -2772,12 +2825,26 @@ class ReaderViewModel(
                         },
                     )
                 }
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Story So Far • $currentChapterName", recap)) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_story_so_far_title, currentChapterName),
+                            recap,
+                        ),
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Recap Error", e.message ?: "Unknown error")) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_recap_error),
+                            localized(MR.strings.shinku_recap_error_message),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -2806,7 +2873,8 @@ class ReaderViewModel(
         viewModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
-                val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: throw Exception("Failed to decode image")
+                val bitmap = ImageDecoder.newInstance(stream())?.decode()
+                    ?: throw Exception(localized(MR.strings.shinku_failed_decode_image))
                 val ocrResults = textRecognitionInteractor.recognizeText(
                     bitmap,
                     shinkuPreferences.translationSourceLanguage().get(),
@@ -2814,7 +2882,11 @@ class ReaderViewModel(
                 val fullText = ocrResults.joinToString("\n") { it.text }
 
                 if (fullText.isBlank()) {
-                    mutableState.update { it.copy(dialog = Dialog.AiInsight(title, "No text detected on page.")) }
+                    mutableState.update {
+                        it.copy(
+                            dialog = Dialog.AiInsight(title, localized(MR.strings.shinku_no_text_detected_on_page)),
+                        )
+                    }
                     return@launchIO
                 }
 
@@ -2824,7 +2896,14 @@ class ReaderViewModel(
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                mutableState.update { it.copy(dialog = Dialog.AiInsight("Error", e.message ?: "Unknown error")) }
+                mutableState.update {
+                    it.copy(
+                        dialog = Dialog.AiInsight(
+                            localized(MR.strings.shinku_ai_error_title),
+                            localized(MR.strings.shinku_ai_request_failed),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -3035,7 +3114,6 @@ class ReaderViewModel(
             val secondPage: ReaderPage? = null, /* SY <-- */
         ) : Event
         data class CopyImage(val uri: Uri) : Event
-        data class ShowSnackbar(val stringRes: StringResource) : Event
-        data class ShowToast(val message: String) : Event
+        data class ShowSnackbar(val stringRes: StringResource, val args: List<Any> = emptyList()) : Event
     }
 }
