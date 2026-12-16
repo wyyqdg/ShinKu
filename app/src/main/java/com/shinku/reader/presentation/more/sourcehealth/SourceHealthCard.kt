@@ -24,12 +24,12 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.source.model.HealthProbeType
 import com.shinku.reader.domain.source.model.SourceHealthCategory
-import com.shinku.reader.domain.source.model.SourceHealthClassifier
 import com.shinku.reader.domain.source.model.SourceHealthStatus
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.Pill
@@ -39,6 +39,8 @@ import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
+import com.shinku.reader.util.i18n.localizedSourceError
+import com.shinku.reader.util.i18n.sourceHealthNextStep
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -48,6 +50,7 @@ internal fun SourceHealthItemCard(
     onTestSingleSource: ((Long) -> Unit)? = null,
     onCancelSingleSource: ((Long) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val health = item.health
     val hasCheck = health?.hasCheck == true
     val status = health?.effectiveStatus() ?: SourceHealthStatus.UNKNOWN
@@ -214,6 +217,7 @@ internal fun SourceHealthItemCard(
 
                 val lastError = health.lastError
                 if (!lastError.isNullOrBlank()) {
+                    val localizedError = context.localizedSourceError(lastError) ?: lastError
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -226,9 +230,9 @@ internal fun SourceHealthItemCard(
                         )
                         Text(
                             text = if (!health.isFailingNow && health.lastSuccess >= health.lastFailure) {
-                                stringResource(MR.strings.source_health_previous_failure, lastError)
+                                stringResource(MR.strings.source_health_previous_failure, localizedError)
                             } else {
-                                lastError
+                                localizedError
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = statusColor,
@@ -240,7 +244,7 @@ internal fun SourceHealthItemCard(
 
                 if (health.isFailingNow || category == SourceHealthCategory.OFFLINE) {
                     Text(
-                        text = SourceHealthClassifier.plainLanguageNextStep(
+                        text = context.sourceHealthNextStep(
                             category = category,
                             consecutiveFailures = health.effectiveConsecutiveFailures,
                             statusCode = health.lastStatusCode,

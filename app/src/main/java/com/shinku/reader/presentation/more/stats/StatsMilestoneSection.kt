@@ -211,7 +211,7 @@ internal fun MilestoneSection(
             title = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "${badge.tier.icon} ${badge.name}",
+                        text = "${badge.tier.icon} ${badgeDisplayName(badge)}",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
@@ -229,7 +229,7 @@ internal fun MilestoneSection(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    Text(text = badge.description, style = MaterialTheme.typography.bodyMedium)
+                    Text(text = badgeDisplayDescription(badge), style = MaterialTheme.typography.bodyMedium)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -242,7 +242,7 @@ internal fun MilestoneSection(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
                             )
-                            Text(text = badge.progressText, style = MaterialTheme.typography.labelSmall)
+                            Text(text = badgeDisplayProgress(badge), style = MaterialTheme.typography.labelSmall)
                         }
                         LinearProgressIndicator(
                             progress = { badge.progress },
@@ -253,7 +253,7 @@ internal fun MilestoneSection(
                     }
                     if (badge.hint.isNotBlank()) {
                         Text(
-                            text = "💡 ${badge.hint}",
+                            text = "💡 ${badgeDisplayHint(badge)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -380,13 +380,13 @@ private fun MilestoneCard(
             }
 
             Text(
-                text = badge.name,
+                text = badgeDisplayName(badge),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
 
             Text(
-                text = badge.description,
+                text = badgeDisplayDescription(badge),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.heightIn(min = 34.dp),
@@ -407,7 +407,7 @@ private fun MilestoneCard(
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = badge.progressText,
+                            text = badgeDisplayProgress(badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

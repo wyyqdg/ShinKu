@@ -46,6 +46,7 @@ import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.theme.sanctuaryShadow
 import com.shinku.reader.presentation.core.util.collectAsState
+import com.shinku.reader.presentation.more.stats.badgeDisplayName
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.text.NumberFormat
@@ -78,9 +79,7 @@ fun CommandProfileHeader(
     var showEditDialog by remember { mutableStateOf(false) }
 
     val defaultRankTitle = rankTitleForLevel(levelInfo.level)
-    val activeTitle = remember(equippedTitle, defaultRankTitle) {
-        equippedTitle.ifBlank { defaultRankTitle }
-    }
+    val activeTitle = if (equippedTitle.isBlank()) defaultRankTitle else badgeDisplayName(equippedTitle)
     val fallbackIdentityName = stringResource(MR.strings.shinku_reader_identity)
 
     if (showEditDialog) {

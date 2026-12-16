@@ -15,30 +15,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.source.model.HealthProbeType
 import com.shinku.reader.domain.source.model.SourceHealth
 import com.shinku.reader.domain.source.model.SourceHealthCategory
 import com.shinku.reader.domain.source.model.SourceHealthStatus
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.Pill
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.active
 import com.shinku.reader.presentation.core.theme.statusDegraded
 import com.shinku.reader.presentation.core.theme.statusExcellent
 import com.shinku.reader.presentation.core.theme.statusGood
 import com.shinku.reader.presentation.core.theme.statusWarning
 import com.shinku.reader.presentation.util.relativeTimeSpanString
+import com.shinku.reader.util.i18n.sourceHealthCategoryLabel
 
 @Composable
 internal fun ExtensionDimensionPill(status: ExtensionDimensionStatus) {
     val (label, container, content) = when (status) {
-        ExtensionDimensionStatus.LOADED -> Triple("Ext: Loaded", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        ExtensionDimensionStatus.UPDATE_AVAILABLE -> Triple("Ext: Update ready", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        ExtensionDimensionStatus.OBSOLETE -> Triple("Ext: Not in repos", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-        ExtensionDimensionStatus.UNTRUSTED -> Triple("Ext: Untrusted", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        ExtensionDimensionStatus.LOAD_FAILED -> Triple("Ext: Load failed", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        ExtensionDimensionStatus.NOT_INSTALLED -> Triple("Ext: Not installed", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        ExtensionDimensionStatus.UNKNOWN -> Triple("Ext: Unknown", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        ExtensionDimensionStatus.LOADED -> Triple(stringResource(MR.strings.shinku_ext_dim_loaded), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        ExtensionDimensionStatus.UPDATE_AVAILABLE -> Triple(stringResource(MR.strings.shinku_ext_dim_update_ready), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
+        ExtensionDimensionStatus.OBSOLETE -> Triple(stringResource(MR.strings.shinku_ext_dim_obsolete), MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
+        ExtensionDimensionStatus.UNTRUSTED -> Triple(stringResource(MR.strings.shinku_ext_dim_untrusted), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        ExtensionDimensionStatus.LOAD_FAILED -> Triple(stringResource(MR.strings.shinku_ext_dim_load_failed), MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        ExtensionDimensionStatus.NOT_INSTALLED -> Triple(stringResource(MR.strings.shinku_ext_dim_not_installed), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+        ExtensionDimensionStatus.UNKNOWN -> Triple(stringResource(MR.strings.shinku_ext_dim_unknown), MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Pill(text = label, color = container, contentColor = content, style = MaterialTheme.typography.labelSmall)
 }
@@ -46,61 +50,57 @@ internal fun ExtensionDimensionPill(status: ExtensionDimensionStatus) {
 @Composable
 internal fun statusPresentation(status: SourceHealthStatus, health: SourceHealth?): Pair<String, Color> {
     return when (status) {
-        SourceHealthStatus.UNKNOWN -> "NOT CHECKED" to MaterialTheme.colorScheme.outline
+        SourceHealthStatus.UNKNOWN -> stringResource(MR.strings.shinku_health_status_not_checked) to MaterialTheme.colorScheme.outline
         SourceHealthStatus.HEALTHY -> if ((health?.performanceScore ?: 0) >= 95) {
-            "EXCELLENT" to MaterialTheme.colorScheme.statusExcellent
+            stringResource(MR.strings.shinku_health_status_excellent) to MaterialTheme.colorScheme.statusExcellent
         } else {
-            "STABLE" to MaterialTheme.colorScheme.statusGood
+            stringResource(MR.strings.shinku_health_status_stable) to MaterialTheme.colorScheme.statusGood
         }
-        SourceHealthStatus.STALE -> "STALE CHECK" to MaterialTheme.colorScheme.statusWarning
-        SourceHealthStatus.DEGRADED -> "DEGRADED" to MaterialTheme.colorScheme.statusWarning
-        SourceHealthStatus.UNREACHABLE -> "UNREACHABLE" to MaterialTheme.colorScheme.statusDegraded
-        SourceHealthStatus.SUSPECTED_DEAD -> "LIKELY DEAD (3+)" to MaterialTheme.colorScheme.error
+        SourceHealthStatus.STALE -> stringResource(MR.strings.shinku_health_status_stale) to MaterialTheme.colorScheme.statusWarning
+        SourceHealthStatus.DEGRADED -> stringResource(MR.strings.shinku_health_status_degraded) to MaterialTheme.colorScheme.statusWarning
+        SourceHealthStatus.UNREACHABLE -> stringResource(MR.strings.shinku_health_status_unreachable) to MaterialTheme.colorScheme.statusDegraded
+        SourceHealthStatus.SUSPECTED_DEAD -> stringResource(MR.strings.shinku_health_status_likely_dead) to MaterialTheme.colorScheme.error
     }
 }
 
 @Composable
 internal fun buildLastCheckLine(health: SourceHealth?, hasCheck: Boolean): String {
-    if (health == null || !hasCheck) return "Not checked yet"
+    if (health == null || !hasCheck) return stringResource(MR.strings.shinku_health_not_checked_yet)
     val checkedAt = health.effectiveLastChecked
-    val whenStr = if (checkedAt > 0L) relativeTimeSpanString(checkedAt) else "Unknown time"
-    val staleSuffix = if (health.isStale()) " · Stale" else ""
+    val whenStr = if (checkedAt > 0L) relativeTimeSpanString(checkedAt) else stringResource(MR.strings.shinku_health_unknown_time)
+    val staleSuffix = if (health.isStale()) stringResource(MR.strings.shinku_health_stale_suffix) else ""
     return when {
-        health.effectiveCategory == SourceHealthCategory.OFFLINE -> "Device offline during probe ($whenStr)"
-        health.isFailingNow -> "Last check failed ($whenStr)$staleSuffix"
+        health.effectiveCategory == SourceHealthCategory.OFFLINE ->
+            stringResource(MR.strings.shinku_health_offline_probe, whenStr)
+        health.isFailingNow ->
+            stringResource(MR.strings.shinku_health_last_failed, whenStr, staleSuffix)
         else -> {
-            val latencyStr = if (health.avgLatency > 0L) " · ${health.avgLatency}ms" else ""
-            "Last check succeeded ($whenStr)$latencyStr$staleSuffix"
+            val latencyStr = if (health.avgLatency > 0L) {
+                stringResource(MR.strings.shinku_health_latency_format, health.avgLatency)
+            } else {
+                ""
+            }
+            stringResource(MR.strings.shinku_health_last_succeeded, whenStr, latencyStr, staleSuffix)
         }
     }
 }
 
-internal fun categoryLabel(category: SourceHealthCategory, statusCode: Int?): String = when (category) {
-    SourceHealthCategory.DNS_FAILURE -> "DNS failure"
-    SourceHealthCategory.CONNECT_TIMEOUT -> "Connect timeout"
-    SourceHealthCategory.READ_TIMEOUT -> "Read timeout"
-    SourceHealthCategory.TLS_ERROR -> "TLS error"
-    SourceHealthCategory.HTTP_UNAUTHORIZED -> "HTTP ${statusCode ?: 401} Auth"
-    SourceHealthCategory.HTTP_FORBIDDEN -> "HTTP ${statusCode ?: 403} Forbidden"
-    SourceHealthCategory.CLOUDFLARE_BLOCKED -> "Cloudflare ${statusCode ?: 403}"
-    SourceHealthCategory.HTTP_NOT_FOUND -> "HTTP ${statusCode ?: 404} Not found"
-    SourceHealthCategory.HTTP_RATE_LIMITED -> "HTTP 429 Rate limit"
-    SourceHealthCategory.HTTP_SERVER_ERROR -> "HTTP ${statusCode ?: 500} Server"
-    SourceHealthCategory.HTTP_REDIRECT_BLOCKED -> "HTTP ${statusCode ?: 302} Redirect"
-    SourceHealthCategory.REPO_INDEX_INVALID -> "Repo index invalid"
-    SourceHealthCategory.EXTENSION_UNAVAILABLE -> "Extension unavailable"
-    SourceHealthCategory.PARSER_ERROR -> "Parser error"
-    SourceHealthCategory.OFFLINE -> "Device offline"
-    SourceHealthCategory.HEALTHY -> "Healthy"
-    SourceHealthCategory.UNKNOWN -> "Insufficient evidence"
+@Composable
+internal fun categoryLabel(category: SourceHealthCategory, statusCode: Int?): String {
+    return LocalContext.current.sourceHealthCategoryLabel(category, statusCode)
 }
 
-internal fun probeTypeLabel(type: HealthProbeType): String = when (type) {
-    HealthProbeType.BASE_URL_GET -> "Base URL check"
-    HealthProbeType.REPO_INDEX_FETCH -> "Repo index"
-    HealthProbeType.EXTENSION_LOAD -> "Extension load"
-    HealthProbeType.SOURCE_OPERATION -> "Library update"
-    HealthProbeType.UNKNOWN -> "Unclassified check"
+@Composable
+internal fun probeTypeLabel(type: HealthProbeType): String {
+    return stringResource(
+        when (type) {
+            HealthProbeType.BASE_URL_GET -> MR.strings.shinku_probe_base_url
+            HealthProbeType.REPO_INDEX_FETCH -> MR.strings.shinku_probe_repo_index
+            HealthProbeType.EXTENSION_LOAD -> MR.strings.shinku_probe_extension_load
+            HealthProbeType.SOURCE_OPERATION -> MR.strings.shinku_probe_source_operation
+            HealthProbeType.UNKNOWN -> MR.strings.shinku_probe_unknown
+        },
+    )
 }
 
 @Composable

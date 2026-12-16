@@ -46,6 +46,7 @@ import com.shinku.reader.presentation.more.settings.Preference
 import com.shinku.reader.presentation.more.settings.screen.appearance.AppLanguageScreen
 import com.shinku.reader.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import com.shinku.reader.presentation.more.settings.widget.AppThemePreferenceWidget
+import com.shinku.reader.presentation.more.stats.badgeDisplayName
 import com.shinku.reader.ui.browse.migration.dead.DeadSourceScannerScreen
 import com.shinku.reader.ui.browse.migration.failed.FailedUpdatesMigrationScreen
 import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
@@ -534,7 +535,14 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         "Spanish" to stringResource(MR.strings.lang_spanish),
                         "French" to stringResource(MR.strings.lang_french),
                         "German" to stringResource(MR.strings.lang_german),
+                        "Portuguese" to stringResource(MR.strings.lang_portuguese),
                         "Italian" to stringResource(MR.strings.lang_italian),
+                        "Russian" to stringResource(MR.strings.lang_russian),
+                        "Indonesian" to stringResource(MR.strings.lang_indonesian),
+                        "Vietnamese" to stringResource(MR.strings.lang_vietnamese),
+                        "Thai" to stringResource(MR.strings.lang_thai),
+                        "Tagalog" to stringResource(MR.strings.lang_tagalog),
+                        "Arabic" to stringResource(MR.strings.lang_arabic),
                     ),
                 ),
                 Preference.PreferenceItem.ListPreference(
@@ -543,6 +551,10 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     subtitle = stringResource(MR.strings.shinku_translation_target_language_summary),
                     entries = persistentMapOf(
                         "English" to stringResource(MR.strings.lang_english),
+                        "Japanese" to stringResource(MR.strings.lang_japanese),
+                        "Chinese (Simplified)" to stringResource(MR.strings.lang_chinese_simplified),
+                        "Chinese (Traditional)" to stringResource(MR.strings.lang_chinese_traditional),
+                        "Korean" to stringResource(MR.strings.lang_korean),
                         "Spanish" to stringResource(MR.strings.lang_spanish),
                         "French" to stringResource(MR.strings.lang_french),
                         "German" to stringResource(MR.strings.lang_german),
@@ -550,6 +562,8 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         "Italian" to stringResource(MR.strings.lang_italian),
                         "Russian" to stringResource(MR.strings.lang_russian),
                         "Indonesian" to stringResource(MR.strings.lang_indonesian),
+                        "Vietnamese" to stringResource(MR.strings.lang_vietnamese),
+                        "Thai" to stringResource(MR.strings.lang_thai),
                         "Tagalog" to stringResource(MR.strings.lang_tagalog),
                         "Arabic" to stringResource(MR.strings.lang_arabic),
                     ),
@@ -883,7 +897,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
             append(nickname.ifBlank { defaultReaderName })
             if (equippedTitle.isNotBlank()) {
                 append(" • ")
-                append(equippedTitle)
+                append(badgeDisplayName(equippedTitle))
             }
             append(stringResource(MR.strings.shinku_identity_customize_hint))
         }

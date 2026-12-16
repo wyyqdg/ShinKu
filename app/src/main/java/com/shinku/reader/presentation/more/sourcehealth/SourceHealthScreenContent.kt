@@ -19,6 +19,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.data.diagnostics.LiveHealthScanState
@@ -35,6 +36,8 @@ import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.theme.statusExcellent
 import com.shinku.reader.presentation.core.theme.statusWarning
+import com.shinku.reader.util.i18n.diagnosticPhaseLabel
+import com.shinku.reader.util.i18n.repositoryCheckSummary
 
 @Composable
 fun SourceHealthScreenContent(
@@ -137,6 +140,7 @@ private fun LiveScanProgressCard(
     onCancelScan: (() -> Unit)?,
     onRetryScan: (() -> Unit)?,
 ) {
+    val context = LocalContext.current
     val progress = if (liveScan.totalCount > 0) {
         liveScan.completedCount.toFloat() / liveScan.totalCount.toFloat()
     } else {
@@ -190,7 +194,7 @@ private fun LiveScanProgressCard(
             val detailText = when {
                 liveScan.isRunning -> buildString {
                     append("${liveScan.completedCount} / ${liveScan.totalCount}")
-                    append(" · ${liveScan.currentPhase.name}")
+                    append(" · ${context.diagnosticPhaseLabel(liveScan.currentPhase)}")
                     liveScan.currentTargetName?.let { append(" · $it") }
                 }
                 liveScan.isCancelled -> stringResource(
@@ -230,6 +234,7 @@ private fun LiveScanProgressCard(
 
 @Composable
 private fun RepositoryHealthSummaryCard(repoChecks: List<RepositoryHealthCheck>) {
+    val context = LocalContext.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = SanctuaryShapes.deckCard,
@@ -254,7 +259,7 @@ private fun RepositoryHealthSummaryCard(repoChecks: List<RepositoryHealthCheck>)
                     DiagnosticCheckStatus.NOT_CHECKED -> MaterialTheme.colorScheme.outline
                 }
                 Text(
-                    text = "${repo.repoName} (${repo.repoHost}): ${repo.summary}",
+                    text = "${repo.repoName} (${repo.repoHost}): ${context.repositoryCheckSummary(repo)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = color,
                 )

@@ -240,6 +240,8 @@ fun ReaderTranslationLanguageDialog(
         "Indonesian" to stringResource(MR.strings.lang_indonesian),
         "Vietnamese" to stringResource(MR.strings.lang_vietnamese),
         "Thai" to stringResource(MR.strings.lang_thai),
+        "Tagalog" to stringResource(MR.strings.lang_tagalog),
+        "Arabic" to stringResource(MR.strings.lang_arabic),
     )
 
     val targetLanguages = listOf(

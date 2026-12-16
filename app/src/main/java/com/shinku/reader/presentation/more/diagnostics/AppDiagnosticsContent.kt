@@ -23,6 +23,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.diagnostics.AppDiagnosticsReport
@@ -40,6 +41,7 @@ import com.shinku.reader.presentation.core.theme.statusExcellent
 import com.shinku.reader.presentation.core.theme.statusWarning
 import com.shinku.reader.presentation.util.relativeTimeSpanString
 import com.shinku.reader.ui.diagnostics.AppDiagnosticsUiState
+import com.shinku.reader.util.i18n.diagnosticSectionTitle
 
 @Composable
 fun AppDiagnosticsContent(
@@ -273,6 +275,7 @@ private fun DiagnosticCheckCard(
     includedInExport: Boolean,
     onToggleInclude: () -> Unit,
 ) {
+    val context = LocalContext.current
     val (statusLabel, statusColor) = when (check.status) {
         DiagnosticCheckStatus.OK -> stringResource(MR.strings.shinku_diag_status_ok) to MaterialTheme.colorScheme.statusExcellent
         DiagnosticCheckStatus.WARNING -> stringResource(MR.strings.shinku_diag_status_warning) to MaterialTheme.colorScheme.statusWarning
@@ -304,7 +307,7 @@ private fun DiagnosticCheckCard(
                         color = statusColor,
                     )
                     Text(
-                        text = check.title,
+                        text = context.diagnosticSectionTitle(check.id),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,

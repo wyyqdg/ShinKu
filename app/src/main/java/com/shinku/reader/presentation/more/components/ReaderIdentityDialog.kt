@@ -56,6 +56,7 @@ import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.util.collectAsState
+import com.shinku.reader.presentation.more.stats.badgeDisplayName
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -278,7 +279,7 @@ fun ReaderIdentityDialog(
                                     selected = tempTitle == badgeTitle,
                                     onClick = { tempTitle = badgeTitle },
                                     shape = SanctuaryShapes.pill,
-                                    label = { Text(badgeTitle, maxLines = 1) },
+                                    label = { Text(badgeDisplayName(badgeTitle), maxLines = 1) },
                                 )
                             }
                         }

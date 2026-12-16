@@ -88,7 +88,7 @@ fun StatsScreenContent(
     }
 
     val defaultRankTitle = rankTitleForLevel(levelInfo.level)
-    val activeTitle = equippedTitle.ifBlank { defaultRankTitle }
+    val activeTitle = if (equippedTitle.isBlank()) defaultRankTitle else badgeDisplayName(equippedTitle)
 
     val none = stringResource(MR.strings.none)
     val context = LocalContext.current
@@ -109,15 +109,15 @@ fun StatsScreenContent(
         val peakHour = remember(state.timeStats.timeOfDayHistory) {
             state.timeStats.timeOfDayHistory.maxByOrNull { it.value }?.key ?: 22
         }
-        val persona = remember(peakHour, state.timeStats.timeOfDayHistory) {
+        val personaRes = remember(peakHour, state.timeStats.timeOfDayHistory) {
             if (state.timeStats.timeOfDayHistory.values.none { it > 0L }) {
-                "Sanctuary Scholar"
+                MR.strings.shinku_persona_sanctuary_scholar
             } else {
                 when (peakHour) {
-                    in 0..4, in 22..23 -> "Night Owl"
-                    in 5..11 -> "Dawn Seeker"
-                    in 12..17 -> "Daylight Savant"
-                    else -> "Twilight Scholar"
+                    in 0..4, in 22..23 -> MR.strings.shinku_persona_night_owl
+                    in 5..11 -> MR.strings.shinku_persona_dawn_seeker
+                    in 12..17 -> MR.strings.shinku_persona_daylight_savant
+                    else -> MR.strings.shinku_persona_twilight_scholar
                 }
             }
         }
@@ -130,7 +130,7 @@ fun StatsScreenContent(
             streakDays = state.streaks.currentStreak,
             topGenres = state.genres.topGenres,
             unlockedBadgesCount = state.milestones.earnedBadges.size,
-            readingPersona = persona,
+            readingPersona = stringResource(personaRes),
             onDismiss = onDismissShareDialog,
         )
     }

@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.work.WorkInfo
 import androidx.work.WorkQuery
 import com.shinku.reader.BuildConfig
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.domain.diagnostics.AppDiagnosticsReport
 import com.shinku.reader.domain.diagnostics.DiagnosticCheckResult
@@ -20,6 +21,15 @@ import com.shinku.reader.domain.source.model.SourceHealthStatus
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.exh.syDebugVersion
 import com.shinku.reader.extension.ExtensionManager
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.util.i18n.diagnosticPhaseLabel
+import com.shinku.reader.util.i18n.diagnosticStatusLabel
+import com.shinku.reader.util.i18n.extensionLoadFailureReasonLabel
+import com.shinku.reader.util.i18n.repositoryCheckSummary
+import com.shinku.reader.util.i18n.sourceHealthCategoryLabel
+import com.shinku.reader.util.i18n.sourceHealthNextStep
+import com.shinku.reader.util.i18n.sourceHealthStatusLabel
+import com.shinku.reader.util.i18n.workerStateLabel
 import com.shinku.reader.util.system.WebViewUtil
 import com.shinku.reader.util.system.isConnectedToVpn
 import com.shinku.reader.util.system.isConnectedToWifi
@@ -96,9 +106,21 @@ class AppDiagnosticsCollector(
 
     private fun collectEnvironmentCheck(now: Long, correlationId: String): DiagnosticCheckResult {
         val evidence = listOf(
-            "App: ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}, ${BuildConfig.FLAVOR}, ${BuildConfig.COMMIT_SHA}, r$syDebugVersion)",
-            "Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
-            "Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})",
+            context.stringResource(
+                MR.strings.shinku_diag_evd_app,
+                BuildConfig.VERSION_NAME,
+                BuildConfig.VERSION_CODE,
+                BuildConfig.FLAVOR,
+                BuildConfig.COMMIT_SHA,
+                syDebugVersion,
+            ),
+            context.stringResource(MR.strings.shinku_diag_evd_android, Build.VERSION.RELEASE, Build.VERSION.SDK_INT),
+            context.stringResource(
+                MR.strings.shinku_diag_evd_device,
+                Build.MANUFACTURER,
+                Build.MODEL,
+                Build.DEVICE,
+            ),
         )
         return DiagnosticCheckResult(
             id = DiagnosticSectionId.APP_ENVIRONMENT,
@@ -107,30 +129,40 @@ class AppDiagnosticsCollector(
             timestamp = now,
             correlationId = correlationId,
             phase = DiagnosticPhase.COMPLETED,
-            summary = "ShinKu ${BuildConfig.VERSION_NAME} on Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+            summary = context.stringResource(
+                MR.strings.shinku_diag_summary_env,
+                BuildConfig.VERSION_NAME,
+                Build.VERSION.RELEASE,
+                Build.VERSION.SDK_INT,
+            ),
             evidence = evidence,
         )
     }
 
     private fun collectWebViewCheck(now: Long, correlationId: String): DiagnosticCheckResult {
         val supported = runCatching { WebViewUtil.supportsWebView(context) }.getOrDefault(false)
-        val version = runCatching { WebViewUtil.getVersion(context) }.getOrDefault("Unknown")
+        val version = runCatching { WebViewUtil.getVersion(context) }.getOrNull()
+            ?: context.stringResource(MR.strings.shinku_diag_unknown_value)
         val majorVersion = Regex("""(\d+)\.""").find(version)?.groupValues?.getOrNull(1)?.toIntOrNull()
 
         val (status, summary, nextStep) = when {
             !supported -> Triple(
                 DiagnosticCheckStatus.FAILED,
-                "Android WebView package is unavailable ($version)",
-                "Install or enable Android System WebView / Chrome so source verification can open.",
+                context.stringResource(MR.strings.shinku_diag_webview_unavailable, version),
+                context.stringResource(MR.strings.shinku_diag_webview_install_hint),
             )
             majorVersion != null && majorVersion < WebViewUtil.MINIMUM_WEBVIEW_VERSION -> Triple(
                 DiagnosticCheckStatus.WARNING,
-                "WebView may be outdated: $version (minimum recommended ${WebViewUtil.MINIMUM_WEBVIEW_VERSION})",
-                "Update Android System WebView from Google Play if Cloudflare or site logins fail.",
+                context.stringResource(
+                    MR.strings.shinku_diag_webview_outdated,
+                    version,
+                    WebViewUtil.MINIMUM_WEBVIEW_VERSION,
+                ),
+                context.stringResource(MR.strings.shinku_diag_webview_update_hint),
             )
             else -> Triple(
                 DiagnosticCheckStatus.OK,
-                "WebView available: $version",
+                context.stringResource(MR.strings.shinku_diag_webview_available, version),
                 null,
             )
         }
@@ -142,7 +174,10 @@ class AppDiagnosticsCollector(
             correlationId = correlationId,
             phase = DiagnosticPhase.COMPLETED,
             summary = summary,
-            evidence = listOf("Supported: $supported", "Version: $version"),
+            evidence = listOf(
+                context.stringResource(MR.strings.shinku_diag_evd_supported, supported),
+                context.stringResource(MR.strings.shinku_diag_evd_version, version),
+            ),
             nextStep = nextStep,
         )
     }
@@ -154,9 +189,13 @@ class AppDiagnosticsCollector(
         val dohId = runCatching { networkPreferences.dohProvider().get() }.getOrDefault(-1)
 
         val evidence = listOf(
-            "Online: $isOnline",
-            "Wi-Fi: $isWifi | VPN: $isVpn",
-            if (dohId >= 0) "DNS over HTTPS: enabled (provider #$dohId)" else "DNS over HTTPS: disabled",
+            context.stringResource(MR.strings.shinku_diag_evd_online, isOnline),
+            context.stringResource(MR.strings.shinku_diag_evd_wifi_vpn, isWifi, isVpn),
+            if (dohId >= 0) {
+                context.stringResource(MR.strings.shinku_diag_evd_doh_on, dohId)
+            } else {
+                context.stringResource(MR.strings.shinku_diag_evd_doh_off)
+            },
         )
         return DiagnosticCheckResult(
             id = DiagnosticSectionId.NETWORK_CONNECTIVITY,
@@ -165,9 +204,17 @@ class AppDiagnosticsCollector(
             timestamp = now,
             correlationId = correlationId,
             phase = DiagnosticPhase.COMPLETED,
-            summary = if (isOnline) "Device network transport active" else "Device appears offline",
+            summary = if (isOnline) {
+                context.stringResource(MR.strings.shinku_diag_network_active)
+            } else {
+                context.stringResource(MR.strings.shinku_diag_device_offline)
+            },
             evidence = evidence,
-            nextStep = if (isOnline) null else "Connect to Wi-Fi or mobile data before running repository or source checks.",
+            nextStep = if (isOnline) {
+                null
+            } else {
+                context.stringResource(MR.strings.shinku_diag_connect_network_hint)
+            },
         )
     }
 
@@ -190,15 +237,32 @@ class AppDiagnosticsCollector(
             val liveScan = diagnosticsStore.liveScanState.value
 
             val evidence = buildList {
-                add("Running: $running | Queued/Blocked: $queued | Failed records: $failed")
+                add(context.stringResource(MR.strings.shinku_diag_evd_workers, running, queued, failed))
                 if (liveScan.isRunning) {
-                    add("Active health scan [${liveScan.correlationId}]: ${liveScan.completedCount}/${liveScan.totalCount} (${liveScan.currentPhase.name})")
+                    add(
+                        context.stringResource(
+                            MR.strings.shinku_diag_evd_active_scan,
+                            liveScan.correlationId.orEmpty(),
+                            liveScan.completedCount,
+                            liveScan.totalCount,
+                            context.diagnosticPhaseLabel(liveScan.currentPhase),
+                        ),
+                    )
                 }
                 workInfos.filter { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.FAILED }
                     .take(5)
                     .forEach { info ->
-                        val tagLabel = info.tags.firstOrNull { !it.contains('.') } ?: info.tags.firstOrNull() ?: "worker"
-                        add("Worker $tagLabel: ${info.state.name} (attempt ${info.runAttemptCount + 1})")
+                        val tagLabel = info.tags.firstOrNull { !it.contains('.') }
+                            ?: info.tags.firstOrNull()
+                            ?: context.stringResource(MR.strings.shinku_diag_worker_fallback)
+                        add(
+                            context.stringResource(
+                                MR.strings.shinku_diag_evd_worker,
+                                tagLabel,
+                                context.workerStateLabel(info.state.name),
+                                info.runAttemptCount + 1,
+                            ),
+                        )
                     }
             }
 
@@ -209,9 +273,13 @@ class AppDiagnosticsCollector(
                 timestamp = now,
                 correlationId = correlationId,
                 phase = DiagnosticPhase.COMPLETED,
-                summary = "Workers — $running running, $queued queued, $failed failed",
+                summary = context.stringResource(MR.strings.shinku_diag_summary_workers, running, queued, failed),
                 evidence = evidence,
-                nextStep = if (failed > 0) "Review background worker status or retry the failed task." else null,
+                nextStep = if (failed > 0) {
+                    context.stringResource(MR.strings.shinku_diag_worker_failed_hint)
+                } else {
+                    null
+                },
             )
         } catch (e: CancellationException) {
             throw e
@@ -223,7 +291,7 @@ class AppDiagnosticsCollector(
                 timestamp = now,
                 correlationId = correlationId,
                 phase = DiagnosticPhase.IDLE,
-                summary = "WorkManager state unavailable",
+                summary = context.stringResource(MR.strings.shinku_diag_workmanager_unavailable),
             )
         }
     }
@@ -238,21 +306,22 @@ class AppDiagnosticsCollector(
                 timestamp = now,
                 correlationId = correlationId,
                 phase = DiagnosticPhase.REPOSITORY_FETCH,
-                summary = "No extension repositories configured",
-                nextStep = "Add a repository in More → Settings → Browse → Extension repositories if you need catalog updates.",
+                summary = context.stringResource(MR.strings.shinku_diag_no_repos),
+                nextStep = context.stringResource(MR.strings.shinku_diag_add_repo_hint),
             )
         }
 
         val recorded = diagnosticsStore.repoHealthChecks.value
         val checks = repos.map { repo ->
             recorded[repo.baseUrl] ?: RepositoryHealthCheck(
-                repoName = repo.shortName?.takeIf { it.isNotBlank() } ?: repo.name.ifBlank { "Repository" },
+                repoName = repo.shortName?.takeIf { it.isNotBlank() }
+                    ?: repo.name.ifBlank { context.stringResource(MR.strings.shinku_diag_repo_fallback) },
                 repoHost = DiagnosticRedactor.redactRepoUrl(repo.baseUrl),
                 status = DiagnosticCheckStatus.NOT_CHECKED,
                 category = SourceHealthCategory.UNKNOWN,
                 checkedAt = 0L,
                 phase = DiagnosticPhase.IDLE,
-                summary = "Not checked yet",
+                summary = context.stringResource(MR.strings.shinku_health_not_checked_yet),
             )
         }
 
@@ -269,19 +338,39 @@ class AppDiagnosticsCollector(
         }
 
         val evidence = checks.map { check ->
-            val codePart = check.statusCode?.let { " [HTTP $it]" }.orEmpty()
-            "${check.repoName} (${check.repoHost}): ${check.status.name}$codePart — ${check.summary}"
+            val codePart = check.statusCode?.let {
+                context.stringResource(MR.strings.shinku_diag_evd_http_code, it)
+            }.orEmpty()
+            context.stringResource(
+                MR.strings.shinku_diag_evd_repo,
+                check.repoName,
+                check.repoHost,
+                context.diagnosticStatusLabel(check.status),
+                codePart,
+                context.repositoryCheckSummary(check),
+            )
         }
 
         val summary = when (status) {
-            DiagnosticCheckStatus.OK -> "All ${checks.size} configured repositories healthy"
-            DiagnosticCheckStatus.NOT_CHECKED -> "${checks.size} repositories configured (not checked yet)"
-            DiagnosticCheckStatus.WARNING -> "${checks.size} repositories: $warningCount warning, $uncheckedCount unchecked"
-            DiagnosticCheckStatus.FAILED -> "${checks.size} repositories: $failedCount failed"
+            DiagnosticCheckStatus.OK -> context.stringResource(MR.strings.shinku_diag_repos_all_ok, checks.size)
+            DiagnosticCheckStatus.NOT_CHECKED ->
+                context.stringResource(MR.strings.shinku_diag_repos_unchecked, checks.size)
+            DiagnosticCheckStatus.WARNING ->
+                context.stringResource(MR.strings.shinku_diag_repos_warning, checks.size, warningCount, uncheckedCount)
+            DiagnosticCheckStatus.FAILED ->
+                context.stringResource(MR.strings.shinku_diag_repos_failed, checks.size, failedCount)
         }
 
-        val nextStep = checks.firstOrNull { it.status == DiagnosticCheckStatus.FAILED || it.status == DiagnosticCheckStatus.WARNING }?.nextStep
-            ?: if (uncheckedCount > 0) "Tap Check repositories to run a read-only index verification." else null
+        val problemCheck = checks.firstOrNull {
+            it.status == DiagnosticCheckStatus.FAILED || it.status == DiagnosticCheckStatus.WARNING
+        }
+        val nextStep = problemCheck?.let {
+            context.sourceHealthNextStep(it.category, 1, it.statusCode)
+        } ?: if (uncheckedCount > 0) {
+            context.stringResource(MR.strings.shinku_diag_check_repos_hint)
+        } else {
+            null
+        }
 
         return DiagnosticCheckResult(
             id = DiagnosticSectionId.EXTENSION_REPOS,
@@ -310,27 +399,38 @@ class AppDiagnosticsCollector(
         }
 
         val evidence = buildList {
-            add("Loaded: ${installed.size} (Updates: $updatesCount, Not in repos: $obsoleteCount)")
-            add("Untrusted: ${untrusted.size} | Failed to load: ${failed.size}")
+            add(context.stringResource(MR.strings.shinku_diag_evd_loaded, installed.size, updatesCount, obsoleteCount))
+            add(context.stringResource(MR.strings.shinku_diag_evd_untrusted_counts, untrusted.size, failed.size))
             failed.take(8).forEach { issue ->
                 val detailPart = issue.detail?.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
-                add("Load failed: ${issue.name} (${issue.reason.name})$detailPart")
+                add(
+                    context.stringResource(
+                        MR.strings.shinku_diag_evd_load_failed,
+                        issue.name,
+                        context.extensionLoadFailureReasonLabel(issue.reason),
+                        detailPart,
+                    ),
+                )
             }
             untrusted.take(5).forEach { ext ->
-                add("Untrusted: ${ext.name} v${ext.versionName}")
+                add(context.stringResource(MR.strings.shinku_diag_evd_untrusted_ext, ext.name, ext.versionName))
             }
         }
 
         val summary = when {
-            failed.isNotEmpty() -> "${failed.size} extension(s) failed to load; ${installed.size} loaded"
-            untrusted.isNotEmpty() -> "${untrusted.size} extension(s) require trust approval"
-            obsoleteCount > 0 -> "${installed.size} loaded ($obsoleteCount not found in current repos)"
-            else -> "${installed.size} installed extension(s) loaded normally"
+            failed.isNotEmpty() ->
+                context.stringResource(MR.strings.shinku_diag_ext_failed_summary, failed.size, installed.size)
+            untrusted.isNotEmpty() ->
+                context.stringResource(MR.strings.shinku_diag_ext_untrusted_summary, untrusted.size)
+            obsoleteCount > 0 ->
+                context.stringResource(MR.strings.shinku_diag_ext_obsolete_summary, installed.size, obsoleteCount)
+            else ->
+                context.stringResource(MR.strings.shinku_diag_ext_ok_summary, installed.size)
         }
 
         val nextStep = when {
-            failed.isNotEmpty() -> "Inspect failed extension compatibility/signing or reinstall from a trusted repository."
-            untrusted.isNotEmpty() -> "Open Browse → Extensions to review and trust pending extensions."
+            failed.isNotEmpty() -> context.stringResource(MR.strings.shinku_diag_ext_failed_hint)
+            untrusted.isNotEmpty() -> context.stringResource(MR.strings.shinku_diag_ext_untrusted_hint)
             else -> null
         }
 
@@ -362,9 +462,11 @@ class AppDiagnosticsCollector(
                 timestamp = now,
                 correlationId = correlationId,
                 phase = DiagnosticPhase.SOURCE_REQUEST,
-                summary = "${onlineSources.size} installed online source(s); none checked yet",
-                evidence = listOf("Installed online sources: ${onlineSources.size}"),
-                nextStep = "Open Source Health to run an on-demand reachability scan.",
+                summary = context.stringResource(MR.strings.shinku_diag_sources_none_checked, onlineSources.size),
+                evidence = listOf(
+                    context.stringResource(MR.strings.shinku_diag_evd_sources_installed, onlineSources.size),
+                ),
+                nextStep = context.stringResource(MR.strings.shinku_diag_open_source_health_hint),
             )
         }
 
@@ -382,15 +484,32 @@ class AppDiagnosticsCollector(
                 SourceHealthStatus.STALE -> stale++
                 SourceHealthStatus.DEGRADED -> {
                     degraded++
-                    issueLines += "$name: DEGRADED (${health.effectiveCategory.name})"
+                    issueLines += context.stringResource(
+                        MR.strings.shinku_diag_evd_source_issue,
+                        name,
+                        context.sourceHealthStatusLabel(status),
+                        context.sourceHealthCategoryLabel(health.effectiveCategory, health.lastStatusCode),
+                    )
                 }
                 SourceHealthStatus.UNREACHABLE -> {
                     unreachable++
-                    issueLines += "$name: UNREACHABLE (${health.effectiveCategory.name}, streak ${health.effectiveConsecutiveFailures})"
+                    issueLines += context.stringResource(
+                        MR.strings.shinku_diag_evd_source_issue_streak,
+                        name,
+                        context.sourceHealthStatusLabel(status),
+                        context.sourceHealthCategoryLabel(health.effectiveCategory, health.lastStatusCode),
+                        health.effectiveConsecutiveFailures,
+                    )
                 }
                 SourceHealthStatus.SUSPECTED_DEAD -> {
                     suspectedDead++
-                    issueLines += "$name: LIKELY DEAD (${health.effectiveCategory.name}, streak ${health.effectiveConsecutiveFailures})"
+                    issueLines += context.stringResource(
+                        MR.strings.shinku_diag_evd_source_issue_streak,
+                        name,
+                        context.sourceHealthStatusLabel(status),
+                        context.sourceHealthCategoryLabel(health.effectiveCategory, health.lastStatusCode),
+                        health.effectiveConsecutiveFailures,
+                    )
                 }
                 SourceHealthStatus.UNKNOWN -> unknown++
             }
@@ -404,16 +523,32 @@ class AppDiagnosticsCollector(
         }
 
         val evidence = buildList {
-            add("Installed online: ${onlineSources.size} | Checked: ${checkedInstalled.size}")
-            add("Healthy: $healthy | Degraded: $degraded | Unreachable: $unreachable | Likely dead (3+): $suspectedDead | Stale: $stale | Unknown: $unknown")
+            add(context.stringResource(MR.strings.shinku_diag_evd_sources_counts, onlineSources.size, checkedInstalled.size))
+            add(
+                context.stringResource(
+                    MR.strings.shinku_diag_evd_source_breakdown,
+                    healthy,
+                    degraded,
+                    unreachable,
+                    suspectedDead,
+                    stale,
+                    unknown,
+                ),
+            )
             addAll(issueLines.take(10))
         }
 
-        val summary = "Sources — $healthy healthy, $degraded degraded, $unreachable unreachable, $suspectedDead likely dead (3+ failures)"
+        val summary = context.stringResource(
+            MR.strings.shinku_diag_sources_summary,
+            healthy,
+            degraded,
+            unreachable,
+            suspectedDead,
+        )
         val nextStep = if (unreachable > 0 || degraded > 0 || suspectedDead > 0) {
-            "Open Source Health for per-source HTTP/DNS/TLS status and suggested actions. Single failures are not treated as dead."
+            context.stringResource(MR.strings.shinku_diag_source_health_hint)
         } else if (stale > 0) {
-            "Some source checks are older than 7 days. Re-scan in Source Health for current results."
+            context.stringResource(MR.strings.shinku_diag_source_stale_hint)
         } else {
             null
         }
@@ -439,7 +574,7 @@ class AppDiagnosticsCollector(
             timestamp = now,
             correlationId = correlationId,
             phase = DiagnosticPhase.COMPLETED,
-            summary = "$errorCount recent diagnostic warnings or failures (opt-in for export)",
+            summary = context.stringResource(MR.strings.shinku_diag_recent_errors_summary, errorCount),
         )
     }
 }
