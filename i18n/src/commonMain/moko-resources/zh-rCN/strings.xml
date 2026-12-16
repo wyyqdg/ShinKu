@@ -2070,4 +2070,6 @@
     <string name="shinku_diag_unknown_value">未知</string>
     <string name="shinku_diag_worker_fallback">工作任务</string>
     <string name="shinku_diag_repo_fallback">仓库</string>
+    <string name="shinku_translation_consent_required_title">云端翻译前询问同意</string>
+    <string name="shinku_translation_consent_required_summary">开启：每次云端翻译都弹窗确认；关闭：直接发送翻译文本，不再询问。</string>
 </resources>

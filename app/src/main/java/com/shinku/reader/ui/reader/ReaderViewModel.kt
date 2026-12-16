@@ -26,6 +26,8 @@ import com.shinku.reader.data.database.models.toDomainChapter
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.download.DownloadProvider
 import com.shinku.reader.data.download.model.Download
+import com.shinku.reader.data.notification.WebhookEvent
+import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.data.saver.Image
 import com.shinku.reader.data.saver.ImageSaver
 import com.shinku.reader.data.saver.Location
@@ -46,8 +48,6 @@ import com.shinku.reader.domain.history.model.HistoryUpdate
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.interactor.GetFlatMetadataById
 import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.data.notification.WebhookEvent
-import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.domain.manga.interactor.GetMergedMangaById
 import com.shinku.reader.domain.manga.interactor.GetMergedReferencesById
 import com.shinku.reader.domain.manga.interactor.SetMangaViewerFlags
@@ -55,8 +55,8 @@ import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.readerOrientation
 import com.shinku.reader.domain.manga.model.readingMode
 import com.shinku.reader.domain.manga.model.toSManga
-import com.shinku.reader.domain.source.interactor.GetIncognitoState
 import com.shinku.reader.domain.source.interactor.GeminiVibeSearch
+import com.shinku.reader.domain.source.interactor.GetIncognitoState
 import com.shinku.reader.domain.source.interactor.RemoteAiContext
 import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
@@ -73,6 +73,7 @@ import com.shinku.reader.exh.source.getMainSource
 import com.shinku.reader.exh.source.isEhBasedManga
 import com.shinku.reader.exh.util.defaultReaderType
 import com.shinku.reader.exh.util.mangaType
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.ui.reader.chapter.ReaderChapterItem
 import com.shinku.reader.ui.reader.loader.ChapterLoader
@@ -107,10 +108,6 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
-import com.shinku.reader.i18n.MR
-import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +134,9 @@ import logcat.LogPriority
 import tachiyomi.decoder.ImageDecoder
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.Date
 
@@ -1474,8 +1474,12 @@ class ReaderViewModel(
         }
     }
 
-    private suspend fun authorizeRemoteTranslation(destination: String, prompt: RemoteAiPrompt): Set<RemoteAiContext>? =
-        authorizeRemoteContext(destination, prompt, MR.strings.reader_remote_translation_title)
+    private suspend fun authorizeRemoteTranslation(destination: String, prompt: RemoteAiPrompt): Set<RemoteAiContext>? {
+        if (!shinkuPreferences.translationConsentRequired().get()) {
+            return prompt.categories
+        }
+        return authorizeRemoteContext(destination, prompt, MR.strings.reader_remote_translation_title)
+    }
 
     private suspend fun authorizeRemoteContext(
         destination: String,
@@ -1918,7 +1922,6 @@ class ReaderViewModel(
     } catch (_: Exception) {
         throw ReaderTranslationFailure(inputs.joinToString("\n") { it.text })
     }
-
 
     private fun deduplicateTranslatedBlocks(blocks: List<TranslatedBlock>): List<TranslatedBlock> {
         val result = mutableListOf<TranslatedBlock>()

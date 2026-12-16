@@ -522,6 +522,11 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_live_translation),
                     subtitle = stringResource(MR.strings.pref_live_translation_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.translationConsentRequired(),
+                    title = stringResource(MR.strings.shinku_translation_consent_required_title),
+                    subtitle = stringResource(MR.strings.shinku_translation_consent_required_summary),
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = shinkuPreferences.translationSourceLanguage(),
                     title = stringResource(MR.strings.shinku_translation_source_language),

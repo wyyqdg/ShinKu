@@ -2215,4 +2215,6 @@
     <string name="shinku_diag_unknown_value">Unknown</string>
     <string name="shinku_diag_worker_fallback">worker</string>
     <string name="shinku_diag_repo_fallback">Repository</string>
+    <string name="shinku_translation_consent_required_title">Ask before cloud translation</string>
+    <string name="shinku_translation_consent_required_summary">On: show the consent dialog before each cloud translation. Off: send translation text directly without asking.</string>
 </resources>
