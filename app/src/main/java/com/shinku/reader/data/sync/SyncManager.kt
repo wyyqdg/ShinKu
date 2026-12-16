@@ -2,6 +2,7 @@ package com.shinku.reader.data.sync
 
 import android.content.Context
 import android.net.Uri
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.Chapters
 import com.shinku.reader.data.DatabaseHandler
@@ -20,6 +21,7 @@ import com.shinku.reader.domain.category.interactor.GetCategories
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.sync.SyncPreferences
 import com.shinku.reader.domain.sync.models.SyncSettings
+import com.shinku.reader.i18n.MR
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
@@ -149,13 +151,13 @@ class SyncManager(
             // nothing changed
             logcat(LogPriority.DEBUG) { "Skip restore due to remote was overwrite from local" }
             markSyncCompleted()
-            notifier.showSyncSuccess("Sync completed successfully")
+            notifier.showSyncSuccess(context.stringResource(MR.strings.shinku_sync_completed))
             return
         }
 
         // Stop the sync early if the remote backup is null or empty
         if (remoteBackup.backupManga.size == 0) {
-            notifier.showSyncError("No data found on remote server.")
+            notifier.showSyncError(context.stringResource(MR.strings.shinku_sync_no_remote_data))
             return
         }
 
@@ -163,7 +165,7 @@ class SyncManager(
         if (syncPreferences.lastSyncTimestamp().get() == 0L && databaseManga.isNotEmpty()) {
             // It's first sync no need to restore data. (just update remote data)
             markSyncCompleted()
-            notifier.showSyncSuccess("Updated remote data successfully")
+            notifier.showSyncSuccess(context.stringResource(MR.strings.shinku_sync_updated_remote))
             return
         }
 
@@ -188,7 +190,7 @@ class SyncManager(
         if (filteredFavorites.isEmpty()) {
             // update the sync timestamp
             markSyncCompleted()
-            notifier.showSyncSuccess("Sync completed successfully")
+            notifier.showSyncSuccess(context.stringResource(MR.strings.shinku_sync_completed))
             return
         }
 

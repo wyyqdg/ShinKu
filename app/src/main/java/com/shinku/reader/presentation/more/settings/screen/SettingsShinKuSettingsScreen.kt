@@ -433,8 +433,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                             ),
                                         )
                                     } else {
-                                        val err = result.exceptionOrNull()?.message
-                                            ?: context.stringResource(MR.strings.shinku_unknown_error)
+                                        val err = aiConnectionErrorDetail(context, result.exceptionOrNull()?.message)
                                         context.toast(context.stringResource(MR.strings.api_key_test_failed, err))
                                     }
                                 } else {
@@ -464,12 +463,10 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                 throw e
                             } catch (e: Exception) {
                                 testStatus = MR.strings.connection_failed
-                                val unknownError = context.stringResource(MR.strings.shinku_unknown_error)
-                                testDetail = (e.message ?: unknownError).let { message ->
-                                    if (activeKey.isNotBlank()) message.replace(activeKey.trim(), "[redacted]") else message
-                                }.take(400)
+                                val errorDetail = aiConnectionErrorDetail(context, e.message)
+                                testDetail = errorDetail
                                 context.toast(
-                                    context.stringResource(MR.strings.api_key_test_failed, e.message ?: unknownError),
+                                    context.stringResource(MR.strings.api_key_test_failed, errorDetail),
                                 )
                             } finally {
                                 isTesting = false
@@ -506,7 +503,16 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Pair(false, e.message ?: context.stringResource(MR.strings.shinku_gemini_request_failed))
+            Pair(false, aiConnectionErrorDetail(context, e.message))
+        }
+    }
+
+    private fun aiConnectionErrorDetail(context: android.content.Context, raw: String?): String {
+        val httpCode = Regex("""HTTP\s+(\d{3})""").find(raw.orEmpty())?.groupValues?.getOrNull(1)
+        return if (httpCode != null) {
+            context.stringResource(MR.strings.shinku_ai_connection_failed_http, httpCode)
+        } else {
+            context.stringResource(MR.strings.shinku_ai_connection_failed_detail)
         }
     }
 

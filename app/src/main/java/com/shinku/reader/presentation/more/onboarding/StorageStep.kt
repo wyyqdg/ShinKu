@@ -115,7 +115,9 @@ internal class StorageStep : OnboardingStep {
                             },
                         ) {
                             Text(
-                                text = if (isConfigured) "Configured" else "Required",
+                                text = stringResource(
+                                    if (isConfigured) MR.strings.shinku_configured else MR.strings.shinku_required,
+                                ),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,

@@ -1,19 +1,24 @@
 package com.shinku.reader.ui.reader.loader
 
-import com.shinku.reader.domain.source.service.SourcePreferences
+import android.app.Application
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.data.cache.ChapterCache
 import com.shinku.reader.data.database.models.toDomainChapter
 import com.shinku.reader.domain.manga.model.toSManga
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.online.HttpSource
-import com.shinku.reader.ui.reader.model.ReaderChapter
-import com.shinku.reader.ui.reader.model.ReaderPage
-import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.exh.source.isEhBasedSource
 import com.shinku.reader.exh.util.DataSaver
 import com.shinku.reader.exh.util.DataSaver.Companion.getImage
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.ui.reader.model.ReaderChapter
+import com.shinku.reader.ui.reader.model.ReaderPage
+import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -24,8 +29,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.PriorityBlockingQueue
@@ -116,7 +119,7 @@ internal class HttpPageLoader(
     override suspend fun getPages(): List<ReaderPage> {
         val pages = try {
             val cachedPages = chapterCache.getPageListFromCache(chapter.chapter.toDomainChapter()!!)
-            if (cachedPages.isEmpty() || cachedPages.any { it.imageUrl.isNullOrBlank() && it.url.isBlank() || it.imageUrl?.contains("mangadex.org/data") == true }) {
+            if (cachedPages.isEmpty() || cachedPages.any { (it.imageUrl.isNullOrBlank() && it.url.isBlank()) || it.imageUrl?.contains("mangadex.org/data") == true }) {
                 error("Invalid or corrupted cached page list")
             }
             cachedPages
@@ -316,7 +319,12 @@ internal class HttpPageLoader(
                                 }
                             }
                         } else {
-                            throw IllegalArgumentException("Source failed to provide a valid image URL for page ${page.index + 1}")
+                            throw IllegalArgumentException(
+                                Injekt.get<Application>().stringResource(
+                                    MR.strings.shinku_page_image_url_missing,
+                                    page.index + 1,
+                                ),
+                            )
                         }
                     }
                 }
@@ -344,7 +352,9 @@ internal class HttpPageLoader(
 
                 // If source throws IndexOutOfBoundsException, website structure changed; don't retry endlessly
                 if (e is IndexOutOfBoundsException) {
-                    lastError = Exception("Source parsing failed (Website layout modified)")
+                    lastError = Exception(
+                        Injekt.get<Application>().stringResource(MR.strings.shinku_source_parse_failed),
+                    )
                     break
                 }
 
@@ -360,7 +370,9 @@ internal class HttpPageLoader(
             }
         }
 
-        page.status = Page.State.Error(lastError ?: Exception("CDN attempts failed"))
+        page.status = Page.State.Error(
+            lastError ?: Exception(Injekt.get<Application>().stringResource(MR.strings.shinku_cdn_attempts_failed)),
+        )
     }
 
     // EXH -->

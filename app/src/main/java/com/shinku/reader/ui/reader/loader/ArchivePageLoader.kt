@@ -2,10 +2,14 @@ package com.shinku.reader.ui.reader.loader
 
 import android.app.Application
 import com.hippo.unifile.UniFile
-import eu.kanade.tachiyomi.source.model.Page
+import com.shinku.reader.core.common.archive.ArchiveReader
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.util.system.ImageUtil
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.util.lang.compareToCaseInsensitiveNaturalOrder
+import eu.kanade.tachiyomi.source.model.Page
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -13,8 +17,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import com.shinku.reader.core.common.archive.ArchiveReader
-import com.shinku.reader.core.common.util.system.ImageUtil
 import uy.kohesive.injekt.injectLazy
 import java.io.File
 
@@ -33,7 +35,7 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
     init {
         reader.wrongPassword?.let { wrongPassword ->
             if (wrongPassword) {
-                error("Incorrect archive password")
+                error(context.stringResource(MR.strings.shinku_archive_password_incorrect))
             }
         }
         if (readerPreferences.archiveReaderMode().get() == ReaderPreferences.ArchiveReaderMode.CACHE_TO_DISK) {

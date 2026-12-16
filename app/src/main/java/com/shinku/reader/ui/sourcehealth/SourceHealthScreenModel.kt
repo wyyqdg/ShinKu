@@ -3,6 +3,7 @@ package com.shinku.reader.ui.sourcehealth
 import android.app.Application
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.data.diagnostics.DiagnosticsStore
 import com.shinku.reader.data.diagnostics.SourceHealthProber
@@ -13,6 +14,7 @@ import com.shinku.reader.domain.source.interactor.UpdateSourceHealth
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.extension.ExtensionManager
 import com.shinku.reader.extension.model.Extension
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.more.sourcehealth.ExtensionDimensionStatus
 import com.shinku.reader.presentation.more.sourcehealth.SourceHealthItem
 import com.shinku.reader.presentation.more.sourcehealth.SourceHealthScreenState
@@ -45,8 +47,8 @@ class SourceHealthScreenModel(
     private val diagnosticsStore: DiagnosticsStore = Injekt.get(),
 ) : StateScreenModel<SourceHealthScreenState>(SourceHealthScreenState.Loading) {
 
-    private val _sortMode = MutableStateFlow(SourceHealthSort.Health)
-    private val _testingIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val sortModeFlow = MutableStateFlow(SourceHealthSort.Health)
+    private val testingIdsFlow = MutableStateFlow<Set<Long>>(emptySet())
     private val singleProbeJobs = ConcurrentHashMap<Long, Job>()
 
     private data class ExtensionSnapshot(
@@ -90,8 +92,8 @@ class SourceHealthScreenModel(
             getSourceHealth.subscribeAll(),
             diagnosticsStore.liveScanState,
             diagnosticsStore.repoHealthChecks,
-            _sortMode,
-            _testingIds,
+            sortModeFlow,
+            testingIdsFlow,
         ) { healthList, liveScan, repoChecks, sortMode, testingIds ->
             DiagnosticInputs(
                 healthList = healthList,
@@ -159,12 +161,22 @@ class SourceHealthScreenModel(
             val failedExt = failedByName[name.lowercase()]
 
             val (extStatus, extDetail) = when {
-                installedExt?.isObsolete == true -> ExtensionDimensionStatus.OBSOLETE to "Extension not found in active repositories"
-                installedExt?.hasUpdate == true -> ExtensionDimensionStatus.UPDATE_AVAILABLE to "Update available (${installedExt.versionName})"
+                installedExt?.isObsolete == true ->
+                    ExtensionDimensionStatus.OBSOLETE to application.stringResource(MR.strings.shinku_ext_not_in_repo)
+                installedExt?.hasUpdate == true ->
+                    ExtensionDimensionStatus.UPDATE_AVAILABLE to application.stringResource(
+                        MR.strings.shinku_ext_update_available,
+                        installedExt.versionName,
+                    )
                 installedExt != null -> ExtensionDimensionStatus.LOADED to "${installedExt.name} v${installedExt.versionName}"
                 failedExt != null -> ExtensionDimensionStatus.LOAD_FAILED to (failedExt.detail ?: failedExt.reason.name)
-                untrustedExt != null -> ExtensionDimensionStatus.UNTRUSTED to "Extension package awaits trust approval"
-                availableExt != null && !isInstalled -> ExtensionDimensionStatus.NOT_INSTALLED to "Available in repository (${availableExt.versionName})"
+                untrustedExt != null ->
+                    ExtensionDimensionStatus.UNTRUSTED to application.stringResource(MR.strings.shinku_ext_awaiting_trust)
+                availableExt != null && !isInstalled ->
+                    ExtensionDimensionStatus.NOT_INSTALLED to application.stringResource(
+                        MR.strings.shinku_ext_available_in_repo,
+                        availableExt.versionName,
+                    )
                 isInstalled -> ExtensionDimensionStatus.LOADED to null
                 else -> ExtensionDimensionStatus.UNKNOWN to null
             }
@@ -207,17 +219,17 @@ class SourceHealthScreenModel(
     }
 
     fun setSortMode(mode: SourceHealthSort) {
-        _sortMode.value = mode
+        sortModeFlow.value = mode
     }
 
     fun cancelSingleSource(sourceId: Long) {
         singleProbeJobs.remove(sourceId)?.cancel()
-        _testingIds.update { it - sourceId }
+        testingIdsFlow.update { it - sourceId }
     }
 
     fun testSingleSource(sourceId: Long) {
-        if (sourceId in _testingIds.value) return
-        _testingIds.update { it + sourceId }
+        if (sourceId in testingIdsFlow.value) return
+        testingIdsFlow.update { it + sourceId }
 
         val job = screenModelScope.launchIO {
             try {
@@ -228,7 +240,9 @@ class SourceHealthScreenModel(
                     .firstOrNull { it.id == sourceId }
 
                 val targetUrl = installedHttpSource?.baseUrl ?: repoSource?.baseUrl.orEmpty()
-                val sourceName = installedHttpSource?.name ?: repoSource?.name ?: "Source $sourceId"
+                val sourceName = installedHttpSource?.name
+                    ?: repoSource?.name
+                    ?: application.stringResource(MR.strings.shinku_source_fallback_name, sourceId)
                 val correlationId = diagnosticsStore.newCorrelationId()
 
                 val outcome = SourceHealthProber.probeSourceBaseUrl(
@@ -243,7 +257,7 @@ class SourceHealthScreenModel(
                 throw e
             } finally {
                 singleProbeJobs.remove(sourceId)
-                _testingIds.update { it - sourceId }
+                testingIdsFlow.update { it - sourceId }
             }
         }
         singleProbeJobs[sourceId] = job

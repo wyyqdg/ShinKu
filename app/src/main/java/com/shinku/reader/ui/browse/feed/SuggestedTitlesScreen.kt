@@ -100,12 +100,8 @@ class SuggestedTitlesScreen(
                     navigateUp = navigator::pop,
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        val searchGenre = title
-                            .removeSuffix(" Highlights")
-                            .removePrefix("Top ")
-                            .removeSuffix(" Titles")
-                            .trim()
-                        if (mode != "personalized" && searchGenre.isNotBlank() && searchGenre != "Titles For You" && searchGenre != "Recommendations") {
+                        val searchGenre = if (mode == "genre") query.ifBlank { title } else ""
+                        if (searchGenre.isNotBlank()) {
                             AppBarActions(
                                 persistentListOf(
                                     AppBar.Action(
@@ -148,7 +144,15 @@ class SuggestedTitlesScreen(
                     if (!state.isLoadingMore && state.hasMore) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             TextButton(onClick = screenModel::loadNextPage, modifier = Modifier.fillMaxWidth()) {
-                                Text(if (state.hasError) "Some sources could not load. Tap to retry" else "Load more titles")
+                                Text(
+                                    stringResource(
+                                        if (state.hasError) {
+                                            MR.strings.shinku_suggested_retry_sources
+                                        } else {
+                                            MR.strings.shinku_suggested_load_more
+                                        },
+                                    ),
+                                )
                             }
                         }
                     }

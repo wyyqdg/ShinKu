@@ -1,24 +1,24 @@
 package com.shinku.reader.ui.reader.loader
 
 import android.content.Context
-import com.shinku.reader.data.download.DownloadManager
-import com.shinku.reader.data.download.DownloadProvider
-import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.source.online.all.MergedSource
-import com.shinku.reader.ui.reader.model.ReaderChapter
-import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.core.common.archive.archiveReader
 import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.download.DownloadManager
+import com.shinku.reader.data.download.DownloadProvider
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MergedMangaReference
 import com.shinku.reader.domain.source.model.StubSource
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.ui.reader.model.ReaderChapter
+import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.local.LocalSource
 import eu.kanade.tachiyomi.source.local.io.Format
+import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.online.all.MergedSource
 
 /**
  * Loader used to retrieve the [PageLoader] for a given chapter.
@@ -109,10 +109,16 @@ class ChapterLoader(
             source is MergedSource -> {
                 val mangaReference = mergedReferences.firstOrNull {
                     it.mangaId == chapter.chapter.manga_id
-                } ?: error("Merge reference null")
+                } ?: error(context.stringResource(MR.strings.shinku_merge_reference_missing))
                 val source = sourceManager.get(mangaReference.mangaSourceId)
-                    ?: error("Source ${mangaReference.mangaSourceId} was null")
-                val manga = mergedManga[chapter.chapter.manga_id] ?: error("Manga for merged chapter was null")
+                    ?: error(
+                        context.stringResource(
+                            MR.strings.shinku_merge_source_missing,
+                            mangaReference.mangaSourceId,
+                        ),
+                    )
+                val manga = mergedManga[chapter.chapter.manga_id]
+                    ?: error(context.stringResource(MR.strings.shinku_merged_manga_missing))
                 chapter.manga = manga
                 val isMergedMangaDownloaded = downloadManager.isChapterDownloaded(
                     chapterName = chapter.chapter.name,

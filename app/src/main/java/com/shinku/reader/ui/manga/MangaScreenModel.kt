@@ -274,7 +274,7 @@ class MangaScreenModel(
                 events.emit(Event.SearchSimilarVibes(titles))
             } else {
                 withContext(Dispatchers.Main) {
-                    context.toast("No similar vibes found")
+                    context.toast(context.stringResource(MR.strings.shinku_no_similar_vibes_found))
                 }
             }
         }
@@ -1749,7 +1749,7 @@ class MangaScreenModel(
         val state = successState!!
         val mdManga = state.manga.takeIf { it.source in mangaDexSourceIds }
             ?: state.mergedData?.manga?.values?.find { it.source in mangaDexSourceIds }
-            ?: throw IllegalArgumentException("Could not create initial track")
+            ?: throw IllegalArgumentException(context.stringResource(MR.strings.shinku_could_not_create_track))
         val track = trackerManager.mdList.createInitialTracker(state.manga, mdManga)
             .toDomainTrack(false)!!
         insertTrack.await(track)
@@ -1881,7 +1881,12 @@ class MangaScreenModel(
                     }
                 } else if (!declined) {
                     withUIContext {
-                        context.toast(context.stringResource(SYMR.strings.ai_fix_error, "AI returned no result"))
+                        context.toast(
+                            context.stringResource(
+                                SYMR.strings.ai_fix_error,
+                                context.stringResource(MR.strings.shinku_ai_no_result),
+                            ),
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -1889,7 +1894,12 @@ class MangaScreenModel(
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
                 withUIContext {
-                    context.toast(context.stringResource(SYMR.strings.ai_fix_error, e.message ?: "Unknown error"))
+                    context.toast(
+                        context.stringResource(
+                            SYMR.strings.ai_fix_error,
+                            context.stringResource(MR.strings.shinku_ai_request_failed),
+                        ),
+                    )
                 }
             } finally {
                 if (approved) dismissDialog()
@@ -1910,7 +1920,7 @@ class MangaScreenModel(
 
         val readChapters = state.chapters.filter { it.chapter.read }.sortedBy { it.chapter.chapterNumber }
         if (readChapters.isEmpty()) {
-            context.toast("No read chapters to summarize.")
+            context.toast(context.stringResource(MR.strings.shinku_no_read_chapters_to_summarize))
             return
         }
 
@@ -1937,7 +1947,12 @@ class MangaScreenModel(
                 updateSuccessState { it.copy(isLoadingRecap = false) }
                 throw e
             } catch (e: Exception) {
-                updateSuccessState { it.copy(isLoadingRecap = false, recapText = "Failed to generate recap: ${e.message}") }
+                updateSuccessState {
+                    it.copy(
+                        isLoadingRecap = false,
+                        recapText = context.stringResource(MR.strings.shinku_recap_error_message),
+                    )
+                }
             }
         }
     }

@@ -675,7 +675,9 @@ object SettingsDataScreen : SearchableSettings {
                                     },
                                 ) {
                                     Text(
-                                        text = if (configured) "Configured" else "Not configured",
+                                        text = stringResource(
+                                            if (configured) MR.strings.shinku_configured else MR.strings.shinku_not_configured,
+                                        ),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Medium,

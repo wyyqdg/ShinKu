@@ -252,7 +252,13 @@ private fun DiagnosticsAiResultCard(state: AppDiagnosticsUiState) {
                 }
                 !state.aiError.isNullOrBlank() -> {
                     Text(
-                        text = state.aiError,
+                        text = when (state.aiError) {
+                            "No AI provider configured. Diagnostics remain fully usable without AI." ->
+                                stringResource(MR.strings.shinku_diag_ai_no_provider)
+                            "AI summary request failed" ->
+                                stringResource(MR.strings.shinku_diag_ai_summary_failed)
+                            else -> state.aiError.orEmpty()
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
