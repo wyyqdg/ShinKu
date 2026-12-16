@@ -10,11 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import com.shinku.reader.domain.manga.model.readerOrientation
 import com.shinku.reader.domain.manga.model.readingMode
-import com.shinku.reader.ui.reader.setting.ReaderOrientation
-import com.shinku.reader.ui.reader.setting.ReaderPreferences
-import com.shinku.reader.ui.reader.setting.ReaderSettingsScreenModel
-import com.shinku.reader.ui.reader.setting.ReadingMode
-import com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.core.components.CheckboxItem
@@ -23,6 +18,11 @@ import com.shinku.reader.presentation.core.components.SettingsChipRow
 import com.shinku.reader.presentation.core.components.SliderItem
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.util.collectAsState
+import com.shinku.reader.ui.reader.setting.ReaderOrientation
+import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.ui.reader.setting.ReaderSettingsScreenModel
+import com.shinku.reader.ui.reader.setting.ReadingMode
+import com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer
 import java.text.NumberFormat
 
 @Composable

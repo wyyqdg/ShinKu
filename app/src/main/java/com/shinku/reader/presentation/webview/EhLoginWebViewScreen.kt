@@ -36,14 +36,14 @@ import com.kevinnzou.web.WebContent
 import com.kevinnzou.web.WebView
 import com.kevinnzou.web.rememberWebViewNavigator
 import com.kevinnzou.web.rememberWebViewState
-import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.BuildConfig
-import com.shinku.reader.util.system.setDefaultSettings
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.core.components.material.Button
 import com.shinku.reader.presentation.core.components.material.Scaffold
 import com.shinku.reader.presentation.core.i18n.stringResource
+import com.shinku.reader.util.system.setDefaultSettings
 
 @Composable
 fun EhLoginWebViewScreen(

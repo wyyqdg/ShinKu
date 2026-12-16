@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,10 +27,10 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -36,6 +38,7 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,16 +47,13 @@ import com.shinku.reader.domain.source.model.FeedSavedSearch
 import com.shinku.reader.domain.source.model.SavedSearch
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.presentation.browse.components.BrowseSelectionToolbar
 import com.shinku.reader.presentation.browse.components.DiscoverFeaturedCarousel
 import com.shinku.reader.presentation.browse.components.DiscoverFeedSkeleton
 import com.shinku.reader.presentation.browse.components.DiscoverGenreCloud
 import com.shinku.reader.presentation.browse.components.DiscoverMangaRow
-import com.shinku.reader.presentation.browse.components.BrowseSelectionToolbar
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.ui.platform.LocalLayoutDirection
-import com.shinku.reader.presentation.browse.components.FeedCategoryTabs
 import com.shinku.reader.presentation.browse.components.DiscoverSectionHeader
+import com.shinku.reader.presentation.browse.components.FeedCategoryTabs
 import com.shinku.reader.presentation.browse.components.FeedSourceFailures
 import com.shinku.reader.presentation.browse.components.GlobalSearchCardRow
 import com.shinku.reader.presentation.browse.components.GlobalSearchErrorResultItem
@@ -213,251 +213,206 @@ fun FeedScreen(
                                 )
                             }
 
-                    // 3. Dynamic Selected Genre Section (When user taps any genre chip)
-                    if (state.selectedGenre != null) {
-                        item {
-                            val hasGenreManga = !state.selectedGenreManga.isNullOrEmpty()
-                            val genreSectionTitle = stringResource(
-                                MR.strings.shinku_feed_top_genre_titles,
-                                state.selectedGenre.orEmpty(),
-                            )
-                            DiscoverSectionHeader(
-                                title = genreSectionTitle,
-                                subtitle = stringResource(MR.strings.shinku_feed_filtered_active_sources),
-                                onSeeAllClick = if (hasGenreManga) {
-                                    {
-                                        onSeeAllTitles(
-                                            genreSectionTitle,
-                                            state.selectedGenreManga.orEmpty(),
-                                            "genre",
-                                            state.selectedGenre.orEmpty(),
+                            // 3. Dynamic Selected Genre Section (When user taps any genre chip)
+                            if (state.selectedGenre != null) {
+                                item {
+                                    val hasGenreManga = !state.selectedGenreManga.isNullOrEmpty()
+                                    val genreSectionTitle = stringResource(
+                                        MR.strings.shinku_feed_top_genre_titles,
+                                        state.selectedGenre.orEmpty(),
+                                    )
+                                    DiscoverSectionHeader(
+                                        title = genreSectionTitle,
+                                        subtitle = stringResource(MR.strings.shinku_feed_filtered_active_sources),
+                                        onSeeAllClick = if (hasGenreManga) {
+                                            {
+                                                onSeeAllTitles(
+                                                    genreSectionTitle,
+                                                    state.selectedGenreManga.orEmpty(),
+                                                    "genre",
+                                                    state.selectedGenre.orEmpty(),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        onClearClick = { onClickGenre(state.selectedGenre.orEmpty()) },
+                                    )
+                                    if (state.isLoadingGenre) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(140.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(28.dp),
+                                            )
+                                        }
+                                    } else if (hasGenreManga) {
+                                        DiscoverMangaRow(
+                                            mangas = state.selectedGenreManga.orEmpty(),
+                                            onClickManga = onClickManga,
+                                            onLongClickManga = onLongClickManga,
+                                            isSelected = isSelected,
+                                            getMangaState = getMangaState,
                                         )
+                                    } else {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 20.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    MR.strings.shinku_feed_no_titles_genre,
+                                                    state.selectedGenre.orEmpty(),
+                                                ),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
-                                } else {
-                                    null
-                                },
-                                onClearClick = { onClickGenre(state.selectedGenre.orEmpty()) },
-                            )
-                            if (state.isLoadingGenre) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(140.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(28.dp),
-                                    )
                                 }
-                            } else if (hasGenreManga) {
-                                DiscoverMangaRow(
-                                    mangas = state.selectedGenreManga.orEmpty(),
-                                    onClickManga = onClickManga,
-                                    onLongClickManga = onLongClickManga,
-                                    isSelected = isSelected,
-                                    getMangaState = getMangaState,
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 20.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = stringResource(
-                                            MR.strings.shinku_feed_no_titles_genre,
-                                            state.selectedGenre.orEmpty(),
-                                        ),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            }
+
+                            // 4. Titles For You Section (Personalized based on reading behavior & new releases)
+                            if (state.forYouManga.isNotEmpty()) {
+                                item {
+                                    val forYouTitle = stringResource(MR.strings.shinku_feed_titles_for_you)
+                                    DiscoverSectionHeader(
+                                        title = forYouTitle,
+                                        subtitle = stringResource(MR.strings.shinku_feed_titles_for_you_subtitle),
+                                        onSeeAllClick = {
+                                            onSeeAllTitles(
+                                                forYouTitle,
+                                                state.forYouManga,
+                                                "for_you",
+                                                "",
+                                            )
+                                        },
+                                    )
+                                    DiscoverMangaRow(
+                                        mangas = state.forYouManga,
+                                        onClickManga = onClickManga,
+                                        onLongClickManga = onLongClickManga,
+                                        isSelected = isSelected,
+                                        getMangaState = getMangaState,
                                     )
                                 }
                             }
-                        }
-                    }
 
-                    // 4. Titles For You Section (Personalized based on reading behavior & new releases)
-                    if (state.forYouManga.isNotEmpty()) {
-                        item {
-                            val forYouTitle = stringResource(MR.strings.shinku_feed_titles_for_you)
-                            DiscoverSectionHeader(
-                                title = forYouTitle,
-                                subtitle = stringResource(MR.strings.shinku_feed_titles_for_you_subtitle),
-                                onSeeAllClick = {
-                                    onSeeAllTitles(
-                                        forYouTitle,
-                                        state.forYouManga,
-                                        "for_you",
-                                        "",
+                            state.personalizedSections.forEach { section ->
+                                item(key = "personalized_${section.type}") {
+                                    val title = stringResource(
+                                        when (section.type) {
+                                            com.shinku.reader.ui.browse.feed.SuggestionType.FRANCHISE -> MR.strings.discover_suggestions_franchise
+                                            com.shinku.reader.ui.browse.feed.SuggestionType.SIMILARITY -> MR.strings.discover_suggestions_similarity
+                                            com.shinku.reader.ui.browse.feed.SuggestionType.SOURCE -> MR.strings.discover_suggestions_source
+                                            com.shinku.reader.ui.browse.feed.SuggestionType.TAG -> MR.strings.discover_suggestions_tag
+                                        },
                                     )
-                                },
-                            )
-                            DiscoverMangaRow(
-                                mangas = state.forYouManga,
-                                onClickManga = onClickManga,
-                                onLongClickManga = onLongClickManga,
-                                isSelected = isSelected,
-                                getMangaState = getMangaState,
-                            )
-                        }
-                    }
-
-                    state.personalizedSections.forEach { section ->
-                        item(key = "personalized_${section.type}") {
-                            val title = stringResource(
-                                when (section.type) {
-                                    com.shinku.reader.ui.browse.feed.SuggestionType.FRANCHISE -> MR.strings.discover_suggestions_franchise
-                                    com.shinku.reader.ui.browse.feed.SuggestionType.SIMILARITY -> MR.strings.discover_suggestions_similarity
-                                    com.shinku.reader.ui.browse.feed.SuggestionType.SOURCE -> MR.strings.discover_suggestions_source
-                                    com.shinku.reader.ui.browse.feed.SuggestionType.TAG -> MR.strings.discover_suggestions_tag
-                                },
-                            )
-                            DiscoverSectionHeader(
-                                title = title,
-                                subtitle = stringResource(MR.strings.discover_suggestions_local),
-                                onSeeAllClick = { onSeeAllTitles(title, section.titles, "personalized", "") },
-                            )
-                            DiscoverMangaRow(
-                                mangas = section.titles,
-                                onClickManga = onClickManga,
-                                onLongClickManga = onLongClickManga,
-                                isSelected = isSelected,
-                                getMangaState = getMangaState,
-                            )
-                        }
-                    }
-
-                    if (onRequestAiRecommendations != null) {
-                        item {
-                            TextButton(
-                                onClick = onRequestAiRecommendations,
-                                enabled = !state.isLoadingAiRecommendations,
-                            ) {
-                                Text(stringResource(MR.strings.remote_ai_recommendations_action))
+                                    DiscoverSectionHeader(
+                                        title = title,
+                                        subtitle = stringResource(MR.strings.discover_suggestions_local),
+                                        onSeeAllClick = { onSeeAllTitles(title, section.titles, "personalized", "") },
+                                    )
+                                    DiscoverMangaRow(
+                                        mangas = section.titles,
+                                        onClickManga = onClickManga,
+                                        onLongClickManga = onLongClickManga,
+                                        isSelected = isSelected,
+                                        getMangaState = getMangaState,
+                                    )
+                                }
                             }
-                        }
-                    }
 
-                    // 5. AI Sanctuary Picks
-                    if (!state.recommendations.isNullOrEmpty()) {
-                        item {
-                            val aiPicksTitle = stringResource(MR.strings.shinku_feed_ai_picks)
-                            DiscoverSectionHeader(
-                                title = aiPicksTitle,
-                                subtitle = stringResource(MR.strings.shinku_feed_ai_picks_subtitle),
-                                onSeeAllClick = {
-                                    onSeeAllTitles(
-                                        aiPicksTitle,
-                                        state.recommendations.orEmpty(),
-                                        "recommendations",
-                                        "",
+                            if (onRequestAiRecommendations != null) {
+                                item {
+                                    TextButton(
+                                        onClick = onRequestAiRecommendations,
+                                        enabled = !state.isLoadingAiRecommendations,
+                                    ) {
+                                        Text(stringResource(MR.strings.remote_ai_recommendations_action))
+                                    }
+                                }
+                            }
+
+                            // 5. AI Sanctuary Picks
+                            if (!state.recommendations.isNullOrEmpty()) {
+                                item {
+                                    val aiPicksTitle = stringResource(MR.strings.shinku_feed_ai_picks)
+                                    DiscoverSectionHeader(
+                                        title = aiPicksTitle,
+                                        subtitle = stringResource(MR.strings.shinku_feed_ai_picks_subtitle),
+                                        onSeeAllClick = {
+                                            onSeeAllTitles(
+                                                aiPicksTitle,
+                                                state.recommendations.orEmpty(),
+                                                "recommendations",
+                                                "",
+                                            )
+                                        },
                                     )
-                                },
-                            )
-                            DiscoverMangaRow(
-                                mangas = state.recommendations,
-                                onClickManga = onClickManga,
-                                onLongClickManga = onLongClickManga,
-                                isSelected = isSelected,
-                                getMangaState = getMangaState,
-                            )
-                        }
-                    }
+                                    DiscoverMangaRow(
+                                        mangas = state.recommendations,
+                                        onClickManga = onClickManga,
+                                        onLongClickManga = onLongClickManga,
+                                        isSelected = isSelected,
+                                        getMangaState = getMangaState,
+                                    )
+                                }
+                            }
 
-                    // 6. Curated Genre Highlights across Healthy Extensions
-                    state.genreSections.forEach { (genreTitle, mangas) ->
-                        if (mangas.isNotEmpty()) {
-                            item(key = "genre_$genreTitle") {
-                                val sectionTitle = stringResource(
-                                    MR.strings.shinku_feed_genre_highlights,
-                                    genreTitle,
-                                )
-                                DiscoverSectionHeader(
-                                    title = sectionTitle,
-                                    subtitle = stringResource(MR.strings.shinku_feed_genre_highlights_subtitle, genreTitle),
-                                    onSeeAllClick = {
-                                        onSeeAllTitles(
-                                            sectionTitle,
-                                            mangas,
-                                            "genre",
+                            // 6. Curated Genre Highlights across Healthy Extensions
+                            state.genreSections.forEach { (genreTitle, mangas) ->
+                                if (mangas.isNotEmpty()) {
+                                    item(key = "genre_$genreTitle") {
+                                        val sectionTitle = stringResource(
+                                            MR.strings.shinku_feed_genre_highlights,
                                             genreTitle,
                                         )
-                                    },
-                                )
-                                DiscoverMangaRow(
-                                    mangas = mangas,
-                                    onClickManga = onClickManga,
-                                    onLongClickManga = onLongClickManga,
-                                    isSelected = isSelected,
-                                    getMangaState = getMangaState,
-                                )
-                            }
-                        }
-                    }
-                    }
-
-                    // 7. Custom Feeds & Saved Searches
-                    if (state.showSourceFeeds && !state.items.isNullOrEmpty()) {
-                        items(
-                            state.items.orEmpty(),
-                            key = { it.feed.id },
-                        ) { item ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            if (item.savedSearch != null && item.source != null) {
-                                                onClickSavedSearch(item.savedSearch, item.source)
-                                            } else if (item.source != null) {
-                                                onClickSource(item.source)
-                                            }
-                                        },
-                                ) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (item.subtitle.isNotBlank()) {
-                                        Text(
-                                            text = item.subtitle,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        DiscoverSectionHeader(
+                                            title = sectionTitle,
+                                            subtitle = stringResource(MR.strings.shinku_feed_genre_highlights_subtitle, genreTitle),
+                                            onSeeAllClick = {
+                                                onSeeAllTitles(
+                                                    sectionTitle,
+                                                    mangas,
+                                                    "genre",
+                                                    genreTitle,
+                                                )
+                                            },
+                                        )
+                                        DiscoverMangaRow(
+                                            mangas = mangas,
+                                            onClickManga = onClickManga,
+                                            onLongClickManga = onLongClickManga,
+                                            isSelected = isSelected,
+                                            getMangaState = getMangaState,
                                         )
                                     }
                                 }
+                            }
+                        }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = { onClickDelete(item.feed) },
-                                        modifier = Modifier.size(48.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Delete,
-                                            contentDescription = stringResource(MR.strings.action_delete),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
+                        // 7. Custom Feeds & Saved Searches
+                        if (state.showSourceFeeds && !state.items.isNullOrEmpty()) {
+                            items(
+                                state.items.orEmpty(),
+                                key = { it.feed.id },
+                            ) { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(
                                         modifier = Modifier
+                                            .weight(1f)
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable {
                                                 if (item.savedSearch != null && item.source != null) {
@@ -465,99 +420,144 @@ fun FeedScreen(
                                                 } else if (item.source != null) {
                                                     onClickSource(item.source)
                                                 }
-                                            }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                            },
                                     ) {
                                         Text(
-                                            text = stringResource(MR.strings.shinku_see),
-                                            style = MaterialTheme.typography.labelLarge.copy(
-                                                fontWeight = FontWeight.Bold,
+                                            text = item.title,
+                                            style = MaterialTheme.typography.titleLarge.copy(
+                                                fontWeight = FontWeight.ExtraBold,
                                             ),
-                                            color = MaterialTheme.colorScheme.primary,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
-                                        Spacer(modifier = Modifier.width(3.dp))
+                                        if (item.subtitle.isNotBlank()) {
+                                            Text(
+                                                text = item.subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { onClickDelete(item.feed) },
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Delete,
+                                                contentDescription = stringResource(MR.strings.action_delete),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    if (item.savedSearch != null && item.source != null) {
+                                                        onClickSavedSearch(item.savedSearch, item.source)
+                                                    } else if (item.source != null) {
+                                                        onClickSource(item.source)
+                                                    }
+                                                }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = stringResource(MR.strings.shinku_see),
+                                                style = MaterialTheme.typography.labelLarge.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                ),
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(12.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                FeedItem(
+                                    item = item,
+                                    getMangaState = { getMangaState(it) },
+                                    onClickManga = onClickManga,
+                                    onLongClickManga = onLongClickManga,
+                                    isSelected = isSelected,
+                                )
+                            }
+                        }
+
+                        // 8. Add Source Feed Card
+                        if (state.showSourceFeeds) {
+                            item {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Surface(
+                                    shape = SanctuaryShapes.deckCard,
+                                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                                    border = SanctuaryBrushes.subtleBorder(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                        .clip(SanctuaryShapes.deckCard)
+                                        .clickable { onAddFeed() },
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(SanctuaryShapes.medium)
+                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Add,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(MR.strings.shinku_feed_add_source_feed),
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                text = stringResource(MR.strings.shinku_feed_add_source_feed_subtitle),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(12.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(14.dp),
                                         )
                                     }
                                 }
+                                Spacer(modifier = Modifier.height(16.dp))
                             }
-                            FeedItem(
-                                item = item,
-                                getMangaState = { getMangaState(it) },
-                                onClickManga = onClickManga,
-                                onLongClickManga = onLongClickManga,
-                                isSelected = isSelected,
-                            )
-                        }
-                    }
-
-                    // 8. Add Source Feed Card
-                    if (state.showSourceFeeds) {
-                        item {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Surface(
-                                shape = SanctuaryShapes.deckCard,
-                                color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                                border = SanctuaryBrushes.subtleBorder(),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .clip(SanctuaryShapes.deckCard)
-                                    .clickable { onAddFeed() },
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(SanctuaryShapes.medium)
-                                            .background(MaterialTheme.colorScheme.primaryContainer),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Add,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(MR.strings.shinku_feed_add_source_feed),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                        Text(
-                                            text = stringResource(MR.strings.shinku_feed_add_source_feed_subtitle),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
                 }
             }
         }
     }
-}
 }
 
 @Composable

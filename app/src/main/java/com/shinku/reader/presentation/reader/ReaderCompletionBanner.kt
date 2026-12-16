@@ -49,7 +49,7 @@ fun ReaderCompletionBanner(
 
     val isLastPage = totalPages > 0 && (
         currentPage >= totalPages || (doublePages && currentPage >= totalPages - 1)
-    )
+        )
 
     // Trigger celebration when reaching the last page of an uncelebrated chapter
     LaunchedEffect(chapterId, isLastPage) {

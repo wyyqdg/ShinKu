@@ -160,9 +160,9 @@ fun FeedFilterDialog(
                         ) {
                             Box(
                                 modifier = Modifier
-                                .size(28.dp)
-                                .clip(SanctuaryShapes.tag)
-                                .background(MaterialTheme.colorScheme.primary),
+                                    .size(28.dp)
+                                    .clip(SanctuaryShapes.tag)
+                                    .background(MaterialTheme.colorScheme.primary),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

@@ -54,7 +54,6 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.shinku.reader.extension.model.Extension
 import com.shinku.reader.extension.model.InstallStep
-import com.shinku.reader.ui.browse.extension.canBatchInstall
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.browse.components.AvailableExtensionInfoDialog
@@ -78,6 +77,7 @@ import com.shinku.reader.presentation.util.animateItemFastScroll
 import com.shinku.reader.presentation.util.rememberRequestPackageInstallsPermissionState
 import com.shinku.reader.ui.browse.extension.ExtensionUiModel
 import com.shinku.reader.ui.browse.extension.ExtensionsScreenModel
+import com.shinku.reader.ui.browse.extension.canBatchInstall
 import com.shinku.reader.util.system.LocaleHelper
 import com.shinku.reader.util.system.launchRequestPackageInstallsPermission
 import dev.icerock.moko.resources.StringResource
@@ -333,11 +333,13 @@ private fun ExtensionContent(
                     onClickItem = {
                         if (state.isSelecting || state.batchRunning) {
                             onToggleSelection(it)
-                        } else when (it) {
-                            is Extension.Available -> availableDetailsKey = it.pkgName
-                            is Extension.Installed -> onOpenExtension(it)
-                            is Extension.Untrusted -> {
-                                trustState = it
+                        } else {
+                            when (it) {
+                                is Extension.Available -> availableDetailsKey = it.pkgName
+                                is Extension.Installed -> onOpenExtension(it)
+                                is Extension.Untrusted -> {
+                                    trustState = it
+                                }
                             }
                         }
                     },
@@ -453,13 +455,15 @@ private fun ExtensionItem(
                     onCheckedChange = { onClickItem(extension) },
                     enabled = selectionEnabled,
                 )
-            } else ExtensionItemActions(
-                extension = extension,
-                installStep = installStep,
-                onClickItemCancel = onClickItemCancel,
-                onClickItemAction = onClickItemAction,
-                onClickItemSecondaryAction = onClickItemSecondaryAction,
-            )
+            } else {
+                ExtensionItemActions(
+                    extension = extension,
+                    installStep = installStep,
+                    onClickItemCancel = onClickItemCancel,
+                    onClickItemAction = onClickItemAction,
+                    onClickItemSecondaryAction = onClickItemSecondaryAction,
+                )
+            }
         },
     ) {
         ExtensionItemContent(

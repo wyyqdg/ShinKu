@@ -22,9 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.data.diagnostics.LiveHealthScanState
-import com.shinku.reader.domain.source.model.DiagnosticPhase
 import com.shinku.reader.domain.diagnostics.DiagnosticCheckStatus
 import com.shinku.reader.domain.diagnostics.RepositoryHealthCheck
+import com.shinku.reader.domain.source.model.DiagnosticPhase
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar

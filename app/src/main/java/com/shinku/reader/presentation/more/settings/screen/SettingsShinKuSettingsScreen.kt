@@ -48,12 +48,12 @@ import com.shinku.reader.presentation.more.settings.widget.AppThemeModePreferenc
 import com.shinku.reader.presentation.more.settings.widget.AppThemePreferenceWidget
 import com.shinku.reader.ui.browse.migration.dead.DeadSourceScannerScreen
 import com.shinku.reader.ui.browse.migration.failed.FailedUpdatesMigrationScreen
+import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
+import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
+import com.shinku.reader.ui.notification.WebhookSettingsScreen
 import com.shinku.reader.ui.reader.setting.ReaderBottomButton
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.viewer.pager.PagerConfig
-import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
-import com.shinku.reader.ui.notification.WebhookSettingsScreen
-import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
 import com.shinku.reader.ui.sourcehealth.SourceHealthScreen
 import com.shinku.reader.util.system.toast
 import eu.kanade.tachiyomi.network.NetworkHelper

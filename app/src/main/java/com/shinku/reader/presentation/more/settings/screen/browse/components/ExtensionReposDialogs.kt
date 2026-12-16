@@ -31,14 +31,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.coroutines.delay
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
