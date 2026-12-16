@@ -51,8 +51,6 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.google.firebase.Firebase
-import com.google.firebase.analytics.analytics
 import com.shinku.reader.BuildConfig
 import com.shinku.reader.core.common.Constants
 import com.shinku.reader.core.common.util.lang.launchIO
@@ -70,7 +68,6 @@ import com.shinku.reader.exh.debug.DebugToggles
 import com.shinku.reader.exh.log.DebugModeOverlay
 import com.shinku.reader.exh.source.BlacklistedSources
 import com.shinku.reader.exh.source.ExhPreferences
-import com.shinku.reader.exh.syDebugVersion
 import com.shinku.reader.extension.api.ExtensionApi
 import com.shinku.reader.presentation.components.AppStateBanners
 import com.shinku.reader.presentation.components.DownloadedOnlyBannerBackgroundColor
@@ -93,7 +90,6 @@ import com.shinku.reader.ui.more.NewUpdateScreen
 import com.shinku.reader.ui.more.OnboardingScreen
 import com.shinku.reader.util.system.dpToPx
 import com.shinku.reader.util.system.isNavigationBarNeedsScrim
-import com.shinku.reader.util.system.isPreviewBuildType
 import com.shinku.reader.util.system.setHighRefreshRate
 import com.shinku.reader.util.view.setComposeContent
 import kotlinx.coroutines.channels.awaitClose
@@ -180,7 +176,6 @@ class MainActivity : BaseActivity() {
             var didMigration by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 if (isLaunch) {
-                    addAnalytics()
                     didMigration = Migrator.await()
                     migrationDone = true
                     Migrator.release()
@@ -504,16 +499,6 @@ class MainActivity : BaseActivity() {
         ready = true
         return true
     }
-
-    // SY -->
-    private fun addAnalytics() {
-        if (!BuildConfig.DEBUG && isPreviewBuildType) {
-            runCatching {
-                Firebase.analytics.setUserProperty("preview_version", syDebugVersion)
-            }
-        }
-    }
-    // SY <--
 
     companion object {
         const val INTENT_SEARCH = "com.shinku.reader.SEARCH"

@@ -36,10 +36,8 @@ import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.core.common.util.system.ImageUtil
 import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.core.firebase.FirebaseConfig
 import com.shinku.reader.core.migration.Migrator
 import com.shinku.reader.core.migration.migrations.migrations
-import com.shinku.reader.core.security.PrivacyPreferences
 import com.shinku.reader.crash.CrashActivity
 import com.shinku.reader.crash.GlobalExceptionHandler
 import com.shinku.reader.data.ai.MangaEmbeddingJob
@@ -67,7 +65,6 @@ import com.shinku.reader.domain.storage.service.StorageManager
 import com.shinku.reader.domain.sync.SyncPreferences
 import com.shinku.reader.domain.ui.UiPreferences
 import com.shinku.reader.domain.ui.model.setAppCompatDelegateThemeMode
-import com.shinku.reader.exh.log.CrashlyticsPrinter
 import com.shinku.reader.exh.log.EHLogLevel
 import com.shinku.reader.exh.log.EnhancedFilePrinter
 import com.shinku.reader.exh.log.XLogLogcatLogger
@@ -101,7 +98,6 @@ import java.util.Locale
 class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factory {
 
     private val basePreferences: BasePreferences by injectLazy()
-    private val privacyPreferences: PrivacyPreferences by injectLazy()
     private val networkPreferences: NetworkPreferences by injectLazy()
 
     private val disableIncognitoReceiver = DisableIncognitoReceiver()
@@ -139,7 +135,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         val scope = ProcessLifecycleOwner.get().lifecycleScope
 
         scope.launch(Dispatchers.IO) {
-            FirebaseConfig.init(applicationContext)
             GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
             LogcatLogger.install()
             LogcatLogger.loggers += XLogLogcatLogger() // SY Redirect Logcat to XLog
@@ -191,16 +186,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                     cancelNotification(Notifications.ID_INCOGNITO_MODE)
                 }
             }
-            .launchIn(scope)
-
-        privacyPreferences.analytics()
-            .changes()
-            .onEach(FirebaseConfig::setAnalyticsEnabled)
-            .launchIn(scope)
-
-        privacyPreferences.crashlytics()
-            .changes()
-            .onEach(FirebaseConfig::setCrashlyticsEnabled)
             .launchIn(scope)
 
         basePreferences.hardwareBitmapThreshold().let { preference ->
@@ -364,11 +349,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                     }
                     backupStrategy = NeverBackupStrategy()
                 }
-        }
-
-        // Install Crashlytics in prod
-        if (!BuildConfig.DEBUG) {
-            printers += CrashlyticsPrinter(LogLevel.ERROR)
         }
 
         XLog.init(

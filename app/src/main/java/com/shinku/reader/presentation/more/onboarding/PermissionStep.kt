@@ -22,7 +22,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -39,21 +38,16 @@ import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.shinku.reader.core.security.PrivacyPreferences
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
-import com.shinku.reader.presentation.core.util.collectAsState
 import com.shinku.reader.presentation.core.util.secondaryItemAlpha
 import com.shinku.reader.presentation.util.rememberRequestPackageInstallsPermissionState
 import com.shinku.reader.util.system.launchRequestPackageInstallsPermission
-import uy.kohesive.injekt.injectLazy
 
 internal class PermissionStep : OnboardingStep {
-
-    private val privacyPreferences: PrivacyPreferences by injectLazy()
 
     private var notificationGranted by mutableStateOf(false)
     private var batteryGranted by mutableStateOf(false)
@@ -126,24 +120,6 @@ internal class PermissionStep : OnboardingStep {
                     context.startActivity(intent)
                 },
             )
-
-            val crashlyticsPref = privacyPreferences.crashlytics()
-            val crashlytics by crashlyticsPref.collectAsState()
-            PermissionSwitch(
-                title = stringResource(MR.strings.onboarding_permission_crashlytics),
-                subtitle = stringResource(MR.strings.onboarding_permission_crashlytics_description),
-                granted = crashlytics,
-                onToggleChange = crashlyticsPref::set,
-            )
-
-            val analyticsPref = privacyPreferences.analytics()
-            val analytics by analyticsPref.collectAsState()
-            PermissionSwitch(
-                title = stringResource(MR.strings.onboarding_permission_analytics),
-                subtitle = stringResource(MR.strings.onboarding_permission_analytics_description),
-                granted = analytics,
-                onToggleChange = analyticsPref::set,
-            )
         }
     }
 
@@ -194,34 +170,6 @@ internal class PermissionStep : OnboardingStep {
                             Text(stringResource(MR.strings.onboarding_permission_action_grant))
                         }
                     }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            )
-        }
-    }
-
-    @Composable
-    private fun PermissionSwitch(
-        title: String,
-        subtitle: String,
-        granted: Boolean,
-        modifier: Modifier = Modifier,
-        onToggleChange: (Boolean) -> Unit,
-    ) {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = SanctuaryShapes.deckCard,
-            color = MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.subtle),
-            border = SanctuaryBrushes.subtleBorder(),
-        ) {
-            ListItem(
-                headlineContent = { Text(text = title) },
-                supportingContent = { Text(text = subtitle) },
-                trailingContent = {
-                    Switch(
-                        checked = granted,
-                        onCheckedChange = onToggleChange,
-                    )
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
