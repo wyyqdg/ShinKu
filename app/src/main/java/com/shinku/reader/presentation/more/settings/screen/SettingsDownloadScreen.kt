@@ -155,8 +155,8 @@ object SettingsDownloadScreen : SearchableSettings {
                     Preference.PreferenceItem.SliderPreference(
                         value = downloadThreadsPerPage,
                         valueRange = 1..8,
-                        title = "Download threads per page",
-                        subtitle = "Number of parallel connections for a single image",
+                        title = stringResource(MR.strings.shinku_download_threads_per_page),
+                        subtitle = stringResource(MR.strings.shinku_download_threads_per_page_summary),
                         onValueChanged = { downloadPreferences.downloadThreadsPerPage().set(it) },
                     ),
                 ),

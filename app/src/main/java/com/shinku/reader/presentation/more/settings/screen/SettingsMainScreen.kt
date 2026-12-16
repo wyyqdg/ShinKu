@@ -272,7 +272,7 @@ object SettingsMainScreen : Screen() {
                                             color = MaterialTheme.colorScheme.primary,
                                         ) {
                                             Text(
-                                                text = "Open",
+                                                text = stringResource(MR.strings.library_management_action_open),
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.SemiBold,
@@ -286,7 +286,7 @@ object SettingsMainScreen : Screen() {
 
                         if (experienceGroup.isNotEmpty()) {
                             item {
-                                CommandGroup(title = "Visuals & Reading Experience") {
+                                CommandGroup(title = stringResource(MR.strings.settings_group_visuals)) {
                                     experienceGroup.forEach { item ->
                                         CommandRowItem(
                                             title = stringResource(item.titleRes),
@@ -300,7 +300,7 @@ object SettingsMainScreen : Screen() {
                         }
                         if (contentSyncGroup.isNotEmpty()) {
                             item {
-                                CommandGroup(title = "Content, Sources & Sync") {
+                                CommandGroup(title = stringResource(MR.strings.settings_group_content)) {
                                     contentSyncGroup.forEach { item ->
                                         CommandRowItem(
                                             title = stringResource(item.titleRes),
@@ -314,7 +314,7 @@ object SettingsMainScreen : Screen() {
                         }
                         if (systemGroup.isNotEmpty()) {
                             item {
-                                CommandGroup(title = "Storage, Security & System") {
+                                CommandGroup(title = stringResource(MR.strings.settings_group_system)) {
                                     systemGroup.forEach { item ->
                                         CommandRowItem(
                                             title = stringResource(item.titleRes),

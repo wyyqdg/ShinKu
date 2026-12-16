@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
 import com.shinku.reader.presentation.core.i18n.stringResource
@@ -43,7 +44,7 @@ fun GenreAndAuthorAffinityPanel(
         ) {
             SanctuarySectionHeader(
                 title = stringResource(SYMR.strings.label_top_genres),
-                overline = "TASTE SPECTRUM & CREATORS",
+                overline = stringResource(MR.strings.shinku_genre_affinity_overline),
             )
 
             genres.topGenres.take(5).forEachIndexed { index, genre ->
@@ -62,7 +63,7 @@ fun GenreAndAuthorAffinityPanel(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Rank #${index + 1}",
+                            text = stringResource(MR.strings.shinku_rank_format, index + 1),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,

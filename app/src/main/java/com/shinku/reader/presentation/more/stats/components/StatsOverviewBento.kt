@@ -22,8 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.DailyQuest
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
 import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 
@@ -47,8 +49,12 @@ fun DailySanctuaryQuestsCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SanctuarySectionHeader(
-                    title = "Daily Sanctuary Quests",
-                    overline = "DAILY COMMISSIONS ($completedCount/$totalCount)",
+                    title = stringResource(MR.strings.shinku_daily_quests_title),
+                    overline = stringResource(
+                        MR.strings.shinku_daily_commissions_overline,
+                        completedCount,
+                        totalCount,
+                    ),
                 )
                 Surface(
                     shape = SanctuaryShapes.pill,
@@ -66,7 +72,7 @@ fun DailySanctuaryQuestsCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "${levelInfo.streakShields} Shields",
+                            text = stringResource(MR.strings.shinku_shields_count, levelInfo.streakShields),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -115,21 +121,26 @@ private fun QuestRow(quest: DailyQuest) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = quest.title,
+                        text = questTitle(quest),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "+${quest.xpReward} XP",
+                        text = stringResource(MR.strings.shinku_xp_reward_format, quest.xpReward),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
-                    text = "${quest.description} (${quest.current}/${quest.target})",
+                    text = stringResource(
+                        MR.strings.shinku_quest_progress_format,
+                        questDescription(quest),
+                        quest.current,
+                        quest.target,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -140,4 +151,26 @@ private fun QuestRow(quest: DailyQuest) {
             }
         }
     }
+}
+
+@Composable
+private fun questTitle(quest: DailyQuest): String {
+    val resource = when (quest.id) {
+        "daily_immerse" -> MR.strings.shinku_quest_daily_immerse_title
+        "daily_momentum" -> MR.strings.shinku_quest_daily_momentum_title
+        "daily_focus" -> MR.strings.shinku_quest_daily_focus_title
+        else -> null
+    }
+    return if (resource != null) stringResource(resource) else quest.title
+}
+
+@Composable
+private fun questDescription(quest: DailyQuest): String {
+    val resource = when (quest.id) {
+        "daily_immerse" -> MR.strings.shinku_quest_daily_immerse_desc
+        "daily_momentum" -> MR.strings.shinku_quest_daily_momentum_desc
+        "daily_focus" -> MR.strings.shinku_quest_daily_focus_desc
+        else -> null
+    }
+    return if (resource != null) stringResource(resource) else quest.description
 }

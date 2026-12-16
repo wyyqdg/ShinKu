@@ -93,11 +93,11 @@ fun ChapterListDialog(
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Navigate",
+                    text = stringResource(MR.strings.shinku_navigate_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 )
                 Text(
-                    text = "Browse chapters or jump directly to a page",
+                    text = stringResource(MR.strings.shinku_navigate_summary),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

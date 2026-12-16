@@ -123,7 +123,7 @@ fun GlobalSearchResultItem(
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        text = "See all",
+                        text = stringResource(MR.strings.shinku_see_all),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -174,18 +174,18 @@ fun GlobalSearchProgressCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Searching another source…",
+                        text = stringResource(MR.strings.shinku_searching_another_source),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "$progress / $total sources",
+                        text = stringResource(MR.strings.shinku_search_source_progress, progress, total),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    text = "Checking available titles",
+                    text = stringResource(MR.strings.shinku_checking_available_titles),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),

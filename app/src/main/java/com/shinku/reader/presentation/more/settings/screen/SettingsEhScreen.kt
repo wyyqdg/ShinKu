@@ -564,10 +564,10 @@ object SettingsEhScreen : SearchableSettings {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(text = "Language", modifier = Modifier.padding(4.dp))
-                        Text(text = "Original", modifier = Modifier.padding(4.dp))
-                        Text(text = "Translated", modifier = Modifier.padding(4.dp))
-                        Text(text = "Rewrite", modifier = Modifier.padding(4.dp))
+                        Text(text = stringResource(SYMR.strings.language), modifier = Modifier.padding(4.dp))
+                        Text(text = stringResource(MR.strings.shinku_eh_original), modifier = Modifier.padding(4.dp))
+                        Text(text = stringResource(SYMR.strings.translated), modifier = Modifier.padding(4.dp))
+                        Text(text = stringResource(MR.strings.shinku_eh_rewrite), modifier = Modifier.padding(4.dp))
                     }
                     LanguageDialogRow(language = "Japanese", row = state.japanese)
                     LanguageDialogRow(language = "English", row = state.english)
@@ -699,56 +699,56 @@ object SettingsEhScreen : SearchableSettings {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(text = "Category", modifier = Modifier.padding(4.dp))
-                        Text(text = "Enabled", modifier = Modifier.padding(4.dp))
+                        Text(text = stringResource(MR.strings.shinku_eh_category), modifier = Modifier.padding(4.dp))
+                        Text(text = stringResource(MR.strings.shinku_eh_enabled), modifier = Modifier.padding(4.dp))
                     }
                     FrontPageCategoriesDialogRow(
-                        title = "Doujinshi",
+                        title = stringResource(SYMR.strings.doujinshi),
                         value = state.doujinshi,
                         onValueChange = { state.doujinshi = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Manga",
+                        title = stringResource(SYMR.strings.entry_type_manga),
                         value = state.manga,
                         onValueChange = { state.manga = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Artist CG",
+                        title = stringResource(SYMR.strings.artist_cg),
                         value = state.artistCg,
                         onValueChange = { state.artistCg = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Game CG",
+                        title = stringResource(SYMR.strings.game_cg),
                         value = state.gameCg,
                         onValueChange = { state.gameCg = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Western",
+                        title = stringResource(SYMR.strings.western),
                         value = state.western,
                         onValueChange = { state.western = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Non-H",
+                        title = stringResource(SYMR.strings.non_h),
                         value = state.nonH,
                         onValueChange = { state.nonH = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Image Set",
+                        title = stringResource(SYMR.strings.image_set),
                         value = state.imageSet,
                         onValueChange = { state.imageSet = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Cosplay",
+                        title = stringResource(SYMR.strings.cosplay),
                         value = state.cosplay,
                         onValueChange = { state.cosplay = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Asian Porn",
+                        title = stringResource(SYMR.strings.asian_porn),
                         value = state.asianPorn,
                         onValueChange = { state.asianPorn = it },
                     )
                     FrontPageCategoriesDialogRow(
-                        title = "Misc",
+                        title = stringResource(SYMR.strings.misc),
                         value = state.misc,
                         onValueChange = { state.misc = it },
                     )

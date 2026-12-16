@@ -161,7 +161,7 @@ fun MigrationListScreenContent(
                                     .clip(SanctuaryShapes.pill),
                             )
                             Text(
-                                text = "Compare the current library entry on the left with the proposed match on the right.",
+                                text = stringResource(MR.strings.shinku_migration_compare_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -191,13 +191,13 @@ fun MigrationListScreenContent(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Current",
+                                text = stringResource(MR.strings.shinku_current_label),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = "New source (proposed)",
+                                text = stringResource(MR.strings.shinku_new_source_proposed),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.weight(1f),

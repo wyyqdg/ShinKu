@@ -57,7 +57,7 @@ fun SourceHealthScreenContent(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "No sources found",
+                text = stringResource(MR.strings.shinku_no_sources_found),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -100,7 +100,7 @@ fun SourceHealthScreenContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Source health",
+                    text = stringResource(MR.strings.diagnostics_open_source_health),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -110,7 +110,7 @@ fun SourceHealthScreenContent(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                 ) {
                     Text(
-                        text = "Checked on request",
+                        text = stringResource(MR.strings.shinku_checked_on_request),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -161,10 +161,10 @@ private fun LiveScanProgressCard(
             ) {
                 SanctuaryOverlineBadge(
                     text = when {
-                        liveScan.isRunning -> "LOCAL SCAN IN PROGRESS"
-                        liveScan.isCancelled -> "SCAN CANCELLED"
-                        liveScan.currentPhase == DiagnosticPhase.FAILED -> "SCAN FAILED"
-                        else -> "SCAN COMPLETE"
+                        liveScan.isRunning -> stringResource(MR.strings.shinku_scan_running_badge)
+                        liveScan.isCancelled -> stringResource(MR.strings.shinku_scan_cancelled_badge)
+                        liveScan.currentPhase == DiagnosticPhase.FAILED -> stringResource(MR.strings.shinku_scan_failed_badge)
+                        else -> stringResource(MR.strings.shinku_scan_complete_badge)
                     },
                     compact = true,
                     color = when {
@@ -193,9 +193,16 @@ private fun LiveScanProgressCard(
                     append(" · ${liveScan.currentPhase.name}")
                     liveScan.currentTargetName?.let { append(" · $it") }
                 }
-                liveScan.isCancelled -> "Stopped at ${liveScan.completedCount} / ${liveScan.totalCount}."
-                liveScan.currentPhase == DiagnosticPhase.FAILED -> "Stopped after checking ${liveScan.completedCount} sources."
-                else -> "Checked ${liveScan.completedCount} sources."
+                liveScan.isCancelled -> stringResource(
+                    MR.strings.shinku_scan_stopped_at,
+                    liveScan.completedCount,
+                    liveScan.totalCount,
+                )
+                liveScan.currentPhase == DiagnosticPhase.FAILED -> stringResource(
+                    MR.strings.shinku_scan_stopped_after,
+                    liveScan.completedCount,
+                )
+                else -> stringResource(MR.strings.shinku_scan_checked_sources, liveScan.completedCount)
             }
             Text(
                 text = detailText,
@@ -235,7 +242,10 @@ private fun RepositoryHealthSummaryCard(repoChecks: List<RepositoryHealthCheck>)
                 .padding(MaterialTheme.padding.medium),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SanctuaryOverlineBadge(text = "EXTENSION REPOSITORIES", compact = true)
+            SanctuaryOverlineBadge(
+                text = stringResource(MR.strings.shinku_extension_repositories_badge),
+                compact = true,
+            )
             repoChecks.forEach { repo ->
                 val color = when (repo.status) {
                     DiagnosticCheckStatus.OK -> MaterialTheme.colorScheme.statusExcellent

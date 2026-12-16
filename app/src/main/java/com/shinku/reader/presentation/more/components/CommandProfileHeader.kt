@@ -40,6 +40,7 @@ import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.i18n.pluralStringResource
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -59,9 +60,7 @@ fun CommandProfileHeader(
     modifier: Modifier = Modifier,
     levelInfoOverride: SanctuaryLevelInfo? = null,
 ) {
-    val durationText = remember(readDuration) {
-        formatDuration(readDuration)
-    }
+    val durationText = formatDuration(readDuration)
 
     val levelInfo = remember(levelInfoOverride, readChapters, readDuration, readStreak) {
         levelInfoOverride ?: SanctuaryXpEngine.calculate(
@@ -78,9 +77,11 @@ fun CommandProfileHeader(
     val equippedTitle by shinkuPreferences.equippedBadgeTitle().collectAsState()
     var showEditDialog by remember { mutableStateOf(false) }
 
-    val activeTitle = remember(equippedTitle, levelInfo.defaultRankTitle) {
-        equippedTitle.ifBlank { levelInfo.defaultRankTitle }
+    val defaultRankTitle = rankTitleForLevel(levelInfo.level)
+    val activeTitle = remember(equippedTitle, defaultRankTitle) {
+        equippedTitle.ifBlank { defaultRankTitle }
     }
+    val fallbackIdentityName = stringResource(MR.strings.shinku_reader_identity)
 
     if (showEditDialog) {
         ReaderIdentityDialog(
@@ -139,7 +140,7 @@ fun CommandProfileHeader(
                                 .padding(vertical = 2.dp),
                         ) {
                             Text(
-                                text = nickname.ifBlank { "Reader Identity" },
+                                text = nickname.ifBlank { fallbackIdentityName },
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                 ),
@@ -151,7 +152,7 @@ fun CommandProfileHeader(
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit Reader Identity",
+                                contentDescription = stringResource(MR.strings.shinku_edit_reader_identity),
                                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
                                 modifier = Modifier.size(16.dp),
                             )
@@ -201,7 +202,7 @@ fun CommandProfileHeader(
                     ) {
                         Text(
                             modifier = Modifier.weight(1f),
-                            text = "Level ${levelInfo.level} Mastery",
+                            text = stringResource(MR.strings.shinku_level_mastery, levelInfo.level),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -209,7 +210,11 @@ fun CommandProfileHeader(
                         Text(
                             modifier = Modifier.weight(1f),
                             textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                            text = "${numFormat.format(levelInfo.currentLevelXp)} / ${numFormat.format(levelInfo.nextLevelXp)} XP",
+                            text = stringResource(
+                                MR.strings.shinku_xp_progress,
+                                numFormat.format(levelInfo.currentLevelXp),
+                                numFormat.format(levelInfo.nextLevelXp),
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -229,17 +234,17 @@ fun CommandProfileHeader(
                 ) {
                     MetricPill(
                         value = numFormat.format(readChapters),
-                        label = "Chapters",
+                        label = stringResource(MR.strings.chapters),
                         modifier = Modifier.weight(1f),
                     )
                     MetricPill(
                         value = durationText,
-                        label = "Time Read",
+                        label = stringResource(MR.strings.journey_time_read),
                         modifier = Modifier.weight(1f),
                     )
                     MetricPill(
                         value = pluralStringResource(MR.plurals.day, readStreak, readStreak),
-                        label = "Streak",
+                        label = stringResource(MR.strings.shinku_streak_label),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -285,16 +290,35 @@ private fun MetricPill(
     }
 }
 
+@Composable
 private fun formatDuration(millis: Long): String {
-    if (millis <= 0) return "0m"
+    if (millis <= 0) return stringResource(MR.strings.shinku_duration_minutes, 0)
 
     val seconds = millis / 1000
     val totalMinutes = seconds / 60
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
 
-    return buildString {
-        if (hours > 0) append("${hours}h ")
-        append("${minutes}m")
-    }.trim()
+    return if (hours > 0) {
+        stringResource(MR.strings.shinku_duration_hours_minutes, hours, minutes)
+    } else {
+        stringResource(MR.strings.shinku_duration_minutes, minutes)
+    }
+}
+
+@Composable
+internal fun rankTitleForLevel(level: Int): String {
+    return stringResource(
+        when {
+            level >= 50 -> MR.strings.shinku_rank_mythic_sovereign
+            level >= 35 -> MR.strings.shinku_rank_grandmaster
+            level >= 25 -> MR.strings.shinku_rank_master
+            level >= 18 -> MR.strings.shinku_rank_chronicler
+            level >= 12 -> MR.strings.shinku_rank_scholar
+            level >= 7 -> MR.strings.shinku_rank_avid_reader
+            level >= 3 -> MR.strings.shinku_rank_page_turner
+            level >= 2 -> MR.strings.shinku_rank_apprentice
+            else -> MR.strings.shinku_rank_initiate
+        },
+    )
 }

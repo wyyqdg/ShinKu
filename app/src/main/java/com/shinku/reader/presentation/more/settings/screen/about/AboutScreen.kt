@@ -46,6 +46,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.shinku.reader.BuildConfig
 import com.shinku.reader.R
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.common.util.system.logcat
@@ -136,7 +137,10 @@ object AboutScreen : Screen() {
                                 .background(SanctuaryBrushes.heroVerticalGradient())
                                 .clickable {
                                     val deviceInfo = CrashLogUtil(context).getDebugInfo()
-                                    context.copyToClipboard("Debug information", deviceInfo)
+                                    context.copyToClipboard(
+                                        context.stringResource(MR.strings.shinku_debug_information),
+                                        deviceInfo,
+                                    )
                                 }
                                 .padding(20.dp),
                         ) {
@@ -168,7 +172,7 @@ object AboutScreen : Screen() {
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     SanctuaryOverlineBadge(
-                                        text = "SHINKU SANCTUARY ENGINE",
+                                        text = stringResource(MR.strings.shinku_sanctuary_engine_badge),
                                         compact = true,
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -192,11 +196,15 @@ object AboutScreen : Screen() {
                 }
 
                 item {
-                    CommandGroup(title = "Release & Updates") {
+                    CommandGroup(title = stringResource(MR.strings.shinku_release_updates_title)) {
                         if (BuildConfig.INCLUDE_UPDATER) {
                             CommandRowItem(
                                 title = stringResource(MR.strings.check_for_updates),
-                                subtitle = if (isCheckingUpdates) "Checking for updates..." else "Verify latest ShinKu release",
+                                subtitle = if (isCheckingUpdates) {
+                                    stringResource(MR.strings.shinku_checking_updates)
+                                } else {
+                                    stringResource(MR.strings.shinku_verify_latest_release)
+                                },
                                 icon = Icons.Outlined.SystemUpdate,
                                 onClick = {
                                     if (!isCheckingUpdates) {
@@ -225,7 +233,7 @@ object AboutScreen : Screen() {
 
                         CommandRowItem(
                             title = stringResource(MR.strings.whats_new),
-                            subtitle = "View recent release highlights and changelog",
+                            subtitle = stringResource(MR.strings.shinku_whats_new_summary),
                             icon = Icons.Outlined.AutoAwesome,
                             onClick = { showWhatsNewDialog = true },
                         )
@@ -233,28 +241,28 @@ object AboutScreen : Screen() {
                 }
 
                 item {
-                    CommandGroup(title = "Resources, Support & Legal") {
+                    CommandGroup(title = stringResource(MR.strings.shinku_resources_support_legal_title)) {
                         CommandRowItem(
                             title = stringResource(MR.strings.label_help),
-                            subtitle = "Guides, FAQ, and troubleshooting",
+                            subtitle = stringResource(MR.strings.shinku_guides_faq_summary),
                             icon = Icons.AutoMirrored.Outlined.HelpOutline,
                             onClick = { uriHandler.openUri("https://harrys-hq.github.io/ShinKu/guides/getting-started") },
                         )
                         CommandRowItem(
-                            title = "Support development",
-                            subtitle = "Support ShinKu on Ko-fi",
+                            title = stringResource(MR.strings.shinku_support_development_title),
+                            subtitle = stringResource(MR.strings.shinku_support_kofi_summary),
                             icon = Icons.Outlined.FavoriteBorder,
                             onClick = { uriHandler.openUri("https://ko-fi.com/B0B21RXKG4") },
                         )
                         CommandRowItem(
                             title = stringResource(MR.strings.licenses),
-                            subtitle = "Open-source libraries and attributions",
+                            subtitle = stringResource(MR.strings.shinku_licenses_summary),
                             icon = Icons.Outlined.Code,
                             onClick = { navigator.push(OpenSourceLicensesScreen()) },
                         )
                         CommandRowItem(
                             title = stringResource(MR.strings.privacy_policy),
-                            subtitle = "Data handling and privacy commitments",
+                            subtitle = stringResource(MR.strings.shinku_privacy_summary),
                             icon = Icons.Outlined.Policy,
                             onClick = { uriHandler.openUri("https://harrys-hq.github.io/ShinKu/legal/privacy") },
                         )

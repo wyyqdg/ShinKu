@@ -103,7 +103,10 @@ fun HistoryItem(
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                         ) {
                             Text(
-                                text = "Ch. ${formatChapterNumber(history.chapterNumber)}",
+                                text = stringResource(
+                                    MR.strings.shinku_chapter_short_format,
+                                    formatChapterNumber(history.chapterNumber),
+                                ),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,

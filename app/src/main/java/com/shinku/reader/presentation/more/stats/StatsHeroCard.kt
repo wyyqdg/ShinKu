@@ -31,9 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
 import com.shinku.reader.presentation.core.components.material.padding
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -54,9 +56,8 @@ internal fun SanctuaryStatsHeroCard(
     onEditIdentity: () -> Unit,
 ) {
     val numFormat = remember { NumberFormat.getIntegerInstance(Locale.US) }
-    val headerTitle = remember(nickname) {
-        nickname.ifBlank { "Sanctuary Chronicles" }
-    }
+    val fallbackTitle = stringResource(MR.strings.shinku_sanctuary_chronicles)
+    val headerTitle = nickname.ifBlank { fallbackTitle }
 
     ElevatedCard(
         modifier = Modifier
@@ -118,7 +119,7 @@ internal fun SanctuaryStatsHeroCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
                                 imageVector = Icons.Outlined.Edit,
-                                contentDescription = "Edit Identity",
+                                contentDescription = stringResource(MR.strings.shinku_edit_identity),
                                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
                                 modifier = Modifier.size(16.dp),
                             )
@@ -177,14 +178,22 @@ internal fun SanctuaryStatsHeroCard(
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
-                                text = "${streaks.currentStreak}d Streak • Lv.${levelInfo.level}",
+                                text = stringResource(
+                                    MR.strings.shinku_streak_level_format,
+                                    streaks.currentStreak,
+                                    levelInfo.level,
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
                         Text(
-                            text = "${numFormat.format(levelInfo.currentLevelXp)} / ${numFormat.format(levelInfo.nextLevelXp)} XP",
+                            text = stringResource(
+                                MR.strings.shinku_xp_progress,
+                                numFormat.format(levelInfo.currentLevelXp),
+                                numFormat.format(levelInfo.nextLevelXp),
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,

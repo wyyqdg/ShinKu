@@ -293,7 +293,7 @@ fun HeroJumpBackCard(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     SanctuaryOverlineBadge(
-                        text = "JUMP BACK IN",
+                        text = stringResource(MR.strings.shinku_jump_back_in),
                         compact = true,
                     )
 
@@ -342,7 +342,7 @@ fun HeroJumpBackCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Resume",
+                                text = stringResource(MR.strings.action_resume),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
@@ -356,7 +356,7 @@ fun HeroJumpBackCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AutoStories,
-                                contentDescription = "Details",
+                                contentDescription = stringResource(MR.strings.library_open_details),
                                 modifier = Modifier.size(16.dp),
                             )
                         }
@@ -367,17 +367,18 @@ fun HeroJumpBackCard(
     }
 }
 
+@Composable
 internal fun formatChapterText(chapter: Chapter): String {
     val numberStr = if (chapter.chapterNumber >= 0) {
         val num = chapter.chapterNumber
         val formatted = if (num % 1.0 == 0.0) num.toLong().toString() else num.toString()
-        "Chapter $formatted"
+        stringResource(MR.strings.shinku_chapter_number_format, formatted)
     } else {
         chapter.name
     }
 
     val pageProgress = if (chapter.lastPageRead > 0) {
-        " • Page ${chapter.lastPageRead + 1}"
+        stringResource(MR.strings.shinku_chapter_page_progress, chapter.lastPageRead + 1)
     } else {
         ""
     }

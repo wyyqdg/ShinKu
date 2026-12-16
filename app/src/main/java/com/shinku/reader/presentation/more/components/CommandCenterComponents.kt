@@ -38,8 +38,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.R
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.material.padding
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -70,8 +72,12 @@ fun QuickCommandGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CommandToggleTile(
-                title = "Downloaded",
-                subtitle = if (downloadedOnly) "Offline Only" else "All Sources",
+                title = stringResource(MR.strings.label_downloaded),
+                subtitle = if (downloadedOnly) {
+                    stringResource(MR.strings.shinku_offline_only)
+                } else {
+                    stringResource(MR.strings.shinku_all_sources)
+                },
                 icon = Icons.Outlined.CloudOff,
                 checked = downloadedOnly,
                 onCheckedChange = onDownloadedOnlyChange,
@@ -79,8 +85,12 @@ fun QuickCommandGrid(
             )
 
             CommandToggleTile(
-                title = "Incognito",
-                subtitle = if (incognitoMode) "History Paused" else "Logging Active",
+                title = stringResource(MR.strings.shinku_incognito_tile),
+                subtitle = if (incognitoMode) {
+                    stringResource(MR.strings.shinku_history_paused)
+                } else {
+                    stringResource(MR.strings.shinku_logging_active)
+                },
                 iconPainter = painterResource(R.drawable.ic_glasses_24dp),
                 checked = incognitoMode,
                 onCheckedChange = onIncognitoModeChange,
@@ -93,16 +103,16 @@ fun QuickCommandGrid(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CommandActionTile(
-                title = "Downloads",
-                subtitle = downloadQueueSummary ?: "Queue Idle",
+                title = stringResource(MR.strings.pref_category_downloads),
+                subtitle = downloadQueueSummary ?: stringResource(MR.strings.shinku_queue_idle),
                 icon = Icons.Outlined.GetApp,
                 onClick = onClickDownloadQueue,
                 modifier = Modifier.weight(1f),
             )
 
             CommandActionTile(
-                title = "Storage",
-                subtitle = "Manage Space",
+                title = stringResource(MR.strings.shinku_storage_tile),
+                subtitle = stringResource(MR.strings.shinku_manage_space),
                 icon = Icons.Outlined.Storage,
                 onClick = onClickDataAndStorage,
                 modifier = Modifier.weight(1f),

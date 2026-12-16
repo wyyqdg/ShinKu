@@ -116,7 +116,7 @@ fun MigrateSourceScreen(
                     }
                 }
                 Text(
-                    text = "Some titles can't be updated from their current sources. Review the list below and choose new sources to keep them updated.",
+                    text = stringResource(MR.strings.shinku_migrate_source_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),

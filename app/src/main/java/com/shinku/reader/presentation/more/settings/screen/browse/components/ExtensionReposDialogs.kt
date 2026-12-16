@@ -127,7 +127,7 @@ fun ExtensionRepoCreateDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Add repositories from trusted sources only. Extensions can execute code and access network resources.",
+                            text = stringResource(MR.strings.shinku_trusted_repos_warning),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

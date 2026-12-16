@@ -253,7 +253,11 @@ object DownloadQueueScreen : Screen() {
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 )
                                 Text(
-                                    text = "$downloadingCount downloading · $queuedCount queued",
+                                    text = stringResource(
+                                        MR.strings.shinku_download_queue_summary,
+                                        downloadingCount,
+                                        queuedCount,
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

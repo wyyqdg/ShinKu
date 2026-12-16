@@ -53,7 +53,7 @@ class SourceHealthScreen : Screen() {
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
-                    title = "Source Health",
+                    title = stringResource(MR.strings.diagnostics_open_source_health),
                     navigateUp = navigator::pop,
                     scrollBehavior = scrollBehavior,
                     actions = {
@@ -72,15 +72,15 @@ class SourceHealthScreen : Screen() {
                                     },
                                 ),
                                 AppBar.OverflowAction(
-                                    title = "Sort by Reliability",
+                                    title = stringResource(MR.strings.shinku_sort_by_reliability),
                                     onClick = { screenModel.setSortMode(SourceHealthSort.Health) },
                                 ),
                                 AppBar.OverflowAction(
-                                    title = "Sort by Speed",
+                                    title = stringResource(MR.strings.shinku_sort_by_speed),
                                     onClick = { screenModel.setSortMode(SourceHealthSort.Speed) },
                                 ),
                                 AppBar.OverflowAction(
-                                    title = "Sort by Name",
+                                    title = stringResource(MR.strings.shinku_sort_by_name),
                                     onClick = { screenModel.setSortMode(SourceHealthSort.Name) },
                                 ),
                             ),
@@ -101,13 +101,13 @@ class SourceHealthScreen : Screen() {
                     Tab(
                         selected = pagerState.currentPage == 0,
                         onClick = { scope.launch { pagerState.animateScrollToPage(0) } },
-                        text = { TabText(text = "Installed", badgeCount = successState.installedList.size) },
+                        text = { TabText(text = stringResource(MR.strings.ext_installed), badgeCount = successState.installedList.size) },
                         unselectedContentColor = MaterialTheme.colorScheme.onSurface,
                     )
                     Tab(
                         selected = pagerState.currentPage == 1,
                         onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
-                        text = { TabText(text = "Repository", badgeCount = successState.repoList.size) },
+                        text = { TabText(text = stringResource(MR.strings.ext_info_repository), badgeCount = successState.repoList.size) },
                         unselectedContentColor = MaterialTheme.colorScheme.onSurface,
                     )
                 }

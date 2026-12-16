@@ -478,7 +478,12 @@ class ReaderActivity : BaseActivity() {
                             color = MaterialTheme.colorScheme.primary,
                         )
                         androidx.compose.material3.Text(
-                            text = "Translating ${batchProgress.currentPage}/${batchProgress.totalPages} (${(progressFraction * 100).toInt()}%)",
+                            text = com.shinku.reader.presentation.core.i18n.stringResource(
+                                MR.strings.shinku_batch_progress_pill,
+                                batchProgress.currentPage,
+                                batchProgress.totalPages,
+                                (progressFraction * 100).toInt(),
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,

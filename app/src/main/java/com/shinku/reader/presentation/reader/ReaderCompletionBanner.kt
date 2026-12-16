@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import kotlinx.coroutines.delay
@@ -100,7 +102,7 @@ fun ReaderCompletionBanner(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "Chapter Complete • +25 XP",
+                    text = stringResource(MR.strings.shinku_chapter_complete_xp, 25),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,

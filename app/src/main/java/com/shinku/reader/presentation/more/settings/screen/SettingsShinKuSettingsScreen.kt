@@ -143,7 +143,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         return Preference.PreferenceGroup(
-            title = "Maintenance & Tools",
+            title = stringResource(MR.strings.shinku_settings_maintenance_tools_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.webhook_settings_title),
@@ -165,8 +165,8 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     onClick = { navigator.push(FailedUpdatesMigrationScreen()) },
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Source Health",
-                    subtitle = "Monitor and rank source stability",
+                    title = stringResource(MR.strings.diagnostics_open_source_health),
+                    subtitle = stringResource(MR.strings.shinku_source_health_summary),
                     onClick = { navigator.push(SourceHealthScreen()) },
                 ),
                 Preference.PreferenceItem.TextPreference(
@@ -184,7 +184,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         basePreferences: BasePreferences,
     ): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
-            title = "Performance mode",
+            title = stringResource(MR.strings.shinku_settings_performance_group),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = basePreferences.highRefreshRate(),
@@ -200,8 +200,8 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.aiUpscaling(),
                     icon = Icons.Outlined.AutoAwesome,
-                    title = "Enhanced scaling",
-                    subtitle = "Sharper upscaled pages; may be slower on older devices",
+                    title = stringResource(MR.strings.shinku_enhanced_scaling),
+                    subtitle = stringResource(MR.strings.shinku_enhanced_scaling_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.predictiveLoading(),
@@ -244,16 +244,16 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
             add(
                 Preference.PreferenceItem.ListPreference(
                     preference = aiEngineProviderPref,
-                    title = "AI Engine Provider",
-                    subtitle = "Select AI backend (Google Gemini, OpenRouter, DeepSeek, Groq, OpenAI, or Custom)",
+                    title = stringResource(MR.strings.shinku_ai_engine_provider),
+                    subtitle = stringResource(MR.strings.shinku_ai_engine_provider_summary),
                     entries = persistentMapOf(
-                        "auto" to "Automatic (Recommended - Best Available)",
-                        "cloud" to "Google Gemini (Official Cloud API)",
-                        "openrouter" to "OpenRouter (Claude, GPT, DeepSeek, Llama)",
-                        "deepseek" to "DeepSeek (api.deepseek.com)",
-                        "groq" to "Groq (api.groq.com - Ultra Fast)",
-                        "openai" to "OpenAI (api.openai.com)",
-                        "custom" to "Custom (OpenAI-Compatible / Ollama)",
+                        "auto" to stringResource(MR.strings.shinku_ai_provider_auto),
+                        "cloud" to stringResource(MR.strings.shinku_ai_provider_gemini),
+                        "openrouter" to stringResource(MR.strings.shinku_ai_provider_openrouter),
+                        "deepseek" to stringResource(MR.strings.shinku_ai_provider_deepseek),
+                        "groq" to stringResource(MR.strings.shinku_ai_provider_groq),
+                        "openai" to stringResource(MR.strings.shinku_ai_provider_openai),
+                        "custom" to stringResource(MR.strings.shinku_ai_provider_custom),
                     ),
                 ),
             )
@@ -264,26 +264,26 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openRouterApiKey(),
                             isSensitive = true,
-                            title = "OpenRouter API Key",
-                            subtitle = "Enter your OpenRouter key (sk-or-v1-...) to access Claude, GPT, DeepSeek, etc.",
+                            title = stringResource(MR.strings.shinku_openrouter_api_key),
+                            subtitle = stringResource(MR.strings.shinku_openrouter_api_key_summary),
                         ),
                     )
                     add(
                         Preference.PreferenceItem.ListPreference(
                             preference = shinkuPreferences.openRouterModel(),
-                            title = "OpenRouter Model",
-                            subtitle = "Select model to route via OpenRouter",
+                            title = stringResource(MR.strings.shinku_openrouter_model),
+                            subtitle = stringResource(MR.strings.shinku_openrouter_model_summary),
                             entries = persistentMapOf(
-                                "auto" to "Auto (Recommended: Gemini 2.0 Flash / GPT-4o-mini)",
-                                "google/gemini-2.0-flash-001" to "Gemini 2.0 Flash (Fast & Cheap)",
-                                "anthropic/claude-3.5-sonnet" to "Claude 3.5 Sonnet (High Nuance)",
-                                "anthropic/claude-3-haiku" to "Claude 3 Haiku (Fast & Cheap)",
-                                "deepseek/deepseek-chat" to "DeepSeek V3 (Economic & Accurate)",
-                                "deepseek/deepseek-r1" to "DeepSeek R1 (Reasoning)",
-                                "openai/gpt-4o-mini" to "GPT-4o Mini (Fast)",
-                                "openai/gpt-4o" to "GPT-4o (High Accuracy)",
+                                "auto" to stringResource(MR.strings.shinku_or_model_auto),
+                                "google/gemini-2.0-flash-001" to stringResource(MR.strings.shinku_or_model_gemini_flash),
+                                "anthropic/claude-3.5-sonnet" to stringResource(MR.strings.shinku_or_model_claude_sonnet),
+                                "anthropic/claude-3-haiku" to stringResource(MR.strings.shinku_or_model_claude_haiku),
+                                "deepseek/deepseek-chat" to stringResource(MR.strings.shinku_or_model_deepseek_v3),
+                                "deepseek/deepseek-r1" to stringResource(MR.strings.shinku_or_model_deepseek_r1),
+                                "openai/gpt-4o-mini" to stringResource(MR.strings.shinku_or_model_gpt4o_mini),
+                                "openai/gpt-4o" to stringResource(MR.strings.shinku_or_model_gpt4o),
                                 "meta-llama/llama-3.3-70b-instruct" to "Llama 3.3 70B",
-                                "meta-llama/llama-3.3-70b-instruct:free" to "Llama 3.3 70B (Free Tier)",
+                                "meta-llama/llama-3.3-70b-instruct:free" to stringResource(MR.strings.shinku_or_model_llama_free),
                             ),
                         ),
                     )
@@ -293,17 +293,17 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openAiApiKey(),
                             isSensitive = true,
-                            title = "DeepSeek API Key",
-                            subtitle = "Enter your API key from platform.deepseek.com",
+                            title = stringResource(MR.strings.shinku_deepseek_api_key),
+                            subtitle = stringResource(MR.strings.shinku_deepseek_api_key_summary),
                         ),
                     )
                     add(
                         Preference.PreferenceItem.ListPreference(
                             preference = shinkuPreferences.openAiModel(),
-                            title = "DeepSeek Model",
-                            subtitle = "Select DeepSeek model",
+                            title = stringResource(MR.strings.shinku_deepseek_model),
+                            subtitle = stringResource(MR.strings.shinku_deepseek_model_summary),
                             entries = persistentMapOf(
-                                "auto" to "Auto (deepseek-chat)",
+                                "auto" to stringResource(MR.strings.shinku_deepseek_model_auto),
                                 "deepseek-chat" to "DeepSeek Chat (V3)",
                                 "deepseek-reasoner" to "DeepSeek Reasoner (R1)",
                             ),
@@ -315,17 +315,17 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openAiApiKey(),
                             isSensitive = true,
-                            title = "Groq API Key",
-                            subtitle = "Enter your API key from console.groq.com (Ultra-fast inference)",
+                            title = stringResource(MR.strings.shinku_groq_api_key),
+                            subtitle = stringResource(MR.strings.shinku_groq_api_key_summary),
                         ),
                     )
                     add(
                         Preference.PreferenceItem.ListPreference(
                             preference = shinkuPreferences.openAiModel(),
-                            title = "Groq Model",
-                            subtitle = "Select Groq model",
+                            title = stringResource(MR.strings.shinku_groq_model),
+                            subtitle = stringResource(MR.strings.shinku_groq_model_summary),
                             entries = persistentMapOf(
-                                "auto" to "Auto (llama-3.3-70b-versatile)",
+                                "auto" to stringResource(MR.strings.shinku_groq_model_auto),
                                 "llama-3.3-70b-versatile" to "Llama 3.3 70B Versatile",
                                 "llama-3.1-8b-instant" to "Llama 3.1 8B Instant (Instant)",
                                 "mixtral-8x7b-32768" to "Mixtral 8x7B",
@@ -338,19 +338,19 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openAiApiKey(),
                             isSensitive = true,
-                            title = "OpenAI API Key",
-                            subtitle = "Enter your API key from platform.openai.com",
+                            title = stringResource(MR.strings.shinku_openai_api_key),
+                            subtitle = stringResource(MR.strings.shinku_openai_api_key_summary),
                         ),
                     )
                     add(
                         Preference.PreferenceItem.ListPreference(
                             preference = shinkuPreferences.openAiModel(),
-                            title = "OpenAI Model",
-                            subtitle = "Select OpenAI model",
+                            title = stringResource(MR.strings.shinku_openai_model),
+                            subtitle = stringResource(MR.strings.shinku_openai_model_summary),
                             entries = persistentMapOf(
-                                "auto" to "Auto (gpt-4o-mini)",
-                                "gpt-4o-mini" to "GPT-4o Mini (Fast & Economical)",
-                                "gpt-4o" to "GPT-4o (Flagship)",
+                                "auto" to stringResource(MR.strings.shinku_openai_model_auto),
+                                "gpt-4o-mini" to stringResource(MR.strings.shinku_openai_model_gpt4o_mini),
+                                "gpt-4o" to stringResource(MR.strings.shinku_openai_model_gpt4o),
                             ),
                         ),
                     )
@@ -359,23 +359,23 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     add(
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openAiBaseUrl(),
-                            title = "API Base URL",
-                            subtitle = "Base URL (e.g. http://10.0.2.2:11434/v1 for local Ollama)",
+                            title = stringResource(MR.strings.shinku_custom_api_base_url),
+                            subtitle = stringResource(MR.strings.shinku_custom_api_base_url_summary),
                         ),
                     )
                     add(
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openAiApiKey(),
                             isSensitive = true,
-                            title = "API Key",
-                            subtitle = "API key (optional for local Ollama)",
+                            title = stringResource(MR.strings.shinku_custom_api_key),
+                            subtitle = stringResource(MR.strings.shinku_custom_api_key_summary),
                         ),
                     )
                     add(
                         Preference.PreferenceItem.EditTextPreference(
                             preference = shinkuPreferences.openAiModel(),
-                            title = "Model Name",
-                            subtitle = "Model name to pass in requests (e.g. llama3, mistral, gpt-4o)",
+                            title = stringResource(MR.strings.shinku_custom_model_name),
+                            subtitle = stringResource(MR.strings.shinku_custom_model_name_summary),
                         ),
                     )
                 }
@@ -409,7 +409,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.connection_test),
                     enabled = !isTesting,
-                    subtitle = "Sends a lightweight prompt to verify credentials and check roundtrip latency",
+                    subtitle = stringResource(MR.strings.shinku_connection_test_summary),
                     onClick = connectionTest@{
                         if (isTesting) return@connectionTest
                         isTesting = true
@@ -424,9 +424,16 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                     val latency = System.currentTimeMillis() - startTime
                                     testStatus = if (result.isSuccess) MR.strings.connection_succeeded else MR.strings.connection_failed
                                     if (result.isSuccess) {
-                                        context.toast("Connected to $aiEngineProvider successfully! (${latency}ms)")
+                                        context.toast(
+                                            context.stringResource(
+                                                MR.strings.shinku_connected_to_provider_success,
+                                                aiEngineProvider,
+                                                latency,
+                                            ),
+                                        )
                                     } else {
-                                        val err = result.exceptionOrNull()?.message ?: "Unknown error"
+                                        val err = result.exceptionOrNull()?.message
+                                            ?: context.stringResource(MR.strings.shinku_unknown_error)
                                         context.toast(context.stringResource(MR.strings.api_key_test_failed, err))
                                     }
                                 } else {
@@ -434,10 +441,11 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                     if (apiKey.isBlank()) {
                                         testStatus = MR.strings.connection_failed
                                         testDetail = context.stringResource(MR.strings.gemini_catalog_key_needed)
-                                        context.toast("API Key cannot be empty")
+                                        context.toast(context.stringResource(MR.strings.shinku_api_key_empty))
                                         return@launch
                                     }
                                     val (isSuccess, rawDetail) = testGeminiConnection(
+                                        context,
                                         networkHelper,
                                         apiKey,
                                         shinkuPreferences.geminiModel().get().trim(),
@@ -455,10 +463,13 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                 throw e
                             } catch (e: Exception) {
                                 testStatus = MR.strings.connection_failed
-                                testDetail = (e.message ?: "Unknown error").let { message ->
+                                val unknownError = context.stringResource(MR.strings.shinku_unknown_error)
+                                testDetail = (e.message ?: unknownError).let { message ->
                                     if (activeKey.isNotBlank()) message.replace(activeKey.trim(), "[redacted]") else message
                                 }.take(400)
-                                context.toast(context.stringResource(MR.strings.api_key_test_failed, e.message ?: "Unknown error"))
+                                context.toast(
+                                    context.stringResource(MR.strings.api_key_test_failed, e.message ?: unknownError),
+                                )
                             } finally {
                                 isTesting = false
                             }
@@ -469,12 +480,13 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         }
 
         return Preference.PreferenceGroup(
-            title = "ShinKu AI & Engines",
+            title = stringResource(MR.strings.shinku_settings_ai_title),
             preferenceItems = items.toPersistentList(),
         )
     }
 
     private suspend fun testGeminiConnection(
+        context: android.content.Context,
         networkHelper: NetworkHelper,
         apiKey: String,
         rawModel: String,
@@ -482,11 +494,18 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val startTime = System.currentTimeMillis()
         try {
             val result = com.shinku.reader.domain.ai.GeminiApi(networkHelper.client).testConnection(apiKey, rawModel)
-            Pair(true, "${result.model} is active and working! (${System.currentTimeMillis() - startTime}ms)")
+            Pair(
+                true,
+                context.stringResource(
+                    MR.strings.shinku_gemini_model_active,
+                    result.model,
+                    System.currentTimeMillis() - startTime,
+                ),
+            )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Pair(false, e.message ?: "Gemini request failed")
+            Pair(false, e.message ?: context.stringResource(MR.strings.shinku_gemini_request_failed))
         }
     }
 
@@ -495,7 +514,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
         return Preference.PreferenceGroup(
-            title = "AI Translation Settings",
+            title = stringResource(MR.strings.shinku_settings_translation_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.liveTranslation(),
@@ -504,54 +523,54 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = shinkuPreferences.translationSourceLanguage(),
-                    title = "Translation Source Language",
-                    subtitle = "Select the default language to translate from",
+                    title = stringResource(MR.strings.shinku_translation_source_language),
+                    subtitle = stringResource(MR.strings.shinku_translation_source_language_summary),
                     entries = persistentMapOf(
-                        "Auto-Detect" to "Auto-Detect (自动检测)",
-                        "Japanese" to "Japanese (日本語)",
-                        "Chinese" to "Chinese (中文)",
-                        "Korean" to "Korean (한국어)",
-                        "English" to "English",
-                        "Spanish" to "Spanish (Español)",
-                        "French" to "French (Français)",
-                        "German" to "German (Deutsch)",
-                        "Italian" to "Italian (Italiano)",
+                        "Auto-Detect" to stringResource(MR.strings.lang_auto_detect),
+                        "Japanese" to stringResource(MR.strings.lang_japanese),
+                        "Chinese" to stringResource(MR.strings.lang_chinese),
+                        "Korean" to stringResource(MR.strings.lang_korean),
+                        "English" to stringResource(MR.strings.lang_english),
+                        "Spanish" to stringResource(MR.strings.lang_spanish),
+                        "French" to stringResource(MR.strings.lang_french),
+                        "German" to stringResource(MR.strings.lang_german),
+                        "Italian" to stringResource(MR.strings.lang_italian),
                     ),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = shinkuPreferences.translationTargetLanguage(),
-                    title = "Translation Target Language",
-                    subtitle = "Select the language to translate manga pages into",
+                    title = stringResource(MR.strings.shinku_translation_target_language),
+                    subtitle = stringResource(MR.strings.shinku_translation_target_language_summary),
                     entries = persistentMapOf(
-                        "English" to "English",
-                        "Spanish" to "Spanish (Español)",
-                        "French" to "French (Français)",
-                        "German" to "German (Deutsch)",
-                        "Portuguese" to "Portuguese (Português)",
-                        "Italian" to "Italian (Italiano)",
-                        "Russian" to "Russian (Русский)",
-                        "Indonesian" to "Indonesian (Bahasa Indonesia)",
-                        "Tagalog" to "Tagalog (Filipino)",
-                        "Arabic" to "Arabic (العربية)",
+                        "English" to stringResource(MR.strings.lang_english),
+                        "Spanish" to stringResource(MR.strings.lang_spanish),
+                        "French" to stringResource(MR.strings.lang_french),
+                        "German" to stringResource(MR.strings.lang_german),
+                        "Portuguese" to stringResource(MR.strings.lang_portuguese),
+                        "Italian" to stringResource(MR.strings.lang_italian),
+                        "Russian" to stringResource(MR.strings.lang_russian),
+                        "Indonesian" to stringResource(MR.strings.lang_indonesian),
+                        "Tagalog" to stringResource(MR.strings.lang_tagalog),
+                        "Arabic" to stringResource(MR.strings.lang_arabic),
                     ),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = shinkuPreferences.translationEngine(),
-                    title = "Translation Engine",
-                    subtitle = "Cloud translation asks for approval before sending text",
+                    title = stringResource(MR.strings.shinku_translation_engine),
+                    subtitle = stringResource(MR.strings.shinku_translation_engine_summary),
                     entries = persistentMapOf(
-                        "auto" to "Automatic (on-device while reading, cloud with approval)",
-                        "gemini_cloud" to "Cloud AI (Gemini / OpenRouter / DeepSeek / Groq)",
-                        "mlkit" to "Standard ML Kit (on-device)",
+                        "auto" to stringResource(MR.strings.shinku_translation_engine_auto),
+                        "gemini_cloud" to stringResource(MR.strings.shinku_translation_engine_cloud),
+                        "mlkit" to stringResource(MR.strings.shinku_translation_engine_mlkit),
                     ),
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Clear Translation Cache",
-                    subtitle = "Purge cached overlay files to free up storage",
+                    title = stringResource(MR.strings.shinku_clear_translation_cache),
+                    subtitle = stringResource(MR.strings.shinku_clear_translation_cache_summary),
                     onClick = {
                         scope.launch {
                             withContext(Dispatchers.IO) { com.shinku.reader.ui.reader.model.TranslationCache.clear() }
-                            context.toast("Translation cache cleared")
+                            context.toast(context.stringResource(MR.strings.shinku_translation_cache_cleared))
                         }
                     },
                 ),
@@ -595,14 +614,14 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     preference = shinkuPreferences.atmosphericAudioOverride(),
                     entries = persistentMapOf(
                         "auto" to stringResource(SYMR.strings.pref_atmospheric_audio_vibe_auto),
-                        "action" to "Action (Battle Campfire & Winds)",
-                        "historical" to "Martial Arts (Bamboo Temple & Chimes)",
-                        "horror" to "Horror (Dark & Creepy Drone)",
-                        "mystery" to "Mystery (Noir & Rainy Window)",
-                        "cyberpunk" to "Cyberpunk (Synth & Ambience)",
-                        "cafe" to "Slice of Life (Cozy Cafe & Lofi)",
-                        "rain" to "Romance (Gentle Rainfall)",
-                        "forest" to "Fantasy (Ancient Forest Wilderness)",
+                        "action" to stringResource(MR.strings.shinku_audio_vibe_action),
+                        "historical" to stringResource(MR.strings.shinku_audio_vibe_martial),
+                        "horror" to stringResource(MR.strings.shinku_audio_vibe_horror),
+                        "mystery" to stringResource(MR.strings.shinku_audio_vibe_mystery),
+                        "cyberpunk" to stringResource(MR.strings.shinku_audio_vibe_cyberpunk),
+                        "cafe" to stringResource(MR.strings.shinku_audio_vibe_cafe),
+                        "rain" to stringResource(MR.strings.shinku_audio_vibe_romance),
+                        "forest" to stringResource(MR.strings.shinku_audio_vibe_fantasy),
                     ),
                     title = stringResource(SYMR.strings.pref_atmospheric_audio_vibe),
                     enabled = atmosphericAudioEnabled,
@@ -626,17 +645,17 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(SYMR.strings.pref_atmospheric_audio_clear_cache),
-                    subtitle = "Cached soundscapes: $cacheSizeText",
+                    subtitle = stringResource(MR.strings.shinku_cached_soundscapes, cacheSizeText),
                     enabled = atmosphericAudioEnabled && cacheSizeText != "0.0 KB",
                     onClick = {
                         atmosphericAudioManager.clearCache()
                         cacheSizeText = atmosphericAudioManager.getFormattedCacheSize()
-                        context.toast("Soundscape cache cleared")
+                        context.toast(context.stringResource(MR.strings.shinku_soundscape_cache_cleared))
                     },
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Audio Sources & Attribution",
-                    subtitle = "View original CC0 public domain recordings, artists, and repository credits",
+                    title = stringResource(MR.strings.shinku_audio_sources_title),
+                    subtitle = stringResource(MR.strings.shinku_audio_sources_summary),
                     onClick = {
                         try {
                             val intent = android.content.Intent(
@@ -645,7 +664,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                             )
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            context.toast("Could not open browser")
+                            context.toast(context.stringResource(MR.strings.shinku_could_not_open_browser))
                         }
                     },
                 ),
@@ -656,23 +675,23 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.backdropBlur(),
-                    title = "Backdrop Blur",
-                    subtitle = "Apply a soft blur to background elements for better focus.",
+                    title = stringResource(MR.strings.shinku_backdrop_blur),
+                    subtitle = stringResource(MR.strings.shinku_backdrop_blur_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.hapticFeedback(),
-                    title = "Haptic Feedback",
-                    subtitle = "Subtle vibrations during page turns and interface interactions.",
+                    title = stringResource(MR.strings.shinku_haptic_feedback),
+                    subtitle = stringResource(MR.strings.shinku_haptic_feedback_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.adaptiveNightRead(),
-                    title = "Ambient Adaptive Night-Read",
-                    subtitle = "Optimize contrast and reduce screen brightness automatically in low-light environments.",
+                    title = stringResource(MR.strings.shinku_ambient_adaptive_night_read),
+                    subtitle = stringResource(MR.strings.shinku_ambient_adaptive_night_read_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.guidedView(),
-                    title = "Guided View (Smart Panel Zoom)",
-                    subtitle = "Automatically detect and zoom into manga panels for a more focused reading experience.",
+                    title = stringResource(MR.strings.shinku_guided_view),
+                    subtitle = stringResource(MR.strings.shinku_guided_view_summary),
                 ),
             ),
         )
@@ -682,7 +701,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
     private fun getReaderEnhancementsGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
         val pageLayout by readerPreferences.pageLayout().collectAsState()
         return Preference.PreferenceGroup(
-            title = "Reader Enhancements",
+            title = stringResource(MR.strings.shinku_reader_enhancements_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.readerInstantRetry(),
@@ -746,7 +765,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
     private fun getBrowsingGroup(sourcePreferences: SourcePreferences, uiPreferences: UiPreferences): Preference.PreferenceGroup {
         val hideFeedTab by uiPreferences.hideFeedTab().collectAsState()
         return Preference.PreferenceGroup(
-            title = "Browsing & Feed",
+            title = stringResource(MR.strings.shinku_browsing_feed_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = sourcePreferences.sourcesTabCategoriesFilter(),
@@ -798,8 +817,8 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.showHeroJumpBack(),
-                    title = "Show 'Continue Reading' Jump-Back Deck",
-                    subtitle = "Display recent in-progress titles at the top of the Library tab.",
+                    title = stringResource(MR.strings.shinku_show_continue_reading_deck),
+                    subtitle = stringResource(MR.strings.shinku_show_continue_reading_deck_summary),
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = libraryPreferences.libraryUpdateSpeed(),
@@ -836,8 +855,8 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.autoHideBottomBar(),
-                    title = "Auto-Hide Navigation Dock on Scroll",
-                    subtitle = "Automatically collapse the bottom dock when scrolling down for greater reading and discovery immersion.",
+                    title = stringResource(MR.strings.shinku_auto_hide_nav_dock),
+                    subtitle = stringResource(MR.strings.shinku_auto_hide_nav_dock_summary),
                 ),
             ),
         )
@@ -859,20 +878,21 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
             )
         }
 
+        val defaultReaderName = stringResource(MR.strings.shinku_default_reader_name)
         val identitySubtitle = buildString {
-            append(nickname.ifBlank { "Reader" })
+            append(nickname.ifBlank { defaultReaderName })
             if (equippedTitle.isNotBlank()) {
                 append(" • ")
                 append(equippedTitle)
             }
-            append(" (Tap to customize avatar, nickname & title)")
+            append(stringResource(MR.strings.shinku_identity_customize_hint))
         }
 
         return Preference.PreferenceGroup(
-            "Interface Enhancements",
+            stringResource(MR.strings.shinku_interface_enhancements_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
-                    title = "Sanctuary Reader Identity",
+                    title = stringResource(MR.strings.shinku_reader_identity_title),
                     subtitle = identitySubtitle,
                     onClick = { showIdentityDialog = true },
                 ),
@@ -923,7 +943,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         var enableEncryptDatabase by remember { mutableStateOf(false) }
 
         return Preference.PreferenceGroup(
-            title = "Security & Developer Tools",
+            title = stringResource(MR.strings.shinku_security_dev_tools_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.SwitchPreference(
                     preference = delegateSourcePreferences.delegateSources(),
@@ -1015,7 +1035,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         return Preference.PreferenceGroup(
-            title = "Advanced Options",
+            title = stringResource(MR.strings.shinku_advanced_options_title),
             preferenceItems = persistentListOf(
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(SYMR.strings.batch_add),
@@ -1034,16 +1054,16 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = sourcePreferences.dataSaverImageFormatJpeg(),
-                    title = "Transcode to WebP",
-                    subtitle = "Convert images to WebP format for better compression and data savings.",
+                    title = stringResource(MR.strings.shinku_transcode_to_webp),
+                    subtitle = stringResource(MR.strings.shinku_transcode_to_webp_summary),
                     onValueChanged = { !it }, // Invert since true means Jpeg in source prefs
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Migrate legacy downloads",
-                    subtitle = "Mass migrate your old downloads to the current internal structure",
+                    title = stringResource(MR.strings.shinku_migrate_legacy_downloads),
+                    subtitle = stringResource(MR.strings.shinku_migrate_legacy_downloads_summary),
                     onClick = {
                         com.shinku.reader.data.download.DownloadMigrationJob.startNow(context)
-                        context.toast("Migration started in background")
+                        context.toast(context.stringResource(MR.strings.shinku_migration_started_background))
                     },
                 ),
             ),

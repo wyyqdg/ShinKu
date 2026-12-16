@@ -162,7 +162,7 @@ private fun HistoryScreenContent(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Search reading history",
+                            text = stringResource(MR.strings.shinku_search_reading_history),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

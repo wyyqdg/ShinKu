@@ -112,7 +112,7 @@ private fun ColumnScope.PagerViewerSettings(screenModel: ReaderSettingsScreenMod
     // SY <--
 
     CheckboxItem(
-        label = "Guided View (Smart Panel Zoom)",
+        label = stringResource(MR.strings.shinku_guided_view),
         pref = screenModel.preferences.guidedView(),
     )
 

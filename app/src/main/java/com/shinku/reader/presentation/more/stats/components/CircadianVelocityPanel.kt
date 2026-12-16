@@ -48,16 +48,15 @@ fun CircadianAndVelocityPanel(
     }
     val minuteLabel = stringResource(MR.strings.journey_minutes_short)
     val emptyLabel = stringResource(MR.strings.journey_patterns_empty)
-    val personaLabel = remember(peakHour, maxDuration, timeStats.timeOfDayHistory, emptyLabel) {
-        if (timeStats.timeOfDayHistory.values.none { it > 0L }) {
-            emptyLabel
-        } else {
-            when (peakHour) {
-                in 22..23, in 0..4 -> "🌙 Midnight Owl (Peak ${formatHour(peakHour)})"
-                in 5..10 -> "☀️ Early Bird (Peak ${formatHour(peakHour)})"
-                in 11..16 -> "☕ Daytime Scholar (Peak ${formatHour(peakHour)})"
-                else -> "🌆 Evening Chronicler (Peak ${formatHour(peakHour)})"
-            }
+    val peakTime = formatHour24(peakHour)
+    val personaLabel = if (timeStats.timeOfDayHistory.values.none { it > 0L }) {
+        emptyLabel
+    } else {
+        when (peakHour) {
+            in 22..23, in 0..4 -> stringResource(MR.strings.shinku_chronotype_night_owl, peakTime)
+            in 5..10 -> stringResource(MR.strings.shinku_chronotype_early_bird, peakTime)
+            in 11..16 -> stringResource(MR.strings.shinku_chronotype_day_scholar, peakTime)
+            else -> stringResource(MR.strings.shinku_chronotype_evening, peakTime)
         }
     }
 
@@ -73,8 +72,8 @@ fun CircadianAndVelocityPanel(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SanctuarySectionHeader(
-                    title = "Circadian Rhythm & Pace",
-                    overline = "READING BIORHYTHM",
+                    title = stringResource(MR.strings.shinku_circadian_title),
+                    overline = stringResource(MR.strings.shinku_circadian_overline),
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -87,7 +86,10 @@ fun CircadianAndVelocityPanel(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "%.2f p/m".format(Locale.ENGLISH, velocity.averageVelocity),
+                        text = stringResource(
+                            MR.strings.shinku_pages_per_minute_format,
+                            velocity.averageVelocity,
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -131,11 +133,17 @@ fun CircadianAndVelocityPanel(
                 (0..23).forEach { hour ->
                     val duration = timeStats.timeOfDayHistory[hour] ?: 0L
                     val ratio = if (duration <= 0L) 0f else (duration.toFloat() / maxDuration.toFloat()).coerceIn(0.08f, 1f)
+                    val barDescription = stringResource(
+                        MR.strings.shinku_circadian_bar_desc,
+                        formatHour24(hour),
+                        duration / 60_000,
+                        minuteLabel,
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .semantics { contentDescription = "${formatHour(hour)}: ${duration / 60_000} $minuteLabel" },
+                            .semantics { contentDescription = barDescription },
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         Canvas(
@@ -156,21 +164,16 @@ fun CircadianAndVelocityPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("12am", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("6am", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("12pm", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("6pm", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("11pm", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(MR.strings.shinku_axis_hour, 0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(MR.strings.shinku_axis_hour, 6), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(MR.strings.shinku_axis_hour, 12), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(MR.strings.shinku_axis_hour, 18), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(MR.strings.shinku_axis_hour, 23), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-private fun formatHour(hour: Int): String {
-    return when {
-        hour == 0 -> "12 AM"
-        hour < 12 -> "$hour AM"
-        hour == 12 -> "12 PM"
-        else -> "${hour - 12} PM"
-    }
+private fun formatHour24(hour: Int): String {
+    return String.format(Locale.US, "%02d:00", hour)
 }

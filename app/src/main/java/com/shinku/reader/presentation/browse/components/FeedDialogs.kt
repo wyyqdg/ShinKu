@@ -44,7 +44,10 @@ fun FeedAddDialog(
         shape = SanctuaryShapes.hero,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SanctuaryOverlineBadge(text = "DISCOVER FEED", compact = true)
+                SanctuaryOverlineBadge(
+                    text = stringResource(MR.strings.shinku_discover_feed_badge),
+                    compact = true,
+                )
                 Text(
                     text = stringResource(SYMR.strings.feed),
                     fontWeight = FontWeight.Black,
@@ -88,7 +91,10 @@ fun FeedAddSearchDialog(
         shape = SanctuaryShapes.hero,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SanctuaryOverlineBadge(text = "FEED SEARCH", compact = true)
+                SanctuaryOverlineBadge(
+                    text = stringResource(MR.strings.shinku_feed_search_badge),
+                    compact = true,
+                )
                 Text(
                     text = source.name,
                     fontWeight = FontWeight.Black,

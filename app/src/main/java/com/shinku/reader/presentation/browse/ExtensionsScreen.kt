@@ -549,7 +549,7 @@ private fun ExtensionItemContent(
         }
         if (extension is Extension.Untrusted) {
             Text(
-                text = "⚠ This extension is from an unknown repository. Review the source before trusting.",
+                text = stringResource(MR.strings.shinku_unknown_repo_extension_warning),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 maxLines = 2,

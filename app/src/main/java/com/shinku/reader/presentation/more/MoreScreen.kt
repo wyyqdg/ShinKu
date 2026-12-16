@@ -110,11 +110,11 @@ fun MoreScreen(
             // 3. ShinKu Engine
             item {
                 com.shinku.reader.presentation.more.components.CommandGroup(
-                    title = "ShinKu Engine",
+                    title = stringResource(MR.strings.shinku_engine_title),
                 ) {
                     com.shinku.reader.presentation.more.components.CommandRowItem(
                         title = stringResource(MR.strings.action_configure_features),
-                        subtitle = "Manage Gemini AI, performance, and advanced features",
+                        subtitle = stringResource(MR.strings.shinku_engine_summary),
                         icon = Icons.Outlined.AutoAwesome,
                         onClick = onClickConfigureFeatures,
                     )
@@ -144,17 +144,17 @@ fun MoreScreen(
             // 4. Core System & Preferences
             item {
                 com.shinku.reader.presentation.more.components.CommandGroup(
-                    title = "Preferences & Storage",
+                    title = stringResource(MR.strings.shinku_preferences_storage_title),
                 ) {
                     com.shinku.reader.presentation.more.components.CommandRowItem(
                         title = stringResource(MR.strings.label_settings),
-                        subtitle = "Reader, library, downloads, and security",
+                        subtitle = stringResource(MR.strings.shinku_preferences_storage_summary),
                         icon = Icons.Outlined.Settings,
                         onClick = onClickSettings,
                     )
                     com.shinku.reader.presentation.more.components.CommandRowItem(
                         title = stringResource(MR.strings.label_data_storage),
-                        subtitle = "Backups, storage limits, and cache clearing",
+                        subtitle = stringResource(MR.strings.shinku_storage_summary),
                         icon = Icons.Outlined.Storage,
                         onClick = onClickDataAndStorage,
                     )
@@ -164,17 +164,17 @@ fun MoreScreen(
             // 5. System Info & Help
             item {
                 com.shinku.reader.presentation.more.components.CommandGroup(
-                    title = "About & Support",
+                    title = stringResource(MR.strings.shinku_about_support_title),
                 ) {
                     com.shinku.reader.presentation.more.components.CommandRowItem(
                         title = stringResource(MR.strings.pref_category_about),
-                        subtitle = "Version, release notes, and licenses",
+                        subtitle = stringResource(MR.strings.shinku_about_summary),
                         icon = Icons.Outlined.Info,
                         onClick = onClickAbout,
                     )
                     com.shinku.reader.presentation.more.components.CommandRowItem(
                         title = stringResource(MR.strings.label_help),
-                        subtitle = "User guide and website",
+                        subtitle = stringResource(MR.strings.shinku_help_summary),
                         icon = Icons.AutoMirrored.Outlined.HelpOutline,
                         onClick = { uriHandler.openUri(Constants.URL_HELP) },
                     )

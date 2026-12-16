@@ -68,7 +68,7 @@ fun EhLoginWebViewScreen(
         topBar = {
             Box {
                 AppBar(
-                    title = "ExHentai login",
+                    title = stringResource(MR.strings.shinku_exhentai_login),
                     navigateUp = onUp,
                     navigationIcon = Icons.Outlined.Close,
                 )

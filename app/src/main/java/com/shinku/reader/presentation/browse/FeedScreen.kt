@@ -156,7 +156,7 @@ fun FeedScreen(
                 message = if (state.failedSources.isNotEmpty()) {
                     stringResource(MR.strings.feed_empty_failure)
                 } else if (!state.isGlobalTab) {
-                    "No feeds in this tab. Tap below to add sources to this category."
+                    stringResource(MR.strings.shinku_feed_empty_tab)
                 } else {
                     stringResource(SYMR.strings.feed_tab_empty)
                 },
@@ -217,13 +217,17 @@ fun FeedScreen(
                     if (state.selectedGenre != null) {
                         item {
                             val hasGenreManga = !state.selectedGenreManga.isNullOrEmpty()
+                            val genreSectionTitle = stringResource(
+                                MR.strings.shinku_feed_top_genre_titles,
+                                state.selectedGenre.orEmpty(),
+                            )
                             DiscoverSectionHeader(
-                                title = "Top ${state.selectedGenre} Titles",
-                                subtitle = "Filtered across active sources",
+                                title = genreSectionTitle,
+                                subtitle = stringResource(MR.strings.shinku_feed_filtered_active_sources),
                                 onSeeAllClick = if (hasGenreManga) {
                                     {
                                         onSeeAllTitles(
-                                            "Top ${state.selectedGenre} Titles",
+                                            genreSectionTitle,
                                             state.selectedGenreManga.orEmpty(),
                                             "genre",
                                             state.selectedGenre.orEmpty(),
@@ -261,7 +265,10 @@ fun FeedScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "No titles found for \"${state.selectedGenre}\" in active sources",
+                                        text = stringResource(
+                                            MR.strings.shinku_feed_no_titles_genre,
+                                            state.selectedGenre.orEmpty(),
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -273,11 +280,17 @@ fun FeedScreen(
                     // 4. Titles For You Section (Personalized based on reading behavior & new releases)
                     if (state.forYouManga.isNotEmpty()) {
                         item {
+                            val forYouTitle = stringResource(MR.strings.shinku_feed_titles_for_you)
                             DiscoverSectionHeader(
-                                title = "Titles For You",
-                                subtitle = "Based on your reading genres",
+                                title = forYouTitle,
+                                subtitle = stringResource(MR.strings.shinku_feed_titles_for_you_subtitle),
                                 onSeeAllClick = {
-                                    onSeeAllTitles("Titles For You", state.forYouManga, "for_you", "")
+                                    onSeeAllTitles(
+                                        forYouTitle,
+                                        state.forYouManga,
+                                        "for_you",
+                                        "",
+                                    )
                                 },
                             )
                             DiscoverMangaRow(
@@ -329,12 +342,13 @@ fun FeedScreen(
                     // 5. AI Sanctuary Picks
                     if (!state.recommendations.isNullOrEmpty()) {
                         item {
+                            val aiPicksTitle = stringResource(MR.strings.shinku_feed_ai_picks)
                             DiscoverSectionHeader(
-                                title = "AI Sanctuary Picks",
-                                subtitle = "Personalized recommendations from your library",
+                                title = aiPicksTitle,
+                                subtitle = stringResource(MR.strings.shinku_feed_ai_picks_subtitle),
                                 onSeeAllClick = {
                                     onSeeAllTitles(
-                                        "AI Sanctuary Picks",
+                                        aiPicksTitle,
                                         state.recommendations.orEmpty(),
                                         "recommendations",
                                         "",
@@ -355,11 +369,20 @@ fun FeedScreen(
                     state.genreSections.forEach { (genreTitle, mangas) ->
                         if (mangas.isNotEmpty()) {
                             item(key = "genre_$genreTitle") {
+                                val sectionTitle = stringResource(
+                                    MR.strings.shinku_feed_genre_highlights,
+                                    genreTitle,
+                                )
                                 DiscoverSectionHeader(
-                                    title = "$genreTitle Highlights",
-                                    subtitle = "New chapters and popular picks in $genreTitle",
+                                    title = sectionTitle,
+                                    subtitle = stringResource(MR.strings.shinku_feed_genre_highlights_subtitle, genreTitle),
                                     onSeeAllClick = {
-                                        onSeeAllTitles("$genreTitle Highlights", mangas, "genre", genreTitle)
+                                        onSeeAllTitles(
+                                            sectionTitle,
+                                            mangas,
+                                            "genre",
+                                            genreTitle,
+                                        )
                                     },
                                 )
                                 DiscoverMangaRow(
@@ -446,7 +469,7 @@ fun FeedScreen(
                                             .padding(horizontal = 6.dp, vertical = 4.dp),
                                     ) {
                                         Text(
-                                            text = "See",
+                                            text = stringResource(MR.strings.shinku_see),
                                             style = MaterialTheme.typography.labelLarge.copy(
                                                 fontWeight = FontWeight.Bold,
                                             ),
@@ -509,12 +532,12 @@ fun FeedScreen(
                                     Spacer(modifier = Modifier.width(14.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Add Source Feed",
+                                            text = stringResource(MR.strings.shinku_feed_add_source_feed),
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
                                         Text(
-                                            text = "Pin a source or saved search to your feed",
+                                            text = stringResource(MR.strings.shinku_feed_add_source_feed_subtitle),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )

@@ -93,13 +93,13 @@ fun ReaderPageActionsDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Page Actions",
+                    text = stringResource(MR.strings.shinku_reader_actions_title),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (hasExtraPage) {
                     SanctuaryOverlineBadge(
-                        text = "DUAL SPREAD",
+                        text = stringResource(MR.strings.shinku_reader_actions_dual_spread),
                         compact = true,
                     )
                 }
@@ -112,7 +112,11 @@ fun ReaderPageActionsDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf("Page 1", "Page 2", "Combined").forEachIndexed { idx, label ->
+                    listOf(
+                        stringResource(MR.strings.shinku_reader_actions_page_1),
+                        stringResource(MR.strings.shinku_reader_actions_page_2),
+                        stringResource(MR.strings.shinku_reader_actions_combined),
+                    ).forEachIndexed { idx, label ->
                         FilterChip(
                             selected = selectedSpreadTab == idx,
                             onClick = { selectedSpreadTab = idx },
@@ -136,7 +140,7 @@ fun ReaderPageActionsDialog(
                     ) {
                         PageActionButton(
                             modifier = Modifier.weight(1f),
-                            title = "Copy",
+                            title = stringResource(MR.strings.copy),
                             icon = Icons.Outlined.ContentCopy,
                             onClick = {
                                 onShareCombined(true)
@@ -145,7 +149,7 @@ fun ReaderPageActionsDialog(
                         )
                         PageActionButton(
                             modifier = Modifier.weight(1f),
-                            title = "Share",
+                            title = stringResource(MR.strings.action_share),
                             icon = Icons.Outlined.Share,
                             onClick = {
                                 onShareCombined(false)
@@ -154,7 +158,7 @@ fun ReaderPageActionsDialog(
                         )
                         PageActionButton(
                             modifier = Modifier.weight(1f),
-                            title = "Save",
+                            title = stringResource(MR.strings.action_save),
                             icon = Icons.Outlined.Save,
                             onClick = {
                                 onSaveCombined()
@@ -209,12 +213,12 @@ fun ReaderPageActionsDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "ShinKu Intelligence",
+                    text = stringResource(MR.strings.shinku_intelligence_title),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary,
                 )
                 SanctuaryOverlineBadge(
-                    text = "AI COMPANION",
+                    text = stringResource(MR.strings.shinku_ai_companion_badge),
                     compact = true,
                 )
             }
@@ -226,8 +230,8 @@ fun ReaderPageActionsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AiToolRow(
-                    title = "Who's Here? (Spoiler-Safe Codex)",
-                    subtitle = "Characters, factions & lore up to this chapter",
+                    title = stringResource(MR.strings.shinku_ai_codex_title),
+                    subtitle = stringResource(MR.strings.shinku_ai_codex_subtitle),
                     icon = Icons.Outlined.MenuBook,
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
                     contentColor = MaterialTheme.colorScheme.primary,
@@ -237,8 +241,8 @@ fun ReaderPageActionsDialog(
                     },
                 )
                 AiToolRow(
-                    title = "Story So Far (Chapter Recap)",
-                    subtitle = "Spoiler-safe plot summary up to this chapter",
+                    title = stringResource(MR.strings.shinku_ai_recap_title),
+                    subtitle = stringResource(MR.strings.shinku_ai_recap_subtitle),
                     icon = Icons.Outlined.HistoryEdu,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
                     contentColor = MaterialTheme.colorScheme.tertiary,
@@ -249,7 +253,7 @@ fun ReaderPageActionsDialog(
                 )
                 AiToolRow(
                     title = stringResource(MR.strings.action_interactive_footnotes),
-                    subtitle = "Explain cultural nuance, wordplay & idioms",
+                    subtitle = stringResource(MR.strings.shinku_ai_footnotes_subtitle),
                     icon = Icons.Outlined.AutoAwesome,
                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
                     contentColor = MaterialTheme.colorScheme.secondary,
@@ -259,8 +263,8 @@ fun ReaderPageActionsDialog(
                     },
                 )
                 AiToolRow(
-                    title = "Area OCR & Translate",
-                    subtitle = "Select a speech bubble or panel to translate",
+                    title = stringResource(MR.strings.shinku_area_ocr_translate),
+                    subtitle = stringResource(MR.strings.shinku_area_ocr_translate_subtitle),
                     icon = Icons.Outlined.CropFree,
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
                     contentColor = MaterialTheme.colorScheme.primary,
@@ -270,7 +274,7 @@ fun ReaderPageActionsDialog(
                 )
                 AiToolRow(
                     title = stringResource(MR.strings.action_live_translation),
-                    subtitle = "Real-time manga bubble overlay & OCR",
+                    subtitle = stringResource(MR.strings.shinku_live_translation_subtitle),
                     icon = Icons.Outlined.Translate,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
                     contentColor = MaterialTheme.colorScheme.tertiary,
@@ -280,8 +284,8 @@ fun ReaderPageActionsDialog(
                     },
                 )
                 AiToolRow(
-                    title = "Pre-Translate Chapter",
-                    subtitle = "Batch OCR & translate all pages in background",
+                    title = stringResource(MR.strings.shinku_pre_translate_chapter),
+                    subtitle = stringResource(MR.strings.shinku_pre_translate_chapter_subtitle),
                     icon = Icons.Outlined.AutoAwesomeMotion,
                     containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
                     contentColor = MaterialTheme.colorScheme.primary,
@@ -348,25 +352,25 @@ private fun StandardActionRow(
     ) {
         PageActionButton(
             modifier = Modifier.weight(1f),
-            title = "Set Cover",
+            title = stringResource(MR.strings.shinku_set_cover),
             icon = Icons.Outlined.Photo,
             onClick = onSetCover,
         )
         PageActionButton(
             modifier = Modifier.weight(1f),
-            title = "Copy",
+            title = stringResource(MR.strings.copy),
             icon = Icons.Outlined.ContentCopy,
             onClick = onCopy,
         )
         PageActionButton(
             modifier = Modifier.weight(1f),
-            title = "Share",
+            title = stringResource(MR.strings.action_share),
             icon = Icons.Outlined.Share,
             onClick = onShare,
         )
         PageActionButton(
             modifier = Modifier.weight(1f),
-            title = "Save",
+            title = stringResource(MR.strings.action_save),
             icon = Icons.Outlined.Save,
             onClick = onSave,
         )

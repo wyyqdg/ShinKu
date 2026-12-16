@@ -69,7 +69,7 @@ fun ExtensionReposContent(
     ) {
         item(key = "repos-header") {
             Text(
-                text = "Installed repositories",
+                text = stringResource(MR.strings.shinku_installed_repositories),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),

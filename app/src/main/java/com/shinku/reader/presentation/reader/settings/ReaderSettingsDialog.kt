@@ -70,7 +70,7 @@ fun ReaderSettingsDialog(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     )
                     Text(
-                        text = "Customize reading mode, display and translation",
+                        text = stringResource(MR.strings.shinku_reader_settings_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

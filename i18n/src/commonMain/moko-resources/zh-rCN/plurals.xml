@@ -66,4 +66,10 @@
     <plurals name="migrationListScreen.migrateDialog.skipText">
         <item quantity="other">%1$d 个作品已跳过</item>
     </plurals>
+    <plurals name="category_titles">
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="updates_show_more_chapters">
+        <item quantity="other">显示另外 %1$d 章</item>
+    </plurals>
 </resources>

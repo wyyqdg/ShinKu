@@ -87,11 +87,11 @@ fun TranslationOptionsDialog(
                 )
                 Column {
                     SanctuaryOverlineBadge(
-                        text = "SHINKU AI",
+                        text = stringResource(MR.strings.shinku_ai_badge),
                         compact = true,
                     )
                     Text(
-                        text = "Translation Options",
+                        text = stringResource(MR.strings.shinku_translation_options_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -119,7 +119,7 @@ fun TranslationOptionsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismissRequest) {
-                Text("Close", fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(stringResource(MR.strings.action_close), fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         },
     )
@@ -178,8 +178,8 @@ fun TranslationOptionsContent(
         if (currentPageBlockCount > 0) {
             OptionRow(
                 icon = Icons.Outlined.FindInPage,
-                title = "Inspect Page Bubbles ($currentPageBlockCount)",
-                subtitle = "Compare original OCR & translated text, or copy dialogue",
+                title = stringResource(MR.strings.shinku_inspect_bubbles_title, currentPageBlockCount),
+                subtitle = stringResource(MR.strings.shinku_inspect_bubbles_subtitle),
                 iconTint = MaterialTheme.colorScheme.primary,
                 onClick = {
                     onDismissRequest()
@@ -189,8 +189,8 @@ fun TranslationOptionsContent(
 
             OptionRow(
                 icon = Icons.Outlined.Refresh,
-                title = "Re-Translate Current Page",
-                subtitle = "Bypass cache and run fresh OCR & translation",
+                title = stringResource(MR.strings.reader_inspect_retry),
+                subtitle = stringResource(MR.strings.shinku_retranslate_page_subtitle),
                 iconTint = MaterialTheme.colorScheme.tertiary,
                 onClick = {
                     onDismissRequest()
@@ -200,8 +200,8 @@ fun TranslationOptionsContent(
         } else {
             OptionRow(
                 icon = Icons.Outlined.Translate,
-                title = "Translate Current Page",
-                subtitle = "Live OCR & speech bubble overlay",
+                title = stringResource(MR.strings.shinku_translate_current_page),
+                subtitle = stringResource(MR.strings.shinku_translate_current_page_subtitle),
                 iconTint = MaterialTheme.colorScheme.primary,
                 onClick = {
                     onDismissRequest()
@@ -212,8 +212,8 @@ fun TranslationOptionsContent(
 
         OptionRow(
             icon = Icons.Outlined.AutoAwesomeMotion,
-            title = "Pre-Translate Entire Chapter",
-            subtitle = "Batch OCR all $totalPages pages into $targetLanguage",
+            title = stringResource(MR.strings.shinku_pre_translate_chapter),
+            subtitle = stringResource(MR.strings.shinku_pre_translate_chapter_subtitle_pages, totalPages, targetLanguage),
             iconTint = MaterialTheme.colorScheme.tertiary,
             onClick = {
                 onDismissRequest()
@@ -223,8 +223,8 @@ fun TranslationOptionsContent(
 
         OptionRow(
             icon = Icons.Outlined.Language,
-            title = "Translation Languages",
-            subtitle = "Target: $targetLanguage",
+            title = stringResource(MR.strings.shinku_translation_languages_title),
+            subtitle = stringResource(MR.strings.shinku_translation_target_format, targetLanguage),
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = {
                 onDismissRequest()

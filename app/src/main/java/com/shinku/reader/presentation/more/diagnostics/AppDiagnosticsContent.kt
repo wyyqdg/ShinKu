@@ -145,7 +145,10 @@ private fun DiagnosticsOverviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SanctuaryOverlineBadge(text = "LOCAL DIAGNOSTICS · ZERO TELEMETRY", compact = true)
+                SanctuaryOverlineBadge(
+                    text = stringResource(MR.strings.shinku_diag_zero_telemetry_badge),
+                    compact = true,
+                )
                 Text(
                     text = report.correlationId,
                     style = MaterialTheme.typography.labelSmall,
@@ -160,7 +163,13 @@ private fun DiagnosticsOverviewCard(
             )
 
             Text(
-                text = "OK: $okCount · Warning: $warnCount · Failed: $failCount · Not checked: $uncheckedCount",
+                text = stringResource(
+                    MR.strings.shinku_diag_summary_counts,
+                    okCount,
+                    warnCount,
+                    failCount,
+                    uncheckedCount,
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -222,7 +231,10 @@ private fun DiagnosticsAiResultCard(state: AppDiagnosticsUiState) {
                 .padding(MaterialTheme.padding.medium),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SanctuaryOverlineBadge(text = "ADVISORY AI EXPLANATION", compact = true)
+            SanctuaryOverlineBadge(
+                text = stringResource(MR.strings.shinku_advisory_ai_badge),
+                compact = true,
+            )
             when {
                 state.isLoadingAiSummary -> {
                     Row(
@@ -231,7 +243,7 @@ private fun DiagnosticsAiResultCard(state: AppDiagnosticsUiState) {
                     ) {
                         CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                         Text(
-                            text = "Analyzing redacted diagnostic facts...",
+                            text = stringResource(MR.strings.shinku_analyzing_diag_facts),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -262,10 +274,10 @@ private fun DiagnosticCheckCard(
     onToggleInclude: () -> Unit,
 ) {
     val (statusLabel, statusColor) = when (check.status) {
-        DiagnosticCheckStatus.OK -> "OK" to MaterialTheme.colorScheme.statusExcellent
-        DiagnosticCheckStatus.WARNING -> "WARNING" to MaterialTheme.colorScheme.statusWarning
-        DiagnosticCheckStatus.FAILED -> "FAILED" to MaterialTheme.colorScheme.error
-        DiagnosticCheckStatus.NOT_CHECKED -> "NOT CHECKED" to MaterialTheme.colorScheme.outline
+        DiagnosticCheckStatus.OK -> stringResource(MR.strings.shinku_diag_status_ok) to MaterialTheme.colorScheme.statusExcellent
+        DiagnosticCheckStatus.WARNING -> stringResource(MR.strings.shinku_diag_status_warning) to MaterialTheme.colorScheme.statusWarning
+        DiagnosticCheckStatus.FAILED -> stringResource(MR.strings.shinku_diag_status_failed) to MaterialTheme.colorScheme.error
+        DiagnosticCheckStatus.NOT_CHECKED -> stringResource(MR.strings.shinku_diag_status_not_checked) to MaterialTheme.colorScheme.outline
     }
 
     Surface(

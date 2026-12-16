@@ -231,7 +231,7 @@ object SettingsAdvancedScreen : SearchableSettings {
                     },
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Don't kill my app!",
+                    title = stringResource(MR.strings.shinku_dont_kill_my_app),
                     subtitle = stringResource(MR.strings.about_dont_kill_my_app),
                     onClick = { uriHandler.openUri("https://dontkillmyapp.com/") },
                 ),
@@ -373,7 +373,7 @@ object SettingsAdvancedScreen : SearchableSettings {
                                                         currentUa = latest
                                                     } else {
                                                         withContext(Dispatchers.Main) {
-                                                            context.toast("Failed to fetch latest UA")
+                                                            context.toast(context.stringResource(MR.strings.shinku_failed_fetch_ua))
                                                         }
                                                     }
                                                 }

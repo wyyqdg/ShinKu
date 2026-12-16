@@ -109,7 +109,17 @@ fun SanctuaryShareCardDialog(
                             selected = selectedTheme == theme,
                             onClick = { selectedTheme = theme },
                             modifier = Modifier.heightIn(min = 48.dp),
-                            label = { Text(theme.label) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when (theme) {
+                                            ShareCardTheme.CRIMSON -> MR.strings.shinku_share_theme_crimson
+                                            ShareCardTheme.OBSIDIAN -> MR.strings.shinku_share_theme_obsidian
+                                            ShareCardTheme.ROYAL_GOLD -> MR.strings.shinku_share_theme_royal_gold
+                                        },
+                                    ),
+                                )
+                            },
                             leadingIcon = if (selectedTheme == theme) {
                                 { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                             } else {

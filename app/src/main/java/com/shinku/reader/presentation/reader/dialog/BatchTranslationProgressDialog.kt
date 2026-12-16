@@ -36,7 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.shinku.reader.R
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -89,12 +91,12 @@ fun BatchTranslationProgressDialog(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Chapter translation",
+                        text = stringResource(MR.strings.shinku_batch_translation_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Translating into ${targetLanguage.uppercase()}",
+                        text = stringResource(MR.strings.shinku_translating_into, targetLanguage.uppercase()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -128,7 +130,7 @@ fun BatchTranslationProgressDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "Page $currentPage of $totalPages",
+                                text = stringResource(MR.strings.shinku_page_of, currentPage, totalPages),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium,
@@ -156,7 +158,7 @@ fun BatchTranslationProgressDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "$translatedCount pages completed",
+                                text = stringResource(MR.strings.shinku_pages_completed, translatedCount),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -185,12 +187,16 @@ fun BatchTranslationProgressDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Show translated text",
+                                text = stringResource(MR.strings.reader_show_translation_overlays),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = if (isOverlayVisible) "Overlays visible on manga pages" else "Overlays hidden",
+                                text = if (isOverlayVisible) {
+                                    stringResource(MR.strings.shinku_overlays_visible)
+                                } else {
+                                    stringResource(MR.strings.shinku_overlays_hidden)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -206,14 +212,14 @@ fun BatchTranslationProgressDialog(
                     onClick = onRunInBackground,
                     shape = SanctuaryShapes.medium,
                 ) {
-                    Text("Run in background", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(MR.strings.shinku_run_in_background), fontWeight = FontWeight.SemiBold)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onCancel) {
                 Text(
-                    text = "Cancel",
+                    text = stringResource(MR.strings.action_cancel),
                     color = MaterialTheme.colorScheme.error,
                 )
             }

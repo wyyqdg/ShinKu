@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.source.model.FeedCategory
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.core.i18n.stringResource
 import kotlinx.collections.immutable.ImmutableList
 
 @Composable
@@ -71,7 +73,7 @@ fun FeedCategoryTabs(
         ) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
-                contentDescription = "Manage Categories",
+                contentDescription = stringResource(MR.strings.shinku_feed_manage_categories),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )

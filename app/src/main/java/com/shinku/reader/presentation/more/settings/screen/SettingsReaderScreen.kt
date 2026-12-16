@@ -281,8 +281,8 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_viewer_nav),
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Live Preview",
-                    subtitle = "Test your tap zones",
+                    title = stringResource(MR.strings.shinku_live_preview),
+                    subtitle = stringResource(MR.strings.shinku_test_tap_zones),
                     onClick = { navigator?.push(com.shinku.reader.presentation.more.settings.screen.GesturePreviewScreen()) },
                 ),
                 Preference.PreferenceItem.ListPreference(
@@ -392,8 +392,8 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_viewer_nav),
                 ),
                 Preference.PreferenceItem.TextPreference(
-                    title = "Live Preview",
-                    subtitle = "Test your tap zones",
+                    title = stringResource(MR.strings.shinku_live_preview),
+                    subtitle = stringResource(MR.strings.shinku_test_tap_zones),
                     onClick = { navigator?.push(com.shinku.reader.presentation.more.settings.screen.GesturePreviewScreen()) },
                 ),
                 Preference.PreferenceItem.ListPreference(

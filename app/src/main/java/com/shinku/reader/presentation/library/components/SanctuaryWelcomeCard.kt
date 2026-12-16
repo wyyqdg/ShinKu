@@ -31,8 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.material.padding
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -50,8 +52,10 @@ fun SanctuaryWelcomeCard(
 ) {
     val shinkuPreferences = remember { Injekt.get<ShinKuPreferences>() }
     val nickname by shinkuPreferences.readerNickname().collectAsState()
-    val welcomeTitle = remember(nickname) {
-        if (nickname.isNotBlank()) "${nickname}'s Sanctuary" else "Your Reading Sanctuary"
+    val welcomeTitle = if (nickname.isNotBlank()) {
+        stringResource(MR.strings.shinku_welcome_nickname_title, nickname)
+    } else {
+        stringResource(MR.strings.shinku_welcome_default_title)
     }
 
     ElevatedCard(
@@ -77,7 +81,7 @@ fun SanctuaryWelcomeCard(
         ) {
             Column {
                 SanctuaryOverlineBadge(
-                    text = "SHINKU SANCTUARY",
+                    text = stringResource(MR.strings.shinku_sanctuary_badge),
                     compact = false,
                 )
 
@@ -94,7 +98,7 @@ fun SanctuaryWelcomeCard(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "Explore sources, discover stories with Gemini AI Vibe Search, or resume your reading journey.",
+                    text = stringResource(MR.strings.shinku_welcome_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -125,7 +129,7 @@ fun SanctuaryWelcomeCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Explore",
+                            text = stringResource(MR.strings.shinku_explore),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                         )
@@ -146,7 +150,7 @@ fun SanctuaryWelcomeCard(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Vibe Search",
+                            text = stringResource(MR.strings.pref_vibe_search),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             maxLines = 1,
                         )
@@ -161,7 +165,7 @@ fun SanctuaryWelcomeCard(
                             .heightIn(min = 42.dp),
                     ) {
                         Text(
-                            text = "Restore",
+                            text = stringResource(MR.strings.action_restore),
                             style = MaterialTheme.typography.labelMedium,
                             maxLines = 1,
                         )

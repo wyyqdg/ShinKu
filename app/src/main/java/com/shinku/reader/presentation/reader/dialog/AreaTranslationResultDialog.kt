@@ -42,7 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.getSystemService
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.util.system.toast
@@ -91,11 +94,11 @@ fun AreaTranslationResultDialog(
                     }
                     Column {
                         SanctuaryOverlineBadge(
-                            text = "BILINGUAL AI RESULT",
+                            text = stringResource(MR.strings.shinku_bilingual_ai_result_badge),
                             compact = true,
                         )
                         Text(
-                            text = "Area Translation",
+                            text = stringResource(MR.strings.shinku_area_translation_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -107,7 +110,7 @@ fun AreaTranslationResultDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
+                        contentDescription = stringResource(MR.strings.action_close),
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -141,21 +144,26 @@ fun AreaTranslationResultDialog(
                         ) {
                             Box(Modifier.weight(1f)) {
                                 SanctuaryOverlineBadge(
-                                    text = "TRANSLATION ($targetLanguage)",
+                                    text = stringResource(MR.strings.shinku_translation_badge_format, targetLanguage),
                                     compact = true,
                                 )
                             }
                             IconButton(
                                 onClick = {
                                     val clipboard = context.getSystemService<ClipboardManager>()
-                                    clipboard?.setPrimaryClip(ClipData.newPlainText("AI Translation", translatedText))
-                                    context.toast("Translation copied")
+                                    clipboard?.setPrimaryClip(
+                                        ClipData.newPlainText(
+                                            context.stringResource(MR.strings.shinku_ai_translation_clip_label),
+                                            translatedText,
+                                        ),
+                                    )
+                                    context.toast(context.stringResource(MR.strings.shinku_translation_copied))
                                 },
                                 modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = "Copy translation",
+                                    contentDescription = stringResource(MR.strings.shinku_copy_translation),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -188,21 +196,26 @@ fun AreaTranslationResultDialog(
                         ) {
                             Box(Modifier.weight(1f)) {
                                 SanctuaryOverlineBadge(
-                                    text = "DETECTED RAW TEXT",
+                                    text = stringResource(MR.strings.shinku_detected_raw_text_badge),
                                     compact = true,
                                 )
                             }
                             IconButton(
                                 onClick = {
                                     val clipboard = context.getSystemService<ClipboardManager>()
-                                    clipboard?.setPrimaryClip(ClipData.newPlainText("Detected Text", originalText))
-                                    context.toast("Original text copied")
+                                    clipboard?.setPrimaryClip(
+                                        ClipData.newPlainText(
+                                            context.stringResource(MR.strings.shinku_detected_text_clip_label),
+                                            originalText,
+                                        ),
+                                    )
+                                    context.toast(context.stringResource(MR.strings.shinku_original_text_copied))
                                 },
                                 modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = "Copy original text",
+                                    contentDescription = stringResource(MR.strings.shinku_copy_original_text),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -236,14 +249,14 @@ fun AreaTranslationResultDialog(
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = "Overlay", maxLines = 1, softWrap = false)
+                    Text(text = stringResource(MR.strings.shinku_overlay_button), maxLines = 1, softWrap = false)
                 }
             } else {
                 Button(
                     onClick = onDismissRequest,
                     shape = SanctuaryShapes.pill,
                 ) {
-                    Text(text = "Done", maxLines = 1, softWrap = false)
+                    Text(text = stringResource(MR.strings.action_done), maxLines = 1, softWrap = false)
                 }
             }
         },
@@ -258,7 +271,7 @@ fun AreaTranslationResultDialog(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(text = "Reselect", maxLines = 1, softWrap = false)
+                Text(text = stringResource(MR.strings.shinku_reselect_area), maxLines = 1, softWrap = false)
             }
         },
     )

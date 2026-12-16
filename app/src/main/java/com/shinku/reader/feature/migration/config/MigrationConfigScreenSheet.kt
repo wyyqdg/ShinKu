@@ -82,7 +82,7 @@ fun MigrationConfigScreenSheet(
                         style = MaterialTheme.typography.header,
                     )
                     Text(
-                        text = "Choose which reading data and library metadata to transfer to the new source.",
+                        text = stringResource(MR.strings.shinku_migration_config_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
@@ -155,7 +155,7 @@ fun MigrationConfigScreenSheet(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "When a matching title is found, your reading progress, categories and tracking references will be preserved.",
+                            text = stringResource(MR.strings.shinku_migration_config_preserved),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -74,9 +74,9 @@ fun FeedManageCategoriesDialog(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    SanctuaryOverlineBadge(text = "FEED TABS", compact = true)
+                    SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_tabs_badge), compact = true)
                     Text(
-                        text = "Feed Categories",
+                        text = stringResource(MR.strings.shinku_feed_categories_title),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                     )
                 }
@@ -111,7 +111,11 @@ fun FeedManageCategoriesDialog(
                                 val langLabel = category.lang.takeIf { it != "all" }
                                 if (isGlobal || langLabel != null) {
                                     Text(
-                                        text = if (isGlobal) "Default Tab" else "Language: $langLabel",
+                                        text = if (isGlobal) {
+                                            stringResource(MR.strings.shinku_feed_default_tab)
+                                        } else {
+                                            stringResource(MR.strings.shinku_feed_language_label, langLabel.orEmpty())
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -125,7 +129,7 @@ fun FeedManageCategoriesDialog(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit category",
+                                        contentDescription = stringResource(MR.strings.shinku_feed_edit_category),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp),
                                     )
@@ -136,7 +140,7 @@ fun FeedManageCategoriesDialog(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete category",
+                                        contentDescription = stringResource(MR.strings.delete_category),
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp),
                                     )
@@ -160,7 +164,7 @@ fun FeedManageCategoriesDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "New Category",
+                        text = stringResource(MR.strings.shinku_feed_new_category),
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -187,9 +191,9 @@ fun FeedCreateCategoryDialog(
         shape = SanctuaryShapes.hero,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SanctuaryOverlineBadge(text = "NEW TAB", compact = true)
+                SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_new_tab_badge), compact = true)
                 Text(
-                    text = "Create Category",
+                    text = stringResource(MR.strings.shinku_feed_create_category),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                 )
             }
@@ -202,8 +206,8 @@ fun FeedCreateCategoryDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Category Name") },
-                    placeholder = { Text("e.g. Manhwa, Romance, Updates") },
+                    label = { Text(stringResource(MR.strings.shinku_feed_category_name)) },
+                    placeholder = { Text(stringResource(MR.strings.shinku_feed_category_name_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = SanctuaryShapes.medium,
@@ -212,8 +216,8 @@ fun FeedCreateCategoryDialog(
                 OutlinedTextField(
                     value = lang,
                     onValueChange = { lang = it },
-                    label = { Text("Language Filter (optional)") },
-                    placeholder = { Text("all, en, ja, ko, etc.") },
+                    label = { Text(stringResource(MR.strings.shinku_feed_language_filter_optional)) },
+                    placeholder = { Text(stringResource(MR.strings.shinku_feed_language_filter_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = SanctuaryShapes.medium,
@@ -254,9 +258,9 @@ fun FeedEditCategoryDialog(
         shape = SanctuaryShapes.hero,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SanctuaryOverlineBadge(text = "EDIT TAB", compact = true)
+                SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_edit_tab_badge), compact = true)
                 Text(
-                    text = "Edit Category",
+                    text = stringResource(MR.strings.shinku_feed_edit_category_title),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                 )
             }
@@ -269,7 +273,7 @@ fun FeedEditCategoryDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Category Name") },
+                    label = { Text(stringResource(MR.strings.shinku_feed_category_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = SanctuaryShapes.medium,
@@ -278,7 +282,7 @@ fun FeedEditCategoryDialog(
                 OutlinedTextField(
                     value = lang,
                     onValueChange = { lang = it },
-                    label = { Text("Language Filter") },
+                    label = { Text(stringResource(MR.strings.shinku_feed_language_filter)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = SanctuaryShapes.medium,
@@ -316,16 +320,16 @@ fun FeedDeleteCategoryDialog(
         shape = SanctuaryShapes.hero,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SanctuaryOverlineBadge(text = "DELETE TAB", compact = true)
+                SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_delete_tab_badge), compact = true)
                 Text(
-                    text = "Delete \"${category.name}\"?",
+                    text = stringResource(MR.strings.shinku_feed_delete_category_question, category.name),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                 )
             }
         },
         text = {
             Text(
-                text = "Are you sure you want to delete this category? All source feeds organized in this category tab will also be removed.",
+                text = stringResource(MR.strings.shinku_feed_delete_category_message),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },

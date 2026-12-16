@@ -32,8 +32,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.repository.HistoryRepository
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
 import com.shinku.reader.presentation.core.components.material.padding
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -97,9 +99,11 @@ fun JumpBackDeck(
 
     val badgeText = if (streakDays > 0) {
         val shield = if (streakDays >= 7) " 🛡️" else ""
-        "🔥 ${streakDays}D$shield • ${items.size} ONGOING"
+        val streakLabel = stringResource(MR.strings.shinku_streak_days_count, streakDays)
+        val ongoingLabel = stringResource(MR.strings.shinku_ongoing_count, items.size)
+        "🔥 $streakLabel$shield • $ongoingLabel"
     } else {
-        "${items.size} ONGOING"
+        stringResource(MR.strings.shinku_ongoing_count, items.size)
     }
 
     Column(
@@ -108,7 +112,7 @@ fun JumpBackDeck(
             .padding(vertical = MaterialTheme.padding.extraSmall),
     ) {
         SanctuarySectionHeader(
-            title = "CONTINUE READING",
+            title = stringResource(MR.strings.shinku_continue_reading_header),
             trailingBadge = badgeText,
         )
 
@@ -176,7 +180,7 @@ private fun JumpBackDeckCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Resume",
+                        contentDescription = stringResource(MR.strings.action_resume),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(18.dp),
                     )
@@ -195,7 +199,7 @@ private fun JumpBackDeckCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoStories,
-                        contentDescription = "Details",
+                        contentDescription = stringResource(MR.strings.library_open_details),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(15.dp),
                     )

@@ -50,9 +50,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.Badge
 import com.shinku.reader.domain.history.model.BadgeCategory
+import com.shinku.reader.domain.history.model.BadgeTier
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
 import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.util.collectAsState
@@ -115,8 +118,13 @@ internal fun MilestoneSection(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SanctuarySectionHeader(
-                    title = "$earnedBadges / $totalBadges Badges ($completionPercent%)",
-                    overline = "SANCTUARY ACHIEVEMENTS & TITLES",
+                    title = stringResource(
+                        MR.strings.shinku_milestones_badges_count,
+                        earnedBadges,
+                        totalBadges,
+                        completionPercent,
+                    ),
+                    overline = stringResource(MR.strings.shinku_milestones_overline),
                 )
                 IconButton(
                     onClick = { showHelpDialog = true },
@@ -124,7 +132,7 @@ internal fun MilestoneSection(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                        contentDescription = "Milestone Guide",
+                        contentDescription = stringResource(MR.strings.shinku_milestone_guide),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -152,7 +160,7 @@ internal fun MilestoneSection(
                         selected = statusFilter == filter,
                         onClick = { statusFilter = filter },
                         shape = SanctuaryShapes.pill,
-                        label = { Text("${filter.label} ($count)", maxLines = 1, softWrap = false) },
+                        label = { Text("${filter.localizedLabel()} ($count)", maxLines = 1, softWrap = false) },
                     )
                 }
             }
@@ -169,7 +177,7 @@ internal fun MilestoneSection(
                         selected = categoryFilter == cat,
                         onClick = { categoryFilter = cat },
                         shape = SanctuaryShapes.pill,
-                        label = { Text(cat.label, maxLines = 1, softWrap = false) },
+                        label = { Text(badgeCategoryLabel(cat), maxLines = 1, softWrap = false) },
                     )
                 }
             }
@@ -209,7 +217,11 @@ internal fun MilestoneSection(
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = "${badge.tier.label} Tier • ${badge.category.label}",
+                        text = stringResource(
+                            MR.strings.shinku_badge_tier_category_format,
+                            badgeTierLabel(badge.tier),
+                            badgeCategoryLabel(badge.category),
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -221,7 +233,11 @@ internal fun MilestoneSection(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = if (badge.isEarned) "Unlocked 🎉" else "${(badge.progress * 100).toInt()}% Complete",
+                                text = if (badge.isEarned) {
+                                    stringResource(MR.strings.shinku_badge_unlocked)
+                                } else {
+                                    stringResource(MR.strings.shinku_badge_percent_complete, (badge.progress * 100).toInt())
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -253,15 +269,21 @@ internal fun MilestoneSection(
                         },
                         shape = SanctuaryShapes.medium,
                     ) {
-                        Text(if (isEquipped) "Unequip Title" else "Equip as Title")
+                        Text(
+                            if (isEquipped) {
+                                stringResource(MR.strings.shinku_unequip_title)
+                            } else {
+                                stringResource(MR.strings.shinku_equip_title)
+                            },
+                        )
                     }
                 } else {
-                    TextButton(onClick = { selectedBadge = null }) { Text("Close") }
+                    TextButton(onClick = { selectedBadge = null }) { Text(stringResource(MR.strings.action_close)) }
                 }
             },
             dismissButton = {
                 if (badge.isEarned) {
-                    TextButton(onClick = { selectedBadge = null }) { Text("Close") }
+                    TextButton(onClick = { selectedBadge = null }) { Text(stringResource(MR.strings.action_close)) }
                 }
             },
         )
@@ -270,15 +292,22 @@ internal fun MilestoneSection(
     if (showHelpDialog) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
-            title = { Text("🏆 Sanctuary Mastery & Titles", fontWeight = FontWeight.Bold) },
+            title = {
+                Text(
+                    stringResource(MR.strings.shinku_mastery_help_title),
+                    fontWeight = FontWeight.Bold,
+                )
+            },
             text = {
                 Text(
-                    "Unlock Bronze (+50 XP), Silver (+100 XP), Gold (+200 XP), Platinum (+350 XP), and Mythic (+500 XP) badges. Tap any unlocked badge to equip it as your custom Reader Title on your Profile and Share Card!",
+                    stringResource(MR.strings.shinku_mastery_help_body),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showHelpDialog = false }) { Text("Got it") }
+                TextButton(onClick = { showHelpDialog = false }) {
+                    Text(stringResource(MR.strings.shinku_got_it))
+                }
             },
         )
     }
@@ -365,7 +394,11 @@ private fun MilestoneCard(
 
             if (badge.isEarned) {
                 Text(
-                    text = if (isEquipped) "★ Equipped Title" else "Unlocked • Tap to Equip",
+                    text = if (isEquipped) {
+                        stringResource(MR.strings.shinku_equipped_title_star)
+                    } else {
+                        stringResource(MR.strings.shinku_unlocked_tap_to_equip)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -393,4 +426,44 @@ private fun MilestoneCard(
             }
         }
     }
+}
+
+@Composable
+private fun MilestoneStatusFilter.localizedLabel(): String {
+    return stringResource(
+        when (this) {
+            MilestoneStatusFilter.ALL -> MR.strings.shinku_milestone_filter_all
+            MilestoneStatusFilter.UNLOCKED -> MR.strings.shinku_milestone_filter_unlocked
+            MilestoneStatusFilter.IN_PROGRESS -> MR.strings.shinku_milestone_filter_in_progress
+        },
+    )
+}
+
+@Composable
+private fun badgeCategoryLabel(category: BadgeCategory): String {
+    return stringResource(
+        when (category) {
+            BadgeCategory.ALL -> MR.strings.shinku_badge_category_all
+            BadgeCategory.TIME -> MR.strings.shinku_badge_category_time
+            BadgeCategory.CHAPTERS -> MR.strings.shinku_badge_category_chapters
+            BadgeCategory.STREAKS -> MR.strings.shinku_badge_category_streaks
+            BadgeCategory.COLLECTION -> MR.strings.shinku_badge_category_collection
+            BadgeCategory.GENRES -> MR.strings.shinku_badge_category_genres
+            BadgeCategory.HABITS -> MR.strings.shinku_badge_category_habits
+            BadgeCategory.SPECIAL -> MR.strings.shinku_badge_category_special
+        },
+    )
+}
+
+@Composable
+private fun badgeTierLabel(tier: BadgeTier): String {
+    return stringResource(
+        when (tier) {
+            BadgeTier.BRONZE -> MR.strings.shinku_badge_tier_bronze
+            BadgeTier.SILVER -> MR.strings.shinku_badge_tier_silver
+            BadgeTier.GOLD -> MR.strings.shinku_badge_tier_gold
+            BadgeTier.PLATINUM -> MR.strings.shinku_badge_tier_platinum
+            BadgeTier.MYTHIC -> MR.strings.shinku_badge_tier_mythic
+        },
+    )
 }

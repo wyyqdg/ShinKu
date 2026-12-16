@@ -148,7 +148,7 @@ internal fun SourceHealthItemCard(
                     )
                 } else if (health?.isSensitive == true) {
                     Pill(
-                        text = "Safe concurrency (3x)",
+                        text = stringResource(MR.strings.shinku_safe_concurrency),
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         style = MaterialTheme.typography.labelSmall,
@@ -166,7 +166,7 @@ internal fun SourceHealthItemCard(
 
                 item.repoHost?.takeIf { it.isNotBlank() }?.let { host ->
                     Pill(
-                        text = "Repo: $host",
+                        text = stringResource(MR.strings.shinku_repo_host_format, host),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
@@ -195,13 +195,18 @@ internal fun SourceHealthItemCard(
                         label = if (health.avgLatency > 0L) {
                             "${health.avgLatency}ms"
                         } else if (health.isFailingNow) {
-                            "No reply"
+                            stringResource(MR.strings.shinku_no_reply)
                         } else {
                             "--"
                         },
                     )
                     Text(
-                        text = "S: ${health.successCount} / F: ${health.failureCount} · Streak: ${health.effectiveConsecutiveFailures}",
+                        text = stringResource(
+                            MR.strings.shinku_health_stats_format,
+                            health.successCount,
+                            health.failureCount,
+                            health.effectiveConsecutiveFailures,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

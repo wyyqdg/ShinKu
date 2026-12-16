@@ -274,7 +274,7 @@ fun AreaOcrCropOverlay(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Drag handles to enclose text or speech bubbles",
+                        text = stringResource(MR.strings.shinku_area_ocr_crop_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -285,7 +285,7 @@ fun AreaOcrCropOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close",
+                        contentDescription = stringResource(MR.strings.action_close),
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -318,7 +318,7 @@ fun AreaOcrCropOverlay(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Reset Selection",
+                        contentDescription = stringResource(MR.strings.shinku_reset_selection),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
                     )
@@ -354,7 +354,7 @@ fun AreaOcrCropOverlay(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Details",
+                            text = stringResource(MR.strings.library_open_details),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                         )
@@ -383,7 +383,7 @@ fun AreaOcrCropOverlay(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Translate",
+                        text = stringResource(MR.strings.shinku_translate_button),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )

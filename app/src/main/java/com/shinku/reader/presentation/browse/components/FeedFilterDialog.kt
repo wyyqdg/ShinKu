@@ -91,9 +91,9 @@ fun FeedFilterDialog(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    SanctuaryOverlineBadge(text = "SANCTUARY DISCOVER", compact = true)
+                    SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_discover_badge), compact = true)
                     Text(
-                        text = "Feed Settings & Filter",
+                        text = stringResource(MR.strings.shinku_feed_settings_title),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                     )
                 }
@@ -120,13 +120,13 @@ fun FeedFilterDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Source Feeds & Searches",
+                                text = stringResource(MR.strings.shinku_feed_source_feeds_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Display custom sources and saved searches on the feed",
+                                text = stringResource(MR.strings.shinku_feed_source_feeds_summary),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -175,12 +175,12 @@ fun FeedFilterDialog(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Add Source Feed",
+                                    text = stringResource(MR.strings.shinku_feed_add_source_feed),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Add a source or saved search to feed",
+                                    text = stringResource(MR.strings.shinku_feed_add_source_feed_desc),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -223,12 +223,12 @@ fun FeedFilterDialog(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Manage Feed Categories",
+                                        text = stringResource(MR.strings.shinku_feed_manage_categories_title),
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = "Organize feeds into tabs and categories",
+                                        text = stringResource(MR.strings.shinku_feed_manage_categories_summary),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -240,7 +240,7 @@ fun FeedFilterDialog(
                     if (!customFeeds.isNullOrEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
                         SanctuaryOverlineBadge(
-                            text = "ACTIVE FEEDS (${customFeeds.size})",
+                            text = stringResource(MR.strings.shinku_feed_active_feeds_badge, customFeeds.size),
                             compact = true,
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -292,7 +292,7 @@ fun FeedFilterDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                SanctuaryOverlineBadge(text = "SOURCE SCOPE", compact = true)
+                SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_source_scope_badge), compact = true)
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -302,21 +302,21 @@ fun FeedFilterDialog(
                         selected = sourceFilter == "all",
                         onClick = { sourceFilter = "all" },
                         shape = SanctuaryShapes.pill,
-                        label = { Text("All Healthy Sources") },
+                        label = { Text(stringResource(MR.strings.shinku_feed_all_healthy_sources)) },
                     )
                     FilterChip(
                         selected = sourceFilter == "pinned",
                         onClick = { sourceFilter = "pinned" },
                         shape = SanctuaryShapes.pill,
-                        label = { Text("Pinned Only") },
+                        label = { Text(stringResource(MR.strings.shinku_feed_pinned_only)) },
                     )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                SanctuaryOverlineBadge(text = "LANGUAGE FILTER", compact = true)
+                SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_feed_language_filter_badge), compact = true)
                 Text(
-                    text = "Restrict suggestions and highlights to selected language:",
+                    text = stringResource(MR.strings.shinku_feed_language_filter_summary),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -334,7 +334,7 @@ fun FeedFilterDialog(
                 ) {
                     availableLanguages.forEach { lang ->
                         val labelText = if (lang == "all") {
-                            "All Languages"
+                            stringResource(MR.strings.shinku_feed_all_languages)
                         } else {
                             "${LocaleHelper.getSourceDisplayName(lang, context)} ($lang)"
                         }
@@ -352,7 +352,7 @@ fun FeedFilterDialog(
             TextButton(
                 onClick = { onApply(sourceFilter, languageFilter, showSourceFeeds) },
             ) {
-                Text(text = "Apply", fontWeight = FontWeight.Bold)
+                Text(text = stringResource(MR.strings.action_apply), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

@@ -97,11 +97,11 @@ fun ReaderAiProcessingDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SanctuaryOverlineBadge(
-                    text = "SHINKU AI ENGINE",
+                    text = stringResource(MR.strings.shinku_ai_engine_badge),
                     compact = true,
                 )
                 Text(
-                    text = "Analyzing Page Content",
+                    text = stringResource(MR.strings.shinku_analyzing_page_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                 )
@@ -121,7 +121,7 @@ fun ReaderAiProcessingDialog(
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
                     Text(
-                        text = "Running script-aware OCR & neural synthesis...",
+                        text = stringResource(MR.strings.shinku_analyzing_page_message),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -146,7 +146,7 @@ fun ReaderAiInsightDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SanctuaryOverlineBadge(
-                    text = "SHINKU SANCTUARY AI",
+                    text = stringResource(MR.strings.shinku_sanctuary_ai_badge),
                     compact = true,
                 )
                 Row(
@@ -201,7 +201,7 @@ fun ReaderAiInsightDialog(
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Copy", maxLines = 1, softWrap = false)
+                Text(stringResource(MR.strings.copy), maxLines = 1, softWrap = false)
             }
         },
         confirmButton = {
@@ -225,45 +225,41 @@ fun ReaderTranslationLanguageDialog(
     var selectedSource by remember { mutableStateOf(currentSourceLanguage) }
     var selectedTarget by remember { mutableStateOf(currentTargetLanguage) }
 
-    val sourceLanguages = remember {
-        listOf(
-            "Auto-Detect" to "Auto-Detect (自动检测)",
-            "Japanese" to "Japanese (日本語)",
-            "Chinese" to "Chinese (中文)",
-            "Korean" to "Korean (한국어)",
-            "English" to "English",
-            "Spanish" to "Spanish (Español)",
-            "French" to "French (Français)",
-            "German" to "German (Deutsch)",
-            "Portuguese" to "Portuguese (Português)",
-            "Italian" to "Italian (Italiano)",
-            "Russian" to "Russian (Русский)",
-            "Indonesian" to "Indonesian (Bahasa Indonesia)",
-            "Vietnamese" to "Vietnamese (Tiếng Việt)",
-            "Thai" to "Thai (ภาษาไทย)",
-        )
-    }
+    val sourceLanguages = listOf(
+        "Auto-Detect" to stringResource(MR.strings.lang_auto_detect),
+        "Japanese" to stringResource(MR.strings.lang_japanese),
+        "Chinese" to stringResource(MR.strings.lang_chinese),
+        "Korean" to stringResource(MR.strings.lang_korean),
+        "English" to stringResource(MR.strings.lang_english),
+        "Spanish" to stringResource(MR.strings.lang_spanish),
+        "French" to stringResource(MR.strings.lang_french),
+        "German" to stringResource(MR.strings.lang_german),
+        "Portuguese" to stringResource(MR.strings.lang_portuguese),
+        "Italian" to stringResource(MR.strings.lang_italian),
+        "Russian" to stringResource(MR.strings.lang_russian),
+        "Indonesian" to stringResource(MR.strings.lang_indonesian),
+        "Vietnamese" to stringResource(MR.strings.lang_vietnamese),
+        "Thai" to stringResource(MR.strings.lang_thai),
+    )
 
-    val targetLanguages = remember {
-        listOf(
-            "English" to "English",
-            "Japanese" to "Japanese (日本語)",
-            "Chinese (Simplified)" to "Chinese Simplified (简体中文)",
-            "Chinese (Traditional)" to "Chinese Traditional (繁體中文)",
-            "Korean" to "Korean (한국어)",
-            "Spanish" to "Spanish (Español)",
-            "French" to "French (Français)",
-            "German" to "German (Deutsch)",
-            "Portuguese" to "Portuguese (Português)",
-            "Italian" to "Italian (Italiano)",
-            "Russian" to "Russian (Русский)",
-            "Indonesian" to "Indonesian (Bahasa Indonesia)",
-            "Vietnamese" to "Vietnamese (Tiếng Việt)",
-            "Thai" to "Thai (ภาษาไทย)",
-            "Tagalog" to "Tagalog (Filipino)",
-            "Arabic" to "Arabic (العربية)",
-        )
-    }
+    val targetLanguages = listOf(
+        "English" to stringResource(MR.strings.lang_english),
+        "Japanese" to stringResource(MR.strings.lang_japanese),
+        "Chinese (Simplified)" to stringResource(MR.strings.lang_chinese_simplified),
+        "Chinese (Traditional)" to stringResource(MR.strings.lang_chinese_traditional),
+        "Korean" to stringResource(MR.strings.lang_korean),
+        "Spanish" to stringResource(MR.strings.lang_spanish),
+        "French" to stringResource(MR.strings.lang_french),
+        "German" to stringResource(MR.strings.lang_german),
+        "Portuguese" to stringResource(MR.strings.lang_portuguese),
+        "Italian" to stringResource(MR.strings.lang_italian),
+        "Russian" to stringResource(MR.strings.lang_russian),
+        "Indonesian" to stringResource(MR.strings.lang_indonesian),
+        "Vietnamese" to stringResource(MR.strings.lang_vietnamese),
+        "Thai" to stringResource(MR.strings.lang_thai),
+        "Tagalog" to stringResource(MR.strings.lang_tagalog),
+        "Arabic" to stringResource(MR.strings.lang_arabic),
+    )
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -272,7 +268,7 @@ fun ReaderTranslationLanguageDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SanctuaryOverlineBadge(
-                    text = "LIVE TRANSLATION MATRIX",
+                    text = stringResource(MR.strings.shinku_live_translation_matrix_badge),
                     compact = true,
                 )
                 Row(
@@ -286,7 +282,7 @@ fun ReaderTranslationLanguageDialog(
                         modifier = Modifier.size(22.dp),
                     )
                     Text(
-                        text = "Language Pair",
+                        text = stringResource(MR.strings.shinku_language_pair_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -299,7 +295,7 @@ fun ReaderTranslationLanguageDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 LanguageDropdownField(
-                    label = "Translate From (OCR Script)",
+                    label = stringResource(MR.strings.shinku_translate_from_label),
                     selectedCode = selectedSource,
                     options = sourceLanguages,
                     onSelect = { selectedSource = it },
@@ -332,12 +328,12 @@ fun ReaderTranslationLanguageDialog(
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Swap Languages", maxLines = 1, softWrap = false)
+                        Text(stringResource(MR.strings.shinku_swap_languages), maxLines = 1, softWrap = false)
                     }
                 }
 
                 LanguageDropdownField(
-                    label = "Translate To (Typeset Output)",
+                    label = stringResource(MR.strings.shinku_translate_to_label),
                     selectedCode = selectedTarget,
                     options = targetLanguages,
                     onSelect = { selectedTarget = it },
@@ -406,7 +402,7 @@ private fun LanguageDropdownField(
                     )
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = "Expand",
+                        contentDescription = stringResource(MR.strings.shinku_expand),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

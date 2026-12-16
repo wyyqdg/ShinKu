@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.shinku.reader.R
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.util.collectAsState
@@ -87,7 +89,7 @@ fun SanctuaryAvatarBox(
             if (avatarUri.isNotBlank()) {
                 AsyncImage(
                     model = Uri.parse(avatarUri),
-                    contentDescription = "Reader Avatar",
+                    contentDescription = stringResource(MR.strings.shinku_reader_avatar),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -95,7 +97,7 @@ fun SanctuaryAvatarBox(
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
                         painter = painterResource(R.drawable.ic_shinku_logo),
-                        contentDescription = "ShinKu Crest",
+                        contentDescription = stringResource(MR.strings.shinku_crest),
                         tint = Color.Unspecified,
                         modifier = Modifier.size(size * 0.62f),
                     )
@@ -158,7 +160,7 @@ fun ReaderIdentityDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Sanctuary Identity",
+                text = stringResource(MR.strings.shinku_identity_dialog_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -186,7 +188,7 @@ fun ReaderIdentityDialog(
                         if (tempAvatar.isNotBlank()) {
                             AsyncImage(
                                 model = Uri.parse(tempAvatar),
-                                contentDescription = "Custom Avatar Preview",
+                                contentDescription = stringResource(MR.strings.shinku_custom_avatar_preview),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -217,7 +219,7 @@ fun ReaderIdentityDialog(
                                 modifier = Modifier.size(16.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Choose Picture", maxLines = 1)
+                            Text(stringResource(MR.strings.shinku_choose_picture), maxLines = 1)
                         }
                         if (tempAvatar.isNotBlank()) {
                             TextButton(
@@ -230,7 +232,10 @@ fun ReaderIdentityDialog(
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Reset to ShinKu Crest", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(MR.strings.shinku_reset_crest),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
                             }
                         }
                     }
@@ -240,8 +245,8 @@ fun ReaderIdentityDialog(
                 OutlinedTextField(
                     value = tempName,
                     onValueChange = { tempName = it },
-                    label = { Text("Reader Nickname") },
-                    placeholder = { Text("e.g. Solo Leveler, Shadow Reader") },
+                    label = { Text(stringResource(MR.strings.shinku_reader_nickname)) },
+                    placeholder = { Text(stringResource(MR.strings.shinku_reader_nickname_placeholder)) },
                     singleLine = true,
                     shape = SanctuaryShapes.medium,
                     modifier = Modifier.fillMaxWidth(),
@@ -251,7 +256,7 @@ fun ReaderIdentityDialog(
                 if (unlockedTitles.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Equipped Title",
+                            text = stringResource(MR.strings.shinku_equipped_title),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -266,7 +271,7 @@ fun ReaderIdentityDialog(
                                 selected = tempTitle.isBlank(),
                                 onClick = { tempTitle = "" },
                                 shape = SanctuaryShapes.pill,
-                                label = { Text("Auto Rank") },
+                                label = { Text(stringResource(MR.strings.shinku_auto_rank)) },
                             )
                             unlockedTitles.forEach { badgeTitle ->
                                 FilterChip(
@@ -290,12 +295,12 @@ fun ReaderIdentityDialog(
                     onDismiss()
                 },
             ) {
-                Text("Save Identity", fontWeight = FontWeight.Bold)
+                Text(stringResource(MR.strings.shinku_save_identity), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(MR.strings.action_cancel))
             }
         },
     )

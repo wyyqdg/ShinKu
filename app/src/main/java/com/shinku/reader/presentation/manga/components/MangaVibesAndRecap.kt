@@ -34,10 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryGradientCard
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
 import com.shinku.reader.presentation.core.components.material.padding
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -61,20 +63,20 @@ fun MangaRecapCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             SanctuaryOverlineBadge(
-                text = "AI STORY RECAP",
+                text = stringResource(MR.strings.shinku_ai_recap_badge),
                 compact = true,
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Welcome Back!",
+                text = stringResource(MR.strings.shinku_recap_welcome),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
             Text(
-                text = "It has been over 2 weeks since you last read this manga. Would you like a quick AI summary of what happened in the last read chapters to get you back up to speed?",
+                text = stringResource(MR.strings.shinku_recap_prompt),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 8.dp),
@@ -109,7 +111,7 @@ fun MangaRecapCard(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         TextButton(onClick = { onDismissRecap?.invoke() }) {
-                            Text("Close", color = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(MR.strings.action_close), color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -121,7 +123,7 @@ fun MangaRecapCard(
                     ) {
                         TextButton(onClick = { onDismissRecap?.invoke() }) {
                             Text(
-                                text = "Ignore",
+                                text = stringResource(MR.strings.library_management_action_ignore),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -142,7 +144,7 @@ fun MangaRecapCard(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Generate AI Recap",
+                                text = stringResource(MR.strings.shinku_generate_ai_recap),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             )
                         }
@@ -167,8 +169,8 @@ fun SimilarVibesSection(
             .padding(vertical = MaterialTheme.padding.extraSmall),
     ) {
         SanctuarySectionHeader(
-            title = "SIMILAR VIBES",
-            trailingBadge = "${mangaList.size} MATCHES",
+            title = stringResource(MR.strings.shinku_similar_vibes_header),
+            trailingBadge = stringResource(MR.strings.shinku_matches_count, mangaList.size),
         )
         LazyRow(
             contentPadding = PaddingValues(

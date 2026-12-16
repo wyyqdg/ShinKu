@@ -44,6 +44,7 @@ import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.util.collectAsState
 import com.shinku.reader.presentation.more.components.ReaderIdentityDialog
+import com.shinku.reader.presentation.more.components.rankTitleForLevel
 import com.shinku.reader.presentation.more.stats.components.ActivityHeatmapCard
 import com.shinku.reader.presentation.more.stats.components.CircadianAndVelocityPanel
 import com.shinku.reader.presentation.more.stats.components.DailySanctuaryQuestsCard
@@ -86,9 +87,8 @@ fun StatsScreenContent(
         )
     }
 
-    val activeTitle = remember(equippedTitle, levelInfo.defaultRankTitle) {
-        equippedTitle.ifBlank { levelInfo.defaultRankTitle }
-    }
+    val defaultRankTitle = rankTitleForLevel(levelInfo.level)
+    val activeTitle = equippedTitle.ifBlank { defaultRankTitle }
 
     val none = stringResource(MR.strings.none)
     val context = LocalContext.current
