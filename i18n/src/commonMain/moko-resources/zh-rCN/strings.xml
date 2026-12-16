@@ -2072,4 +2072,27 @@
     <string name="shinku_diag_repo_fallback">仓库</string>
     <string name="shinku_translation_consent_required_title">云端翻译前询问同意</string>
     <string name="shinku_translation_consent_required_summary">开启：每次云端翻译都弹窗确认；关闭：直接发送翻译文本，不再询问。</string>
+    <string name="shinku_ai_preview_translate_to">请将以下 OCR 文本块翻译为%1$s。</string>
+    <string name="shinku_ai_preview_translate_from_to">请将以下 OCR 文本块从%1$s翻译为%2$s。</string>
+    <string name="shinku_ai_preview_glossary_terms">匹配术语的优先译法：%1$s。</string>
+    <string name="shinku_ai_preview_keep_honorifics">保留对话中的敬称后缀。</string>
+    <string name="shinku_ai_preview_input">待发送文本：</string>
+    <string name="shinku_ai_preview_series">作品：%1$s</string>
+    <string name="shinku_ai_preview_description">简介：%1$s</string>
+    <string name="shinku_ai_preview_synopsis">作品简介：%1$s</string>
+    <string name="shinku_ai_preview_current_chapter">当前章节：%1$s</string>
+    <string name="shinku_ai_preview_recent_titles">最近阅读：%1$s</string>
+    <string name="shinku_ai_preview_favorite_genres">喜爱的类型：%1$s</string>
+    <string name="shinku_ai_preview_read_chapters">已读章节：%1$s</string>
+    <string name="shinku_ai_preview_series_title">作品名称：%1$s</string>
+    <string name="shinku_ai_preview_original_title">别名 / 原名：%1$s</string>
+    <string name="shinku_ai_preview_author">作者 / 创作者：%1$s</string>
+    <string name="shinku_ai_preview_genres">类型：%1$s</string>
+    <string name="shinku_ai_preview_official_synopsis">官方简介：%1$s</string>
+    <string name="shinku_ai_preview_similar_instruction">根据提供的作品信息，推荐 5-10 部风格或主题相似的真实漫画，仅返回标题的 JSON 数组。</string>
+    <string name="shinku_ai_preview_footnotes_instruction">解释所提供漫画页面文本中的文化背景、双关语或细微含义，请简明扼要。</string>
+    <string name="shinku_ai_preview_codex_instruction">解释所提供页面中提到的角色、阵营和术语。仅使用提供的上下文，不要透露该页面或当前章节之后的情节。</string>
+    <string name="shinku_ai_preview_metadata_instruction">你是漫画资料整理助手。请根据提供的标题和简介补全作品元数据，仅返回包含简介、类型和标签的 JSON 对象。</string>
+    <string name="shinku_ai_preview_recommend_instruction">根据提供的偏好，推荐最多 10 部真实漫画，仅返回标题的 JSON 数组。</string>
+    <string name="shinku_ai_preview_recap_instruction">总结该作品截至已读章节的剧情，不超过三段，避免后续剧透。如果无法识别该作品或章节，请说明。</string>
 </resources>

@@ -5,6 +5,7 @@ import com.shinku.reader.domain.ai.GeminiApi
 import com.shinku.reader.domain.ai.OpenAiCompatibleEngine
 import com.shinku.reader.domain.ai.forReaderContext
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.i18n.MR
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -92,8 +93,19 @@ class GeminiVibeSearch(
                     Based on the supplied manga details, suggest 5-10 other real manga titles with a similar tone or themes.
                     Return ONLY a JSON array of strings.
                 """.trimIndent()
+                val preview = localizedPreviewString(
+                    MR.strings.shinku_ai_preview_similar_instruction,
+                    "Based on the supplied manga details, suggest 5-10 other real manga titles with a similar tone or themes. Return only a JSON array of titles.",
+                )
                 val text = sendContext(
-                    RemoteAiPrompt(prompt, mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $description")),
+                    RemoteAiPrompt(
+                        prompt,
+                        mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $description"),
+                        display = RemoteAiPrompt.Display(
+                            preview,
+                            mapOf(RemoteAiContext.SERIES_DETAILS to seriesPreviewDetails(title, description)),
+                        ),
+                    ),
                     apiKey, model, authorize,
                 )
                 val start = text.indexOf("[")
@@ -122,10 +134,13 @@ class GeminiVibeSearch(
         model: String,
         authorize: AuthorizeAiContext,
     ): String {
+        val instruction = "Explain any cultural references, puns, or nuances in the supplied manga page text. Be concise."
+        val preview = localizedPreviewString(MR.strings.shinku_ai_preview_footnotes_instruction, instruction)
         return sendContext(
             RemoteAiPrompt(
-                "Explain any cultural references, puns, or nuances in the supplied manga page text. Be concise.",
+                instruction,
                 mapOf(RemoteAiContext.PAGE_TEXT to text),
+                display = RemoteAiPrompt.Display(preview, mapOf(RemoteAiContext.PAGE_TEXT to text)),
             ),
             apiKey,
             model,
@@ -159,15 +174,39 @@ class GeminiVibeSearch(
                 appendLine("Series Premise / Synopsis: ${synopsis.trim().take(600)}")
             }
         }
+        val previewSeriesDetails = buildString {
+            appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_series, "Series: %1$s", cleanTitle))
+            if (!synopsis.isNullOrBlank()) {
+                appendLine(
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_synopsis,
+                        "Series Premise / Synopsis: %1$s",
+                        synopsis.trim().take(600),
+                    ),
+                )
+            }
+        }.trimEnd()
+        val previewHistory = chapterName.takeIf(String::isNotBlank)?.let {
+            localizedPreviewString(MR.strings.shinku_ai_preview_current_chapter, "Current chapter: %1$s", it)
+        }.orEmpty()
+        val instruction = "Explain the characters, factions, and terminology referenced in the supplied page. " +
+            "Use only the supplied context. Do not reveal events beyond the page or the specified chapter."
         val prompt = RemoteAiPrompt(
-            "Explain the characters, factions, and terminology referenced in the supplied page. " +
-                "Use only the supplied context. Do not reveal events beyond the page or the specified chapter.",
+            instruction,
             mapOf(
                 RemoteAiContext.PAGE_TEXT to text,
                 RemoteAiContext.SERIES_DETAILS to seriesDetails,
                 RemoteAiContext.READING_HISTORY to chapterName.takeIf(String::isNotBlank)?.let { "Current chapter: $it" }.orEmpty(),
             ),
             required = setOf(RemoteAiContext.PAGE_TEXT),
+            display = RemoteAiPrompt.Display(
+                localizedPreviewString(MR.strings.shinku_ai_preview_codex_instruction, instruction),
+                mapOf(
+                    RemoteAiContext.PAGE_TEXT to text,
+                    RemoteAiContext.SERIES_DETAILS to previewSeriesDetails,
+                    RemoteAiContext.READING_HISTORY to previewHistory,
+                ),
+            ),
         )
         return sendContext(prompt, apiKey, model, authorize)
     }
@@ -258,9 +297,49 @@ class GeminiVibeSearch(
             4. Return ONLY a valid JSON array of objects with the exact same integer "id" and translated "text" (no markdown code fences or commentary).
         """.trimIndent()
 
+        val previewInstructions = if (sourceLanguage == "Auto-Detect") {
+            localizedPreviewString(
+                MR.strings.shinku_ai_preview_translate_to,
+                "Translate the following OCR text blocks to %1$s.",
+                localizedPreviewLanguage(targetLanguage),
+            )
+        } else {
+            localizedPreviewString(
+                MR.strings.shinku_ai_preview_translate_from_to,
+                "Translate the following OCR text blocks from %1$s to %2$s.",
+                localizedPreviewLanguage(sourceLanguage),
+                localizedPreviewLanguage(targetLanguage),
+            )
+        }
+        val previewInput = buildString {
+            val matching = glossary.matchingCloudEntries(blocks)
+            if (matching.isNotEmpty()) {
+                appendLine(
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_glossary_terms,
+                        "Use these preferred translations for matching terms: %1$s.",
+                        json.encodeToString(matching),
+                    ),
+                )
+            }
+            if (glossary.preserveHonorifics) {
+                appendLine(
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_keep_honorifics,
+                        "Preserve honorific suffixes in the translated dialogue.",
+                    ),
+                )
+            }
+            appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_input, "Input:"))
+            append(blocksJson)
+        }
         val prompt = RemoteAiPrompt(
             instructions,
             mapOf(RemoteAiContext.TRANSLATION_INPUT to "${glossary.cloudInstructions(blocks)}\nInput:\n$blocksJson"),
+            display = RemoteAiPrompt.Display(
+                previewInstructions,
+                mapOf(RemoteAiContext.TRANSLATION_INPUT to previewInput),
+            ),
         )
         val resultText = sendApprovedAiContext(provider.destination, prompt, authorize, provider.send)
 
@@ -353,6 +432,15 @@ class GeminiVibeSearch(
                         prompt,
                         mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $currentDescription"),
                         required = setOf(RemoteAiContext.SERIES_DETAILS),
+                        display = RemoteAiPrompt.Display(
+                            localizedPreviewString(
+                                MR.strings.shinku_ai_preview_metadata_instruction,
+                                "You are a manga librarian. Enrich the metadata based on the supplied title and description. Return only a JSON object containing description, genres, and tags.",
+                            ),
+                            mapOf(
+                                RemoteAiContext.SERIES_DETAILS to seriesPreviewDetails(title, currentDescription),
+                            ),
+                        ),
                     ),
                     apiKey, model, authorize,
                 )
@@ -383,9 +471,36 @@ class GeminiVibeSearch(
             if (historyTitles.isNotEmpty()) put(RemoteAiContext.READING_HISTORY, "Recent titles: ${historyTitles.joinToString(", ")}")
             if (topGenres.isNotEmpty()) put(RemoteAiContext.GENRE_PREFERENCES, "Favorite genres: ${topGenres.joinToString(", ")}")
         }
+        val previewSections = buildMap {
+            if (historyTitles.isNotEmpty()) {
+                put(
+                    RemoteAiContext.READING_HISTORY,
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_recent_titles,
+                        "Recent titles: %1$s",
+                        historyTitles.joinToString(", "),
+                    ),
+                )
+            }
+            if (topGenres.isNotEmpty()) {
+                put(
+                    RemoteAiContext.GENRE_PREFERENCES,
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_favorite_genres,
+                        "Favorite genres: %1$s",
+                        topGenres.joinToString(", "),
+                    ),
+                )
+            }
+        }
+        val instruction = "Suggest up to 10 real manga titles using the supplied preferences. Return only a JSON array of titles."
         val prompt = RemoteAiPrompt(
-            "Suggest up to 10 real manga titles using the supplied preferences. Return only a JSON array of titles.",
+            instruction,
             sections,
+            display = RemoteAiPrompt.Display(
+                localizedPreviewString(MR.strings.shinku_ai_preview_recommend_instruction, instruction),
+                previewSections,
+            ),
         )
 
         return withIOContext { parseTitles(sendContext(prompt, apiKey, model, authorize)) }
@@ -425,11 +540,55 @@ class GeminiVibeSearch(
             RemoteAiContext.SERIES_DETAILS to seriesDetails,
             RemoteAiContext.READING_HISTORY to "Read chapters: ${chapterNames.joinToString(", ")}",
         )
+        val previewSeriesDetails = buildString {
+            appendLine(
+                localizedPreviewString(MR.strings.shinku_ai_preview_series_title, "Series Title: \"%1$s\"", cleanTitle),
+            )
+            if (!originalTitle.isNullOrBlank() && originalTitle != cleanTitle && originalTitle != title) {
+                appendLine(
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_original_title,
+                        "Alternative / Original Title: \"%1$s\"",
+                        originalTitle,
+                    ),
+                )
+            }
+            if (!author.isNullOrBlank()) {
+                appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_author, "Author / Creator: %1$s", author))
+            }
+            if (!genres.isNullOrEmpty()) {
+                appendLine(
+                    localizedPreviewString(MR.strings.shinku_ai_preview_genres, "Genres: %1$s", genres.joinToString(", ")),
+                )
+            }
+            if (!synopsis.isNullOrBlank()) {
+                appendLine(
+                    localizedPreviewString(
+                        MR.strings.shinku_ai_preview_official_synopsis,
+                        "Official Synopsis / Premise: %1$s",
+                        synopsis.trim().take(1000),
+                    ),
+                )
+            }
+        }.trimEnd()
+        val previewSections = mapOf(
+            RemoteAiContext.SERIES_DETAILS to previewSeriesDetails,
+            RemoteAiContext.READING_HISTORY to localizedPreviewString(
+                MR.strings.shinku_ai_preview_read_chapters,
+                "Read chapters: %1$s",
+                chapterNames.joinToString(", "),
+            ),
+        )
+        val instruction = "Summarize the specified series up to the supplied read chapters in under three English paragraphs. " +
+            "Avoid later spoilers. If you cannot identify the series or the chapters, say so."
         val prompt = RemoteAiPrompt(
-            "Summarize the specified series up to the supplied read chapters in under three English paragraphs. " +
-                "Avoid later spoilers. If you cannot identify the series or the chapters, say so.",
+            instruction,
             sections,
             required = sections.keys,
+            display = RemoteAiPrompt.Display(
+                localizedPreviewString(MR.strings.shinku_ai_preview_recap_instruction, instruction),
+                previewSections,
+            ),
         )
         val result = sendContext(prompt, apiKey, model, authorize)
         if (!result.startsWith("Error:")) {
@@ -501,4 +660,13 @@ class GeminiVibeSearch(
         val end = text.lastIndexOf(']') + 1
         return if (start >= 0 && end > start) json.decodeFromString<List<String>>(text.substring(start, end)) else emptyList()
     }
+
+    private fun seriesPreviewDetails(title: String, description: String): String = buildString {
+        appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_series, "Series: %1$s", title))
+        if (description.isNotBlank()) {
+            appendLine(
+                localizedPreviewString(MR.strings.shinku_ai_preview_description, "Description: %1$s", description),
+            )
+        }
+    }.trimEnd()
 }

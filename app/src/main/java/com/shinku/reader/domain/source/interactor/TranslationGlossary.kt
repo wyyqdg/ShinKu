@@ -28,12 +28,15 @@ internal fun translationCacheKey(sourceLanguage: String, targetLanguage: String,
     return "reader" + digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
 
-internal fun TranslationGlossary.cloudInstructions(blocks: List<TranslationBlockInput>): String = buildString {
-    val matching = entries.filter { entry ->
+internal fun TranslationGlossary.matchingCloudEntries(blocks: List<TranslationBlockInput>): List<TranslationGlossary.Entry> =
+    entries.filter { entry ->
         val term = glossaryTermPattern(entry.source).toRegex(RegexOption.IGNORE_CASE)
         blocks.any { term.containsMatchIn(it.text) }
     }
         .map { TranslationGlossary.Entry(sanitizeReaderTranslationText(it.source), sanitizeReaderTranslationText(it.preferred)) }
+
+internal fun TranslationGlossary.cloudInstructions(blocks: List<TranslationBlockInput>): String = buildString {
+    val matching = matchingCloudEntries(blocks)
     if (matching.isNotEmpty()) {
         appendLine("Use these preferred translations for matching terms: ${Json.encodeToString(matching)}.")
     }

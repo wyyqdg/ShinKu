@@ -2217,4 +2217,27 @@
     <string name="shinku_diag_repo_fallback">Repository</string>
     <string name="shinku_translation_consent_required_title">Ask before cloud translation</string>
     <string name="shinku_translation_consent_required_summary">On: show the consent dialog before each cloud translation. Off: send translation text directly without asking.</string>
+    <string name="shinku_ai_preview_translate_to">Translate the following OCR text blocks to %1$s.</string>
+    <string name="shinku_ai_preview_translate_from_to">Translate the following OCR text blocks from %1$s to %2$s.</string>
+    <string name="shinku_ai_preview_glossary_terms">Use these preferred translations for matching terms: %1$s.</string>
+    <string name="shinku_ai_preview_keep_honorifics">Preserve honorific suffixes in the translated dialogue.</string>
+    <string name="shinku_ai_preview_input">Input:</string>
+    <string name="shinku_ai_preview_series">Series: %1$s</string>
+    <string name="shinku_ai_preview_description">Description: %1$s</string>
+    <string name="shinku_ai_preview_synopsis">Series Premise / Synopsis: %1$s</string>
+    <string name="shinku_ai_preview_current_chapter">Current chapter: %1$s</string>
+    <string name="shinku_ai_preview_recent_titles">Recent titles: %1$s</string>
+    <string name="shinku_ai_preview_favorite_genres">Favorite genres: %1$s</string>
+    <string name="shinku_ai_preview_read_chapters">Read chapters: %1$s</string>
+    <string name="shinku_ai_preview_series_title">Series Title: &quot;%1$s&quot;</string>
+    <string name="shinku_ai_preview_original_title">Alternative / Original Title: &quot;%1$s&quot;</string>
+    <string name="shinku_ai_preview_author">Author / Creator: %1$s</string>
+    <string name="shinku_ai_preview_genres">Genres: %1$s</string>
+    <string name="shinku_ai_preview_official_synopsis">Official Synopsis / Premise: %1$s</string>
+    <string name="shinku_ai_preview_similar_instruction">Based on the supplied manga details, suggest 5-10 other real manga titles with a similar tone or themes. Return only a JSON array of titles.</string>
+    <string name="shinku_ai_preview_footnotes_instruction">Explain any cultural references, puns, or nuances in the supplied manga page text. Be concise.</string>
+    <string name="shinku_ai_preview_codex_instruction">Explain the characters, factions, and terminology referenced in the supplied page. Use only the supplied context. Do not reveal events beyond the page or the specified chapter.</string>
+    <string name="shinku_ai_preview_metadata_instruction">You are a manga librarian. Enrich the metadata based on the supplied title and description. Return only a JSON object containing description, genres, and tags.</string>
+    <string name="shinku_ai_preview_recommend_instruction">Suggest up to 10 real manga titles using the supplied preferences. Return only a JSON array of titles.</string>
+    <string name="shinku_ai_preview_recap_instruction">Summarize the specified series up to the supplied read chapters in under three paragraphs. Avoid later spoilers. If you cannot identify the series or the chapters, say so.</string>
 </resources>
