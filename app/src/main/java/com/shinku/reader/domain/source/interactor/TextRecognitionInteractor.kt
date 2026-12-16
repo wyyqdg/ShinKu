@@ -5,6 +5,7 @@ import android.graphics.Rect
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
 import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
@@ -14,7 +15,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import java.util.Collections
 
+private const val MIN_OWN_ENGINE_QUALITY = 6
+
 class TextRecognitionInteractor {
+
+    private enum class OcrScript { LATIN, JAPANESE, CHINESE, KOREAN }
 
     private val latinRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val japaneseRecognizer = TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build())
@@ -30,58 +35,72 @@ class TextRecognitionInteractor {
     suspend fun recognizeText(
         bitmap: Bitmap,
         sourceLanguage: String = "Auto-Detect",
+        imageIdentity: String? = null,
     ): List<TextRecognitionResult> = coroutineScope {
-        val baseKey = if (bitmap.generationId != 0) {
-            bitmap.generationId
-        } else {
-            bitmap.width * 31 + bitmap.height + bitmap.byteCount
-        }
         val normalizedLang = sourceLanguage.trim().lowercase()
-        val cacheKey = "$baseKey:$normalizedLang"
+        val cacheIdentity = imageIdentity?.takeIf { it.isNotBlank() } ?: bitmapFingerprint(bitmap)
+        val cacheKey = "$cacheIdentity:$normalizedLang"
         recognitionCache[cacheKey]?.let { return@coroutineScope it }
 
         val image = InputImage.fromBitmap(bitmap, 0)
-
-        // 1. Script-Aware OCR Execution: avoids 4x NPU/CPU overhead and cross-script line-art hallucinations
-        val rawBlocks: List<Text.TextBlock> = when (normalizedLang) {
-            "japanese", "ja" -> {
-                runCatching { japaneseRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList())
+        val requested = requestedScript(normalizedLang)
+        val results = if (requested != null) {
+            val ownResults = mergeBlocks(runRecognizer(image, recognizerFor(requested)), bitmap)
+            if (ownResults.qualityScore() >= MIN_OWN_ENGINE_QUALITY) {
+                ownResults
+            } else {
+                val allResults = recognizeAllEngines(image, bitmap).toMutableMap()
+                allResults[requested] = ownResults
+                selectBestResults(allResults)
             }
-            "korean", "ko" -> {
-                runCatching { koreanRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList())
-            }
-            "chinese", "zh" -> {
-                runCatching { chineseRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList())
-            }
-            "english", "en", "spanish", "es", "french", "fr", "german", "de", "italian", "it", "portuguese", "pt", "indonesian", "id", "tagalog", "tl" -> {
-                runCatching { latinRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList())
-            }
-            else -> {
-                // Auto-Detect: Run CJK recognizers in parallel first
-                val jaJob = async { runCatching { japaneseRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList()) }
-                val koJob = async { runCatching { koreanRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList()) }
-                val zhJob = async { runCatching { chineseRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList()) }
-
-                val cjkBlocks = jaJob.await() + koJob.await() + zhJob.await()
-                val hasRealCjk = cjkBlocks.any { containsCjkCharacters(it.text) }
-
-                if (hasRealCjk) {
-                    // Keep blocks that contain CJK or at least a 3+ letter Latin word (suppresses speed-line '||' / '11' noise)
-                    cjkBlocks.filter { containsCjkCharacters(it.text) || hasValidLatinWord(it.text) }
-                } else {
-                    val latinBlocks = runCatching { latinRecognizer.process(image).await().textBlocks }.getOrDefault(emptyList())
-                    cjkBlocks + latinBlocks
-                }
-            }
+        } else {
+            selectBestResults(recognizeAllEngines(image, bitmap))
         }
 
-        // 2. Filter out non-speech-bubble noise (screentone lines, tiny specks, pure numbers/punctuation, page borders)
-        val filteredBlocks = rawBlocks.filter { block ->
+        if (results.isNotEmpty()) {
+            recognitionCache[cacheKey] = results
+        }
+        results
+    }
+
+    private suspend fun recognizeAllEngines(
+        image: InputImage,
+        bitmap: Bitmap,
+    ): Map<OcrScript, List<TextRecognitionResult>> = coroutineScope {
+        val jobs = OcrScript.entries.map { script ->
+            script to async { runRecognizer(image, recognizerFor(script)) }
+        }
+        jobs.associate { (script, job) ->
+            script to mergeBlocks(job.await(), bitmap)
+        }
+    }
+
+    private suspend fun runRecognizer(image: InputImage, recognizer: TextRecognizer): List<Text.TextBlock> =
+        runCatching { recognizer.process(image).await().textBlocks }.getOrDefault(emptyList())
+
+    private fun requestedScript(normalizedLang: String): OcrScript? = when (normalizedLang) {
+        "japanese", "ja" -> OcrScript.JAPANESE
+        "korean", "ko" -> OcrScript.KOREAN
+        "chinese", "zh", "chinese (simplified)", "chinese (traditional)" -> OcrScript.CHINESE
+        "english", "en", "spanish", "es", "french", "fr", "german", "de", "italian", "it",
+        "portuguese", "pt", "indonesian", "id", "tagalog", "tl",
+        -> OcrScript.LATIN
+        else -> null
+    }
+
+    private fun recognizerFor(script: OcrScript): TextRecognizer = when (script) {
+        OcrScript.LATIN -> latinRecognizer
+        OcrScript.JAPANESE -> japaneseRecognizer
+        OcrScript.CHINESE -> chineseRecognizer
+        OcrScript.KOREAN -> koreanRecognizer
+    }
+
+    private fun mergeBlocks(blocks: List<Text.TextBlock>, bitmap: Bitmap): List<TextRecognitionResult> {
+        val filteredBlocks = blocks.filter { block ->
             val box = block.boundingBox ?: return@filter false
             isLikelyValidMangaText(block.text, box, bitmap.width, bitmap.height)
         }
 
-        // 3. Deduplicate overlapping blocks across recognizers, preferring higher CJK/letter density
         val uniqueBlocks = mutableListOf<Text.TextBlock>()
         for (block in filteredBlocks) {
             var isDuplicate = false
@@ -89,30 +108,14 @@ class TextRecognitionInteractor {
 
             for (idx in uniqueBlocks.indices) {
                 val existing = uniqueBlocks[idx]
-                val existingBox = existing.boundingBox
-                val newBox = block.boundingBox
-                if (existingBox != null && newBox != null) {
-                    val intersectionLeft = maxOf(existingBox.left, newBox.left)
-                    val intersectionTop = maxOf(existingBox.top, newBox.top)
-                    val intersectionRight = minOf(existingBox.right, newBox.right)
-                    val intersectionBottom = minOf(existingBox.bottom, newBox.bottom)
-
-                    if (intersectionLeft < intersectionRight && intersectionTop < intersectionBottom) {
-                        val intersectionArea = (intersectionRight - intersectionLeft) * (intersectionBottom - intersectionTop)
-                        val existingArea = (existingBox.right - existingBox.left) * (existingBox.bottom - existingBox.top)
-                        val newArea = (newBox.right - newBox.left) * (newBox.bottom - newBox.top)
-
-                        val minArea = minOf(existingArea, newArea)
-                        val overlapRatio = if (minArea > 0) intersectionArea.toFloat() / minArea.toFloat() else 0f
-                        if (overlapRatio > 0.35f) {
-                            isDuplicate = true
-                            if (textQualityScore(block.text) > textQualityScore(existing.text)) {
-                                duplicateIndexToReplace = idx
-                            }
-                            break
-                        }
+                val overlap = overlapRatio(existing.boundingBox, block.boundingBox)
+                if (overlap > 0.35f) {
+                    isDuplicate = true
+                    if (textQualityScore(block.text) > textQualityScore(existing.text)) {
+                        duplicateIndexToReplace = idx
                     }
-                } else if (existing.text == block.text) {
+                    break
+                } else if ((existing.boundingBox == null || block.boundingBox == null) && existing.text == block.text) {
                     isDuplicate = true
                     break
                 }
@@ -125,15 +128,13 @@ class TextRecognitionInteractor {
             }
         }
 
-        // 4. Proximity & layout-aware block merging (combines lines belonging to the same speech balloon)
         val mergedResults = mutableListOf<TextRecognitionResult>()
         val visited = BooleanArray(uniqueBlocks.size)
 
         for (i in uniqueBlocks.indices) {
             if (visited[i]) continue
             visited[i] = true
-            val currentBlock = uniqueBlocks[i]
-            val currentBox = currentBlock.boundingBox?.let { Rect(it) } ?: Rect(0, 0, 0, 0)
+            val currentBox = uniqueBlocks[i].boundingBox?.let { Rect(it) } ?: Rect(0, 0, 0, 0)
             val cluster = mutableListOf(i)
 
             var expanded = true
@@ -141,8 +142,7 @@ class TextRecognitionInteractor {
                 expanded = false
                 for (j in uniqueBlocks.indices) {
                     if (visited[j]) continue
-                    val targetBlock = uniqueBlocks[j]
-                    val targetBox = targetBlock.boundingBox ?: continue
+                    val targetBox = uniqueBlocks[j].boundingBox ?: continue
 
                     val horizontalDist = maxOf(0, maxOf(currentBox.left - targetBox.right, targetBox.left - currentBox.right))
                     val verticalDist = maxOf(0, maxOf(currentBox.top - targetBox.bottom, targetBox.top - currentBox.bottom))
@@ -181,7 +181,6 @@ class TextRecognitionInteractor {
                 }
             }
 
-            // Order cluster lines by reading direction (Right-to-Left for vertical Japanese tategaki, Top-to-Bottom for horizontal)
             val isVerticalLayout = currentBox.height() > currentBox.width() * 1.15f &&
                 cluster.any { containsCjkCharacters(uniqueBlocks[it].text) }
 
@@ -204,17 +203,75 @@ class TextRecognitionInteractor {
                 .trim()
 
             if (mergedText.isNotEmpty() && isLikelyValidMangaText(mergedText, currentBox, bitmap.width, bitmap.height)) {
-                mergedResults.add(
-                    TextRecognitionResult(
-                        text = mergedText,
-                        boundingBox = currentBox,
-                    ),
-                )
+                mergedResults.add(TextRecognitionResult(text = mergedText, boundingBox = currentBox))
             }
         }
+        return mergedResults
+    }
 
-        recognitionCache[cacheKey] = mergedResults
-        mergedResults
+    private fun selectBestResults(perEngine: Map<OcrScript, List<TextRecognitionResult>>): List<TextRecognitionResult> {
+        val primary = perEngine.entries
+            .filter { it.value.isNotEmpty() }
+            .maxWithOrNull(
+                compareBy<Map.Entry<OcrScript, List<TextRecognitionResult>>> { it.value.qualityScore() }
+                    .thenBy { if (it.key == OcrScript.LATIN) 1 else 0 },
+            ) ?: return emptyList()
+        if (primary.value.qualityScore() <= 0) return emptyList()
+
+        val merged = primary.value.toMutableList()
+        for ((script, results) in perEngine) {
+            if (script == primary.key) continue
+            for (candidate in results) {
+                if (!isExtraCandidate(candidate, script)) continue
+                if (merged.any { overlapRatio(candidate.boundingBox, it.boundingBox) > 0.35f }) continue
+                merged.add(candidate)
+            }
+        }
+        return merged.sortedWith(
+            compareBy<TextRecognitionResult> { it.boundingBox?.top ?: Int.MAX_VALUE }
+                .thenBy { it.boundingBox?.left ?: Int.MAX_VALUE },
+        )
+    }
+
+    private fun isExtraCandidate(result: TextRecognitionResult, script: OcrScript): Boolean = when (script) {
+        OcrScript.LATIN -> countLatinLetters(result.text) >= 4 && countCjkCharacters(result.text) == 0
+        OcrScript.JAPANESE -> result.text.count { isKana(it) || isHan(it) } >= 3
+        OcrScript.CHINESE -> result.text.count { isHan(it) } >= 3
+        OcrScript.KOREAN -> result.text.count { isHangul(it) } >= 3
+    }
+
+    private fun overlapRatio(first: Rect?, second: Rect?): Float {
+        if (first == null || second == null) return 0f
+        val left = maxOf(first.left, second.left)
+        val top = maxOf(first.top, second.top)
+        val right = minOf(first.right, second.right)
+        val bottom = minOf(first.bottom, second.bottom)
+        if (left >= right || top >= bottom) return 0f
+        val intersectionArea = (right - left) * (bottom - top)
+        val minArea = minOf(first.width() * first.height(), second.width() * second.height())
+        return if (minArea > 0) intersectionArea.toFloat() / minArea.toFloat() else 0f
+    }
+
+    private fun List<TextRecognitionResult>.qualityScore(): Int = sumOf { textQualityScore(it.text) }
+
+    private fun bitmapFingerprint(bitmap: Bitmap): String {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return "empty"
+        var hash = 1125899906842597L
+        hash = hash * 31 + width
+        hash = hash * 31 + height
+        val grid = 24
+        val stepX = (width / grid).coerceAtLeast(1)
+        val stepY = (height / grid).coerceAtLeast(1)
+        for (gy in 0 until grid) {
+            val y = (gy * stepY + stepY / 2).coerceIn(0, height - 1)
+            for (gx in 0 until grid) {
+                val x = (gx * stepX + stepX / 2).coerceIn(0, width - 1)
+                hash = hash * 31 + bitmap.getPixel(x, y).toLong()
+            }
+        }
+        return "${width}x$height:${java.lang.Long.toHexString(hash)}"
     }
 
     private fun cleanOcrBlockText(raw: String): String {
@@ -225,33 +282,31 @@ class TextRecognitionInteractor {
             .trim()
     }
 
-    private fun containsCjkCharacters(text: String): Boolean {
-        for (ch in text) {
-            val code = ch.code
-            if (
-                code in 0x3040..0x30FF || // Hiragana & Katakana
-                code in 0x4E00..0x9FFF || // CJK Unified Ideographs
-                code in 0x3400..0x4DBF || // CJK Extension A
-                code in 0xAC00..0xD7AF || // Hangul Syllables
-                code in 0x1100..0x11FF || // Hangul Jamo
-                code in 0x3130..0x318F    // Hangul Compatibility Jamo
-            ) {
-                return true
-            }
-        }
-        return false
+    private fun isHangul(ch: Char): Boolean {
+        val code = ch.code
+        return code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F
     }
 
-    private fun hasValidLatinWord(text: String): Boolean {
-        return Regex("""[A-Za-zÀ-ÿ]{3,}""").containsMatchIn(text)
+    private fun isKana(ch: Char): Boolean = ch.code in 0x3040..0x30FF
+
+    private fun isHan(ch: Char): Boolean {
+        val code = ch.code
+        return code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF
     }
+
+    private fun isCjkChar(ch: Char): Boolean = isHangul(ch) || isKana(ch) || isHan(ch)
+
+    private fun countCjkCharacters(text: String): Int = text.count(::isCjkChar)
+
+    private fun containsCjkCharacters(text: String): Boolean = countCjkCharacters(text) > 0
+
+    private fun countLatinLetters(text: String): Int = text.count { it.isLetter() && !isCjkChar(it) }
 
     private fun textQualityScore(text: String): Int {
         var score = 0
         for (ch in text) {
-            val code = ch.code
             when {
-                code in 0x3040..0x30FF || code in 0x4E00..0x9FFF || code in 0xAC00..0xD7AF -> score += 3
+                isCjkChar(ch) -> score += 3
                 ch.isLetter() -> score += 2
                 ch.isDigit() -> score += 1
             }
@@ -270,26 +325,24 @@ class TextRecognitionInteractor {
 
         val w = box.width()
         val h = box.height()
-        if (w < 14 || h < 14) return false
+        val minTextSize = (minOf(bitmapWidth, bitmapHeight) / 90).coerceIn(8, 14)
+        if (w < minTextSize || h < minTextSize) return false
 
-        // Reject thin panel border lines or watermarks spanning the entire edge
         if (bitmapWidth > 0 && bitmapHeight > 0) {
             if (w > bitmapWidth * 0.92f && h < 22) return false
             if (h > bitmapHeight * 0.92f && w < 22) return false
         }
 
-        // Reject common speed-line / hatching OCR hallucinations (e.g. "|||", "///", "111", "...")
         if (Regex("""^[|/\\1Il!.\-_~+=*:;,?'"`()\[\]{}\s0-9]+$""").matches(trimmed)) {
             return false
         }
 
-        if (containsCjkCharacters(trimmed)) {
-            return true
+        val cjkCount = countCjkCharacters(trimmed)
+        if (cjkCount > 0) {
+            return cjkCount >= 2 || trimmed.length >= 2
         }
 
-        // For non-CJK text, require at least 2 letters so stray single-letter artifacts ('I', 'l', 'V') are ignored
-        val letterCount = trimmed.count { it.isLetter() }
-        return letterCount >= 2
+        return countLatinLetters(trimmed) >= 2
     }
 
     data class TextRecognitionResult(

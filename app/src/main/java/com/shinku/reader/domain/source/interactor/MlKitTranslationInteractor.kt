@@ -29,10 +29,19 @@ class MlKitTranslationInteractor {
 
         val targetLangCode = languageNameToCode(targetLanguageName)
         val combinedText = languageDetectionText ?: blocks.joinToString(" ") { it.text }
-        val sourceLangCode = if (sourceLanguageName.equals("Auto-Detect", ignoreCase = true)) {
-            detectLanguageFromText(combinedText, fallback = TranslateLanguage.JAPANESE)
+        val configuredSource = if (sourceLanguageName.equals("Auto-Detect", ignoreCase = true)) {
+            null
         } else {
             languageNameToCode(sourceLanguageName)
+        }
+        val detectedSource = detectLanguageFromText(
+            combinedText,
+            fallback = configuredSource ?: TranslateLanguage.JAPANESE,
+        )
+        val sourceLangCode = when {
+            configuredSource == null -> detectedSource
+            isScriptMismatch(configuredSource, combinedText) -> detectedSource
+            else -> configuredSource
         }
 
         if (sourceLangCode == targetLangCode) {
@@ -91,31 +100,52 @@ class MlKitTranslationInteractor {
     }
 
     private fun detectLanguageFromText(text: String, fallback: String): String {
+        var hangul = 0
+        var kana = 0
+        var han = 0
+        var latin = 0
         for (char in text) {
             val code = char.code
-            // Hangul syllables & jamo (Korean)
-            if (code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F) {
-                return TranslateLanguage.KOREAN
-            }
-            // Hiragana & Katakana (Japanese)
-            if (code in 0x3040..0x309F || code in 0x30A0..0x30FF) {
-                return TranslateLanguage.JAPANESE
+            when {
+                code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F -> hangul++
+                code in 0x3040..0x30FF -> kana++
+                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> han++
+                char.isLetter() -> latin++
             }
         }
-        // Hanzi / Kanji (Chinese)
+        return when {
+            latin >= 2 && latin >= hangul + kana + han -> TranslateLanguage.ENGLISH
+            hangul > 0 && hangul >= han && hangul >= latin -> TranslateLanguage.KOREAN
+            kana > 0 && kana + han >= latin -> TranslateLanguage.JAPANESE
+            han > 0 && han >= latin -> TranslateLanguage.CHINESE
+            latin > 0 -> TranslateLanguage.ENGLISH
+            hangul > 0 -> TranslateLanguage.KOREAN
+            kana > 0 -> TranslateLanguage.JAPANESE
+            han > 0 -> TranslateLanguage.CHINESE
+            else -> fallback
+        }
+    }
+
+    private fun isScriptMismatch(configured: String, text: String): Boolean {
+        var cjk = 0
+        var latin = 0
         for (char in text) {
             val code = char.code
-            if (code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF) {
-                return TranslateLanguage.CHINESE
+            when {
+                code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F -> cjk++
+                code in 0x3040..0x30FF -> cjk++
+                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> cjk++
+                char.isLetter() -> latin++
             }
         }
-        // Latin letters (English / Spanish / etc.)
-        for (char in text) {
-            if (char in 'a'..'z' || char in 'A'..'Z') {
-                return TranslateLanguage.ENGLISH
-            }
+        val configuredCjk = configured == TranslateLanguage.JAPANESE ||
+            configured == TranslateLanguage.CHINESE ||
+            configured == TranslateLanguage.KOREAN
+        return when {
+            latin >= 2 && cjk == 0 -> configuredCjk
+            cjk >= 2 && latin == 0 -> !configuredCjk
+            else -> false
         }
-        return fallback
     }
 
     private fun languageNameToCode(name: String): String {

@@ -1364,7 +1364,8 @@ class ReaderViewModel(
             if (fullPage == null && (!includeAreaOnly || areas == null)) {
                 null
             } else {
-                key to mergeTranslationAreas(fullPage.orEmpty(), areas.orEmpty())
+                val merged = mergeTranslationAreas(fullPage.orEmpty(), areas.orEmpty())
+                merged.takeIf { it.isNotEmpty() }?.let { key to it }
             }
         }
     }
@@ -1409,6 +1410,7 @@ class ReaderViewModel(
             val previous = olderKeys.mapNotNull { key -> TranslationCache.getChapter(chapterId, key)?.let { key to it } }
             chapter.pages?.forEach { page ->
                 previous.firstNotNullOfOrNull { (key, pages) -> pages[page.index]?.let { key to it } }
+                    ?.takeIf { it.second.isNotEmpty() }
                     ?.let { (key, blocks) -> page.showTranslationBlocks(profile, key, blocks, true) }
             }
             eventChannel.send(Event.UpdateAllTranslations)
@@ -1824,7 +1826,7 @@ class ReaderViewModel(
                 }
                 val bitmap = ImageDecoder.newInstance(stream())?.decode()
                     ?: throw Exception(localized(MR.strings.shinku_failed_decode_image))
-                val (key, translatedBlocks) = translateBitmap(bitmap, profile)
+                val (key, translatedBlocks) = translateBitmap(bitmap, profile, sourceIdentity = identity)
 
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (translatedBlocks.isEmpty()) {
@@ -1877,8 +1879,9 @@ class ReaderViewModel(
         bitmap: Bitmap,
         profile: ReaderTranslationProfile,
         localOnly: Boolean = false,
+        sourceIdentity: String? = null,
     ): Pair<String, List<TranslatedBlock>> {
-        val ocrResults = textRecognitionInteractor.recognizeText(bitmap, profile.sourceLanguage)
+        val ocrResults = textRecognitionInteractor.recognizeText(bitmap, profile.sourceLanguage, sourceIdentity)
         if (ocrResults.isEmpty()) {
             return profile.preferredKey to emptyList()
         }
@@ -1991,6 +1994,14 @@ class ReaderViewModel(
     private var areaTranslationJob: Job? = null
     private var batchTranslationJob: Job? = null
     private var autoPageTranslationJob: Job? = null
+    private var lastAutoTranslationNoticeAt = 0L
+
+    private fun notifyAutoTranslationNotice(resource: StringResource) {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoTranslationNoticeAt < 30_000L) return
+        lastAutoTranslationNoticeAt = now
+        eventChannel.trySend(Event.ShowSnackbar(resource))
+    }
 
     private fun triggerAutoLiveTranslation(page: ReaderPage, chapter: ReaderChapter) {
         val chapterId = chapter.chapter.id ?: return
@@ -2022,10 +2033,28 @@ class ReaderViewModel(
                         targetPage.translationSourceIdentity = null
                         eventChannel.trySend(Event.TranslationOverlayReady(targetPage))
                     }
-                    if (profile.cloudOnly) continue
+                    if (profile.cloudOnly) {
+                        if (profile.provider == null) {
+                            notifyAutoTranslationNotice(MR.strings.gemini_api_key_not_set)
+                            break
+                        }
+                        if (shinkuPreferences.translationConsentRequired().get()) {
+                            notifyAutoTranslationNotice(MR.strings.shinku_live_cloud_requires_no_consent)
+                            break
+                        }
+                    }
                     val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: continue
-                    val (key, blocks) = translateBitmap(bitmap, profile, localOnly = true)
+                    val (key, blocks) = translateBitmap(
+                        bitmap,
+                        profile,
+                        localOnly = !profile.cloudOnly,
+                        sourceIdentity = identity,
+                    )
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    if (blocks.isEmpty()) {
+                        logcat(LogPriority.WARN) { "Auto live translation found no text on page ${targetPage.number}" }
+                        continue
+                    }
                     targetPage.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
                     TranslationCache.put(chapterId, targetPage.index, key, blocks, identity)
                     eventChannel.trySend(Event.TranslationOverlayReady(targetPage))
@@ -2033,6 +2062,7 @@ class ReaderViewModel(
                     throw e
                 } catch (e: Exception) {
                     logcat(LogPriority.WARN, e) { "Auto live translation skipped on page ${targetPage.number}: ${e.message}" }
+                    notifyAutoTranslationNotice(MR.strings.shinku_auto_live_translation_failed)
                 }
             }
         }
@@ -2139,14 +2169,14 @@ class ReaderViewModel(
                     }
                     val bitmap = ImageDecoder.newInstance(stream())?.decode()
                     if (bitmap != null) {
-                        val (key, blocks) = translateBitmap(bitmap, profile)
+                        val (key, blocks) = translateBitmap(bitmap, profile, sourceIdentity = identity)
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                        page.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
                         if (blocks.isNotEmpty()) {
+                            page.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
                             translatedCount++
+                            if (identity != null) TranslationCache.put(chapterId, page.index, key, blocks, identity)
+                            eventChannel.send(Event.TranslationOverlayReady(page))
                         }
-                        if (identity != null) TranslationCache.put(chapterId, page.index, key, blocks, identity)
-                        eventChannel.send(Event.TranslationOverlayReady(page))
                     }
                 } catch (e: com.shinku.reader.domain.source.interactor.ReaderTranslationDeclined) {
                     mutableState.update { it.copy(batchTranslationProgress = null) }
@@ -2683,7 +2713,11 @@ class ReaderViewModel(
                 val profile = translationProfile()
                 val sourceIdentity = getPageStream(page, null)?.let { imageIdentity(it) }
 
-                val ocrResults = textRecognitionInteractor.recognizeText(cropped, profile.sourceLanguage)
+                val ocrResults = textRecognitionInteractor.recognizeText(
+                    cropped,
+                    profile.sourceLanguage,
+                    sourceIdentity?.let { "$it:area:${safeRect.toShortString()}" },
+                )
                 val rawText = ocrResults.joinToString("\n") { it.text }.trim()
 
                 if (rawText.isBlank()) {

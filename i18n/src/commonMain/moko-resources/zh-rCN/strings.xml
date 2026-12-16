@@ -2161,4 +2161,6 @@
     <string name="shinku_sync_completed">同步成功</string>
     <string name="shinku_sync_updated_remote">已成功更新远端数据</string>
     <string name="shinku_sync_no_remote_data">远端服务器上没有找到数据。</string>
+    <string name="shinku_live_cloud_requires_no_consent">开启“云端翻译前询问同意”时不会自动进行云端实时翻译。请关闭该开关或手动翻译。</string>
+    <string name="shinku_auto_live_translation_failed">自动实时翻译失败，请检查翻译引擎和语言设置。</string>
 </resources>

@@ -2306,4 +2306,6 @@
     <string name="shinku_sync_completed">Sync completed successfully</string>
     <string name="shinku_sync_updated_remote">Updated remote data successfully</string>
     <string name="shinku_sync_no_remote_data">No data found on remote server.</string>
+    <string name="shinku_live_cloud_requires_no_consent">Cloud live translation is paused while consent is required. Turn off &quot;Ask before cloud translation&quot; or translate manually.</string>
+    <string name="shinku_auto_live_translation_failed">Automatic live translation failed. Check the translation engine and language settings.</string>
 </resources>

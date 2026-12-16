@@ -71,6 +71,7 @@ object TranslationCache {
         blocks: List<TranslatedBlock>,
         sourceIdentity: String? = null,
     ) {
+        if (blocks.isEmpty()) return
         val context = currentCoroutineContext()
         synchronized(this) {
             context.ensureActive()
