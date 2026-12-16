@@ -103,6 +103,7 @@ class DebugInfoScreen : Screen() {
         )
     }
 
+    @Composable
     private fun getDeviceInfoGroup(): Preference.PreferenceGroup {
         val items = persistentListOf<Preference.PreferenceItem<out Any, out Any>>().mutate {
             it.add(
