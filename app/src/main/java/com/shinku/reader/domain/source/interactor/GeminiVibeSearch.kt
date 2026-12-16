@@ -175,19 +175,19 @@ class GeminiVibeSearch(
             }
         }
         val previewSeriesDetails = buildString {
-            appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_series, "Series: %1$s", cleanTitle))
+            appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_series, "Series: %1\$s", cleanTitle))
             if (!synopsis.isNullOrBlank()) {
                 appendLine(
                     localizedPreviewString(
                         MR.strings.shinku_ai_preview_synopsis,
-                        "Series Premise / Synopsis: %1$s",
+                        "Series Premise / Synopsis: %1\$s",
                         synopsis.trim().take(600),
                     ),
                 )
             }
         }.trimEnd()
         val previewHistory = chapterName.takeIf(String::isNotBlank)?.let {
-            localizedPreviewString(MR.strings.shinku_ai_preview_current_chapter, "Current chapter: %1$s", it)
+            localizedPreviewString(MR.strings.shinku_ai_preview_current_chapter, "Current chapter: %1\$s", it)
         }.orEmpty()
         val instruction = "Explain the characters, factions, and terminology referenced in the supplied page. " +
             "Use only the supplied context. Do not reveal events beyond the page or the specified chapter."
@@ -300,13 +300,13 @@ class GeminiVibeSearch(
         val previewInstructions = if (sourceLanguage == "Auto-Detect") {
             localizedPreviewString(
                 MR.strings.shinku_ai_preview_translate_to,
-                "Translate the following OCR text blocks to %1$s.",
+                "Translate the following OCR text blocks to %1\$s.",
                 localizedPreviewLanguage(targetLanguage),
             )
         } else {
             localizedPreviewString(
                 MR.strings.shinku_ai_preview_translate_from_to,
-                "Translate the following OCR text blocks from %1$s to %2$s.",
+                "Translate the following OCR text blocks from %1\$s to %2\$s.",
                 localizedPreviewLanguage(sourceLanguage),
                 localizedPreviewLanguage(targetLanguage),
             )
@@ -317,7 +317,7 @@ class GeminiVibeSearch(
                 appendLine(
                     localizedPreviewString(
                         MR.strings.shinku_ai_preview_glossary_terms,
-                        "Use these preferred translations for matching terms: %1$s.",
+                        "Use these preferred translations for matching terms: %1\$s.",
                         json.encodeToString(matching),
                     ),
                 )
@@ -477,7 +477,7 @@ class GeminiVibeSearch(
                     RemoteAiContext.READING_HISTORY,
                     localizedPreviewString(
                         MR.strings.shinku_ai_preview_recent_titles,
-                        "Recent titles: %1$s",
+                        "Recent titles: %1\$s",
                         historyTitles.joinToString(", "),
                     ),
                 )
@@ -487,7 +487,7 @@ class GeminiVibeSearch(
                     RemoteAiContext.GENRE_PREFERENCES,
                     localizedPreviewString(
                         MR.strings.shinku_ai_preview_favorite_genres,
-                        "Favorite genres: %1$s",
+                        "Favorite genres: %1\$s",
                         topGenres.joinToString(", "),
                     ),
                 )
@@ -542,30 +542,30 @@ class GeminiVibeSearch(
         )
         val previewSeriesDetails = buildString {
             appendLine(
-                localizedPreviewString(MR.strings.shinku_ai_preview_series_title, "Series Title: \"%1$s\"", cleanTitle),
+                localizedPreviewString(MR.strings.shinku_ai_preview_series_title, "Series Title: \"%1\$s\"", cleanTitle),
             )
             if (!originalTitle.isNullOrBlank() && originalTitle != cleanTitle && originalTitle != title) {
                 appendLine(
                     localizedPreviewString(
                         MR.strings.shinku_ai_preview_original_title,
-                        "Alternative / Original Title: \"%1$s\"",
+                        "Alternative / Original Title: \"%1\$s\"",
                         originalTitle,
                     ),
                 )
             }
             if (!author.isNullOrBlank()) {
-                appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_author, "Author / Creator: %1$s", author))
+                appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_author, "Author / Creator: %1\$s", author))
             }
             if (!genres.isNullOrEmpty()) {
                 appendLine(
-                    localizedPreviewString(MR.strings.shinku_ai_preview_genres, "Genres: %1$s", genres.joinToString(", ")),
+                    localizedPreviewString(MR.strings.shinku_ai_preview_genres, "Genres: %1\$s", genres.joinToString(", ")),
                 )
             }
             if (!synopsis.isNullOrBlank()) {
                 appendLine(
                     localizedPreviewString(
                         MR.strings.shinku_ai_preview_official_synopsis,
-                        "Official Synopsis / Premise: %1$s",
+                        "Official Synopsis / Premise: %1\$s",
                         synopsis.trim().take(1000),
                     ),
                 )
@@ -575,7 +575,7 @@ class GeminiVibeSearch(
             RemoteAiContext.SERIES_DETAILS to previewSeriesDetails,
             RemoteAiContext.READING_HISTORY to localizedPreviewString(
                 MR.strings.shinku_ai_preview_read_chapters,
-                "Read chapters: %1$s",
+                "Read chapters: %1\$s",
                 chapterNames.joinToString(", "),
             ),
         )
@@ -662,10 +662,10 @@ class GeminiVibeSearch(
     }
 
     private fun seriesPreviewDetails(title: String, description: String): String = buildString {
-        appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_series, "Series: %1$s", title))
+        appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_series, "Series: %1\$s", title))
         if (description.isNotBlank()) {
             appendLine(
-                localizedPreviewString(MR.strings.shinku_ai_preview_description, "Description: %1$s", description),
+                localizedPreviewString(MR.strings.shinku_ai_preview_description, "Description: %1\$s", description),
             )
         }
     }.trimEnd()
