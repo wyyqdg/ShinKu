@@ -609,7 +609,7 @@ class ReaderActivity : BaseActivity() {
                     targetLanguage = targetLang,
                     isOverlayVisible = isOverlayVisible,
                     onToggleOverlay = { viewModel.toggleTranslation() },
-                    onRunInBackground = onDismissRequest.takeUnless { dialog.requiresConsent },
+                    onRunInBackground = onDismissRequest,
                     onCancel = { viewModel.cancelBatchChapterTranslation() },
                 )
             }

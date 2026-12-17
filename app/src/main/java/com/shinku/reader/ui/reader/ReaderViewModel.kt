@@ -1483,7 +1483,17 @@ class ReaderViewModel(
         if (!shinkuPreferences.translationConsentRequired().get()) {
             return prompt.categories
         }
-        return authorizeRemoteContext(destination, prompt, MR.strings.reader_remote_translation_title)
+        val batchActive = batchTranslationJob?.isActive == true
+        if (batchActive) {
+            batchTranslationConsent?.let { approved ->
+                if (prompt.canSend(approved)) return approved
+            }
+        }
+        val selected = authorizeRemoteContext(destination, prompt, MR.strings.reader_remote_translation_title)
+        if (selected != null && batchActive) {
+            batchTranslationConsent = selected
+        }
+        return selected
     }
 
     private suspend fun authorizeRemoteContext(
@@ -1493,16 +1503,23 @@ class ReaderViewModel(
     ): Set<RemoteAiContext>? {
         val request = Dialog.RemoteTranslationConsent(destination, prompt, title)
         var previous: Dialog? = null
+        var presented = false
         var approved: Set<RemoteAiContext>? = null
         try {
             withUIContext {
                 val dialog = state.value.dialog
-                if (readerForeground && (dialog == Dialog.AiProcessing || dialog is Dialog.BatchTranslation)) {
+                if (readerForeground && (
+                        dialog == Dialog.AiProcessing ||
+                            dialog is Dialog.BatchTranslation ||
+                            (dialog == null && batchTranslationJob?.isActive == true)
+                        )
+                ) {
                     previous = dialog
+                    presented = true
                     mutableState.update { it.copy(dialog = request) }
                 }
             }
-            if (previous == null) return null
+            if (!presented) return null
             approved = kotlinx.coroutines.coroutineScope {
                 val observeDismissal = launch {
                     state.first { it.dialog !== request }
@@ -1995,6 +2012,7 @@ class ReaderViewModel(
     private var batchTranslationJob: Job? = null
     private var autoPageTranslationJob: Job? = null
     private var lastAutoTranslationNoticeAt = 0L
+    private var batchTranslationConsent: Set<RemoteAiContext>? = null
 
     private fun notifyAutoTranslationNotice(resource: StringResource) {
         val now = System.currentTimeMillis()
@@ -2088,8 +2106,9 @@ class ReaderViewModel(
         shinkuPreferences.liveTranslation().set(true)
 
         val profile = translationProfile()
-        val requiresConsent = profile.provider != null
-        if (profile.cloudOnly && !requiresConsent) {
+        val hasCloudProvider = profile.provider != null
+        val requiresConsent = hasCloudProvider && shinkuPreferences.translationConsentRequired().get()
+        if (profile.cloudOnly && !hasCloudProvider) {
             mutableState.update {
                 it.copy(
                     dialog = Dialog.AiInsight(
@@ -2105,6 +2124,7 @@ class ReaderViewModel(
         batchTranslationJob?.cancel()
         manualPageTranslationJob?.cancel()
         areaTranslationJob?.cancel()
+        batchTranslationConsent = null
         batchTranslationJob = viewModelScope.launchIO {
             val total = pages.size
             var translatedCount = 0
@@ -2179,6 +2199,7 @@ class ReaderViewModel(
                         }
                     }
                 } catch (e: com.shinku.reader.domain.source.interactor.ReaderTranslationDeclined) {
+                    batchTranslationConsent = null
                     mutableState.update { it.copy(batchTranslationProgress = null) }
                     return@launchIO
                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -2198,6 +2219,7 @@ class ReaderViewModel(
                     dialog = if (it.dialog is Dialog.BatchTranslation) null else it.dialog,
                 )
             }
+            batchTranslationConsent = null
             eventChannel.send(
                 Event.ShowSnackbar(MR.strings.shinku_chapter_translation_complete, listOf(translatedCount)),
             )
@@ -2207,6 +2229,7 @@ class ReaderViewModel(
     fun cancelBatchChapterTranslation() {
         batchTranslationJob?.cancel()
         batchTranslationJob = null
+        batchTranslationConsent = null
         mutableState.update {
             it.copy(
                 batchTranslationProgress = null,
