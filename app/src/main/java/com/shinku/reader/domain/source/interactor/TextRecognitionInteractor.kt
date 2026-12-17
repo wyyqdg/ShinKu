@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import java.util.Collections
+import kotlin.math.roundToInt
 
 private const val MIN_OWN_ENGINE_QUALITY = 6
 
@@ -42,19 +43,15 @@ class TextRecognitionInteractor {
         val cacheKey = "$cacheIdentity:$normalizedLang"
         recognitionCache[cacheKey]?.let { return@coroutineScope it }
 
-        val image = InputImage.fromBitmap(bitmap, 0)
-        val requested = requestedScript(normalizedLang)
-        val results = if (requested != null) {
-            val ownResults = mergeBlocks(runRecognizer(image, recognizerFor(requested)), bitmap)
-            if (ownResults.qualityScore() >= MIN_OWN_ENGINE_QUALITY) {
-                ownResults
-            } else {
-                val allResults = recognizeAllEngines(image, bitmap).toMutableMap()
-                allResults[requested] = ownResults
-                selectBestResults(allResults)
-            }
+        val results = if (shouldTile(bitmap)) {
+            recognizeTiled(bitmap, normalizedLang)
         } else {
-            selectBestResults(recognizeAllEngines(image, bitmap))
+            val direct = recognizeBitmapContent(bitmap, normalizedLang)
+            if (direct.isNotEmpty()) {
+                direct
+            } else {
+                recognizeScaledFallback(bitmap, normalizedLang)
+            }
         }
 
         if (results.isNotEmpty()) {
@@ -63,16 +60,160 @@ class TextRecognitionInteractor {
         results
     }
 
-    private suspend fun recognizeAllEngines(
-        image: InputImage,
+    private suspend fun recognizeBitmapContent(
         bitmap: Bitmap,
-    ): Map<OcrScript, List<TextRecognitionResult>> = coroutineScope {
+        normalizedLang: String,
+    ): List<TextRecognitionResult> {
+        val image = InputImage.fromBitmap(bitmap, 0)
+        val requested = requestedScript(normalizedLang)
+        if (requested != null) {
+            val ownRaw = runRecognizer(image, recognizerFor(requested))
+            val ownResults = mergeBlocks(ownRaw, bitmap)
+            if (ownResults.qualityScore() >= MIN_OWN_ENGINE_QUALITY) {
+                return ownResults
+            }
+            val allRaw = recognizeAllRaw(image).toMutableMap()
+            allRaw[requested] = ownRaw
+            val merged = allRaw.mapValues { mergeBlocks(it.value, bitmap) }.toMutableMap()
+            merged[requested] = ownResults
+            val selected = selectBestResults(merged)
+            if (selected.isNotEmpty()) return selected
+            return fallbackRawResults(allRaw)
+        }
+
+        val allRaw = recognizeAllRaw(image)
+        val selected = selectBestResults(allRaw.mapValues { mergeBlocks(it.value, bitmap) })
+        return selected.ifEmpty { fallbackRawResults(allRaw) }
+    }
+
+    private suspend fun recognizeAllRaw(
+        image: InputImage,
+    ): Map<OcrScript, List<Text.TextBlock>> = coroutineScope {
         val jobs = OcrScript.entries.map { script ->
             script to async { runRecognizer(image, recognizerFor(script)) }
         }
         jobs.associate { (script, job) ->
-            script to mergeBlocks(job.await(), bitmap)
+            script to job.await()
         }
+    }
+
+    private fun shouldTile(bitmap: Bitmap): Boolean =
+        bitmap.height > 2600 && bitmap.height > bitmap.width * 1.35f
+
+    private suspend fun recognizeTiled(
+        bitmap: Bitmap,
+        normalizedLang: String,
+    ): List<TextRecognitionResult> {
+        val tileHeight = 2000
+        val overlap = 220
+        val step = (tileHeight - overlap).coerceAtLeast(1)
+        val results = mutableListOf<TextRecognitionResult>()
+        var startY = 0
+        while (startY < bitmap.height) {
+            val height = minOf(tileHeight, bitmap.height - startY)
+            if (height <= 0) break
+            val tile = Bitmap.createBitmap(bitmap, 0, startY, bitmap.width, height)
+            try {
+                val tileResults = recognizeBitmapContent(tile, normalizedLang)
+                tileResults.forEach { result ->
+                    val shifted = result.boundingBox?.let { box ->
+                        Rect(box).apply { offset(0, startY) }
+                    }
+                    results.add(TextRecognitionResult(result.text, shifted))
+                }
+            } finally {
+                if (tile !== bitmap) tile.recycle()
+            }
+            if (startY + height >= bitmap.height) break
+            startY += step
+        }
+        return dedupeOverlappingResults(results)
+    }
+
+    private suspend fun recognizeScaledFallback(
+        bitmap: Bitmap,
+        normalizedLang: String,
+    ): List<TextRecognitionResult> {
+        val width = bitmap.width
+        val height = bitmap.height
+        if (width <= 0 || height <= 0) return emptyList()
+        val maxDim = maxOf(width, height)
+        val minDim = minOf(width, height)
+        val scale = when {
+            maxDim > 3200 -> 2400f / maxDim
+            maxDim < 1600 -> 2f
+            minDim < 600 -> 1.5f
+            else -> return emptyList()
+        }
+        if (scale <= 0f || scale in 0.99f..1.01f) return emptyList()
+        val scaledWidth = (width * scale).roundToInt().coerceAtLeast(1)
+        val scaledHeight = (height * scale).roundToInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(bitmap, scaledWidth, scaledHeight, true)
+        try {
+            val results = recognizeBitmapContent(scaled, normalizedLang)
+            val scaleX = width.toFloat() / scaledWidth
+            val scaleY = height.toFloat() / scaledHeight
+            return results.map { result ->
+                val box = result.boundingBox?.let { rect ->
+                    Rect(
+                        (rect.left * scaleX).roundToInt().coerceIn(0, width),
+                        (rect.top * scaleY).roundToInt().coerceIn(0, height),
+                        (rect.right * scaleX).roundToInt().coerceIn(0, width),
+                        (rect.bottom * scaleY).roundToInt().coerceIn(0, height),
+                    )
+                }
+                TextRecognitionResult(result.text, box)
+            }
+        } finally {
+            if (scaled !== bitmap) scaled.recycle()
+        }
+    }
+
+    private fun fallbackRawResults(
+        rawByScript: Map<OcrScript, List<Text.TextBlock>>,
+    ): List<TextRecognitionResult> {
+        val candidates = rawByScript.values.flatten().mapNotNull { block ->
+            val text = block.text.ifBlank { block.lines.joinToString(" ") { it.text } }.trim()
+            if (text.isBlank() || text.none { it.isLetterOrDigit() }) return@mapNotNull null
+            val box = block.boundingBox?.let { Rect(it) } ?: blockLinesBox(block) ?: return@mapNotNull null
+            if (box.width() <= 0 || box.height() <= 0) return@mapNotNull null
+            TextRecognitionResult(cleanOcrBlockText(text), box)
+        }
+        if (candidates.isEmpty()) return emptyList()
+        return dedupeOverlappingResults(candidates).sortedWith(
+            compareBy<TextRecognitionResult> { it.boundingBox?.top ?: Int.MAX_VALUE }
+                .thenBy { it.boundingBox?.left ?: Int.MAX_VALUE },
+        )
+    }
+
+    private fun blockLinesBox(block: Text.TextBlock): Rect? {
+        val boxes = block.lines.mapNotNull { it.boundingBox }
+        if (boxes.isEmpty()) return null
+        var left = boxes.first().left
+        var top = boxes.first().top
+        var right = boxes.first().right
+        var bottom = boxes.first().bottom
+        for (box in boxes.drop(1)) {
+            left = minOf(left, box.left)
+            top = minOf(top, box.top)
+            right = maxOf(right, box.right)
+            bottom = maxOf(bottom, box.bottom)
+        }
+        return Rect(left, top, right, bottom)
+    }
+
+    private fun dedupeOverlappingResults(results: List<TextRecognitionResult>): List<TextRecognitionResult> {
+        val sorted = results.sortedWith(
+            compareByDescending<TextRecognitionResult> { textQualityScore(it.text) }
+                .thenByDescending { it.boundingBox?.let { box -> box.width() * box.height() } ?: 0 },
+        )
+        val kept = mutableListOf<TextRecognitionResult>()
+        for (candidate in sorted) {
+            if (kept.none { overlapRatio(candidate.boundingBox, it.boundingBox) > 0.35f }) {
+                kept.add(candidate)
+            }
+        }
+        return kept
     }
 
     private suspend fun runRecognizer(image: InputImage, recognizer: TextRecognizer): List<Text.TextBlock> =
