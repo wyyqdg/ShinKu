@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -45,11 +44,16 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.shinku.reader.core.preference.PreferenceMutableState
+import com.shinku.reader.exh.util.capitalize
 import com.shinku.reader.presentation.components.AppBar
+import com.shinku.reader.presentation.core.components.ScrollbarLazyColumn
+import com.shinku.reader.presentation.core.components.material.Scaffold
+import com.shinku.reader.presentation.core.components.material.topSmallPaddingValues
+import com.shinku.reader.presentation.core.screens.LoadingScreen
+import com.shinku.reader.presentation.core.util.plus
 import com.shinku.reader.presentation.more.settings.widget.TextPreferenceWidget
 import com.shinku.reader.presentation.more.settings.widget.TrailingWidgetBuffer
 import com.shinku.reader.presentation.util.Screen
-import com.shinku.reader.exh.util.capitalize
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -57,11 +61,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.shinku.reader.presentation.core.components.ScrollbarLazyColumn
-import com.shinku.reader.presentation.core.components.material.Scaffold
-import com.shinku.reader.presentation.core.components.material.topSmallPaddingValues
-import com.shinku.reader.presentation.core.screens.LoadingScreen
-import com.shinku.reader.presentation.core.util.plus
 import java.util.Locale
 import kotlin.reflect.KFunction
 import kotlin.reflect.KVisibility
@@ -75,9 +74,6 @@ class SettingsDebugScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
-        DisposableEffect(Unit) {
-            onDispose { navigator.pop() }
-        }
         val functions by produceState<ImmutableList<Pair<KFunction<*>, String>>?>(initialValue = null) {
             value = withContext(Dispatchers.Default) {
                 DebugFunctions::class.declaredFunctions.filter {
@@ -99,6 +95,7 @@ class SettingsDebugScreen : Screen() {
                 AppBar(
                     title = "DEBUG MENU",
                     scrollBehavior = scrollBehavior,
+                    navigateUp = navigator::pop,
                 )
             },
         ) { paddingValues ->

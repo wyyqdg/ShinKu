@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +52,7 @@ import com.shinku.reader.presentation.browse.components.BrowseSelectionToolbar
 import com.shinku.reader.presentation.browse.components.DiscoverFeaturedCarousel
 import com.shinku.reader.presentation.browse.components.DiscoverFeedSkeleton
 import com.shinku.reader.presentation.browse.components.DiscoverGenreCloud
+import com.shinku.reader.presentation.browse.components.DiscoverLibraryFallbackBanner
 import com.shinku.reader.presentation.browse.components.DiscoverMangaRow
 import com.shinku.reader.presentation.browse.components.DiscoverSectionHeader
 import com.shinku.reader.presentation.browse.components.FeedCategoryTabs
@@ -58,6 +60,9 @@ import com.shinku.reader.presentation.browse.components.FeedSourceFailures
 import com.shinku.reader.presentation.browse.components.GlobalSearchCardRow
 import com.shinku.reader.presentation.browse.components.GlobalSearchErrorResultItem
 import com.shinku.reader.presentation.browse.components.GlobalSearchLoadingResultItem
+import com.shinku.reader.presentation.browse.components.localizedDiscoverFallbackBannerMessage
+import com.shinku.reader.presentation.browse.components.localizedDiscoverForYouSubtitle
+import com.shinku.reader.presentation.browse.components.localizedDiscoverGenreHighlightSubtitle
 import com.shinku.reader.presentation.core.components.ScrollbarLazyColumn
 import com.shinku.reader.presentation.core.components.material.PullRefresh
 import com.shinku.reader.presentation.core.components.material.topSmallPaddingValues
@@ -153,12 +158,11 @@ fun FeedScreen(
                 onClickGenre = onClickGenre,
             )
             !hasContent -> EmptyScreen(
-                message = if (state.failedSources.isNotEmpty()) {
-                    stringResource(MR.strings.feed_empty_failure)
-                } else if (!state.isGlobalTab) {
-                    stringResource(MR.strings.shinku_feed_empty_tab)
-                } else {
-                    stringResource(SYMR.strings.feed_tab_empty)
+                message = when {
+                    state.failedSources.isNotEmpty() -> stringResource(MR.strings.feed_empty_failure)
+                    !state.isGlobalTab -> stringResource(MR.strings.shinku_feed_empty_tab)
+                    state.activeSourceCount == 0 -> stringResource(MR.strings.shinku_feed_no_active_sources)
+                    else -> stringResource(SYMR.strings.feed_tab_empty)
                 },
                 modifier = Modifier
                     .weight(1f)
@@ -188,6 +192,17 @@ fun FeedScreen(
                         if (state.failedSources.isNotEmpty()) {
                             item(key = "source-request-failures") {
                                 FeedSourceFailures(state.failedSources, onRefresh, onClickSource)
+                            }
+                        }
+                        if (state.isGlobalTab && state.isLibraryFallback && state.isInitialLoadDone) {
+                            item(key = "library-fallback-banner") {
+                                DiscoverLibraryFallbackBanner(
+                                    message = localizedDiscoverFallbackBannerMessage(
+                                        activeSourceCount = state.activeSourceCount,
+                                        failedSourceCount = state.failedSources.size,
+                                    ),
+                                    onRetry = onRefresh,
+                                )
                             }
                         }
                         if (state.isGlobalTab) {
@@ -258,11 +273,12 @@ fun FeedScreen(
                                             getMangaState = getMangaState,
                                         )
                                     } else {
-                                        Box(
+                                        Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 20.dp),
-                                            contentAlignment = Alignment.Center,
+                                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             Text(
                                                 text = stringResource(
@@ -272,6 +288,20 @@ fun FeedScreen(
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                TextButton(
+                                                    onClick = onRefresh,
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) {
+                                                    Text(stringResource(MR.strings.action_retry))
+                                                }
+                                                TextButton(
+                                                    onClick = { onClickGenre(state.selectedGenre.orEmpty()) },
+                                                    modifier = Modifier.heightIn(min = 48.dp),
+                                                ) {
+                                                    Text(stringResource(MR.strings.action_reset))
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -283,7 +313,10 @@ fun FeedScreen(
                                     val forYouTitle = stringResource(MR.strings.shinku_feed_titles_for_you)
                                     DiscoverSectionHeader(
                                         title = forYouTitle,
-                                        subtitle = stringResource(MR.strings.shinku_feed_titles_for_you_subtitle),
+                                        subtitle = localizedDiscoverForYouSubtitle(
+                                            isLibraryFallback = state.isLibraryFallback,
+                                            topUserGenres = state.topUserGenres,
+                                        ),
                                         onSeeAllClick = {
                                             onSeeAllTitles(
                                                 forYouTitle,
@@ -375,7 +408,10 @@ fun FeedScreen(
                                         )
                                         DiscoverSectionHeader(
                                             title = sectionTitle,
-                                            subtitle = stringResource(MR.strings.shinku_feed_genre_highlights_subtitle, genreTitle),
+                                            subtitle = localizedDiscoverGenreHighlightSubtitle(
+                                                genreTitle = genreTitle,
+                                                isLibraryFallback = state.isLibraryFallback,
+                                            ),
                                             onSeeAllClick = {
                                                 onSeeAllTitles(
                                                     sectionTitle,

@@ -1,5 +1,23 @@
 # ShinKu Changelog
 
+## 2.8.11 (2026-12-21)
+
+- **Reader decode and memory optimizations (#75).** Consolidated `TachiyomiImageDecoder` header checks into a single peek, added a single-strip AVIF/JXL fast path with safe bitmap cleanup, bound `ArchivePageLoader` coroutines to loader lifecycle without duplicate byte copies, and capped preload depth on low-RAM devices.
+- **UI readability and reachability.** Unclipped Manga Details action buttons, added Resume FAB bottom scroll clearance, wrapped Resume and Similar Vibes titles, centered More stat pills with TalkBack labels, and made the floating bottom navigation bar grow cleanly with larger system font sizes.
+- **AI setup and live connection test.** Added a Sanctuary status card in AI settings showing provider, masked credentials, capability/fallback readiness, pre-flight validation, full secret redaction, and actionable 401/429/404/network error messages.
+- **Discover clarity.** Added an explicit library-fallback banner with Retry when sources are missing or offline, personalized `"Because you read..."` genre subtitles, clearer empty states, and Retry/Reset actions for empty genre filters.
+- **Build and package hygiene (#82, #84, #86).** Removed the stale 33,495-line Komikku `baseline-prof.txt` and aligned 25 Kotlin file paths and packages while preserving `eu.kanade.tachiyomi` extension ABI compatibility.
+
+## 2.8.10 (2026-12-19)
+
+- **TachiyomiSY 1.13.2 backup compatibility (#76).** Moved ShinKu's `BackupCategory` fields to `@ProtoNumber(12001)`/`@ProtoNumber(12002)` to resolve the wire-type collision with SY 1.13.2 (`version`/`uid`/`lastModifiedAt`), added backward-compatible decoding for ShinKu 2.8.6–2.8.9 backups, and added defaults on `BackupMergedMangaReference.mergeUrl`.
+- **Library duplicate detection (#74).** Replaced SQL substring matching in `GetDuplicateLibraryManga` with `DuplicateTitles` token-normalized title comparison, trailing volume handling, and author tie-breaking.
+- **Auto cross-device WebDAV sync (#68).** Added a **Sync on App Background** trigger (`syncOnAppStop`) with offline `pendingBackgroundSync` deferral and foreground catch-up, constrained background `SyncDataJob` to connected networks, fixed `WebDavSyncService` so non-404 errors never overwrite remote backups, and aligned `SyncManager` restore options with `SyncSettings`.
+- **Performance and memory (#78).** Streamed Google Drive sync payloads, removed main-thread `runBlocking` calls from library updates and notification actions, and tuned Coil memory limits for low-RAM devices.
+- **UI and stability fixes (#79, #80).** Fixed the **Downloaded** toggle tile shadow bleed on More and guarded `MangaDex` delegated latest-updates calls and feed requests against `AbstractMethodError` crashes when switching to the Browse tab.
+- **Upstream reliability fixes.** Closed leaked OkHttp responses in cover/preview fetchers, MangaUpdates, MangaDex logout, and EHentai favorites sync; guarded EHentai favorites sync against expired cookies and matched accepted gallery roots; forwarded `MergedSource` cover requests through the entry source client; and fixed `SettingsDebugScreen` back navigation.
+- **Community groundwork and test reliability (#70, #73).** Added the Shikimori community comments data layer and wired `:data:testDebugUnitTest` into CI.
+
 ## 2.8.10-preview.1 (2026-12-15)
 
 - **TachiyomiSY 1.13.2 backup compatibility (#76).** Moved ShinKu's `BackupCategory` fields to `@ProtoNumber(12001)`/`@ProtoNumber(12002)` to resolve the wire-type collision with SY 1.13.2 (`version`/`uid`/`lastModifiedAt`), added backward-compatible decoding for ShinKu 2.8.6–2.8.9 backups, and added defaults on `BackupMergedMangaReference.mergeUrl`.
