@@ -280,9 +280,9 @@ class GeminiVibeSearch(
         targetLanguage: String,
         sourceLanguage: String = "Auto-Detect",
         glossary: TranslationGlossary = TranslationGlossary(),
+        storyContext: String = "",
         provider: ReaderTranslationProvider,
         authorize: AuthorizeAiContext,
-        storyContext: String = "",
     ): List<TranslationBlockOutput> {
         if (blocks.isEmpty()) return emptyList()
         val cleanStoryContext = sanitizeReaderTranslationText(storyContext.trim()).take(MAX_STORY_CONTEXT_CHARS)
