@@ -59,6 +59,8 @@ class ShinKuPreferences(
 
     fun translationConsentRequired() = preferenceStore.getBoolean("pref_translation_consent_required", true)
 
+    fun contextAwareTranslation() = preferenceStore.getBoolean("pref_context_aware_translation", false)
+
     fun preTranslateNextChapter() = preferenceStore.getBoolean("pref_pre_translate_next_chapter", false)
 
     fun preTranslateNextChapterThreshold() = preferenceStore.getInt("pref_pre_translate_next_chapter_threshold", 80)

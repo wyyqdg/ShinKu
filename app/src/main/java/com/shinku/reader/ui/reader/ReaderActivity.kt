@@ -538,7 +538,11 @@ class ReaderActivity : BaseActivity() {
                             onToggleOverlay = { viewModel.toggleTranslation() },
                             onTranslateCurrentPage = { viewModel.onTranslation() },
                             onRetranslateCurrentPage = { viewModel.retranslateCurrentPage() },
-                            onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
+                            onContextAwareRetranslate = if (shinkuPreferences.contextAwareTranslation().get()) {
+                                { viewModel.retranslateCurrentPageWithContext() }
+                            } else {
+                                null
+                            },
                             onInspectBubbles = { viewModel.openBubbleInspector() },
                             onTranslateEntireChapter = { viewModel.startBatchChapterTranslation() },
                             onChangeLanguages = { viewModel.openTranslationLanguageSelectDialog() },
@@ -602,6 +606,7 @@ class ReaderActivity : BaseActivity() {
                     onTranslation = { viewModel.onTranslation() },
                     onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
                     onBatchTranslation = { viewModel.startBatchChapterTranslation() },
+                    showContextAwareTranslation = shinkuPreferences.contextAwareTranslation().get(),
                     hasExtraPage = dialog.extraPage != null,
                 )
             }
@@ -645,7 +650,11 @@ class ReaderActivity : BaseActivity() {
                     onToggleOverlay = { viewModel.toggleTranslation() },
                     onTranslateCurrentPage = { viewModel.onTranslation() },
                     onRetranslateCurrentPage = { viewModel.retranslateCurrentPage() },
-                    onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
+                    onContextAwareRetranslate = if (shinkuPreferences.contextAwareTranslation().get()) {
+                        { viewModel.retranslateCurrentPageWithContext() }
+                    } else {
+                        null
+                    },
                     onInspectBubbles = { viewModel.openBubbleInspector() },
                     onTranslateEntireChapter = { viewModel.startBatchChapterTranslation() },
                     onChangeLanguages = { viewModel.openTranslationLanguageSelectDialog() },

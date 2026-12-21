@@ -74,6 +74,7 @@ fun ReaderPageActionsDialog(
     onTranslation: () -> Unit,
     onContextAwareRetranslate: () -> Unit = {},
     onBatchTranslation: () -> Unit = {},
+    showContextAwareTranslation: Boolean = false,
     hasExtraPage: Boolean,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
@@ -284,17 +285,19 @@ fun ReaderPageActionsDialog(
                         onDismissRequest()
                     },
                 )
-                AiToolRow(
-                    title = stringResource(MR.strings.shinku_context_retranslate_title),
-                    subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
-                    icon = Icons.Outlined.AutoAwesome,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    onClick = {
-                        onContextAwareRetranslate()
-                        onDismissRequest()
-                    },
-                )
+                if (showContextAwareTranslation) {
+                    AiToolRow(
+                        title = stringResource(MR.strings.shinku_context_retranslate_title),
+                        subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
+                        icon = Icons.Outlined.AutoAwesome,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            onContextAwareRetranslate()
+                            onDismissRequest()
+                        },
+                    )
+                }
                 AiToolRow(
                     title = stringResource(MR.strings.shinku_pre_translate_chapter),
                     subtitle = stringResource(MR.strings.shinku_pre_translate_chapter_subtitle),

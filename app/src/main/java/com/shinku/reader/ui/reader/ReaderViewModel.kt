@@ -1830,6 +1830,7 @@ class ReaderViewModel(
         val profile = translationProfile()
         // Toggle off if already showing
         val refresh = forceRefresh || useContext
+        val useStoryContext = useContext || shinkuPreferences.contextAwareTranslation().get()
         if (!refresh && page.showTranslation) {
             page.showTranslation = false
             eventChannel.trySend(Event.TranslationOverlayReady(page))
@@ -1864,7 +1865,7 @@ class ReaderViewModel(
                 }
                 val bitmap = ImageDecoder.newInstance(stream())?.decode()
                     ?: throw Exception(localized(MR.strings.shinku_failed_decode_image))
-                val storyContext = if (useContext) {
+                val storyContext = if (useStoryContext) {
                     buildTranslationContext(page, page.chapter, chapterId, profile)
                 } else {
                     ""
@@ -2224,11 +2225,15 @@ class ReaderViewModel(
                         }
                     }
                     val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: continue
-                    val previousContext = chapter.pages
-                        ?.getOrNull(targetPage.index - 1)
-                        ?.translationBlocks
-                        ?.let(::formatRecentTranslationContext)
-                        .orEmpty()
+                    val previousContext = if (shinkuPreferences.contextAwareTranslation().get()) {
+                        chapter.pages
+                            ?.getOrNull(targetPage.index - 1)
+                            ?.translationBlocks
+                            ?.let(::formatRecentTranslationContext)
+                            .orEmpty()
+                    } else {
+                        ""
+                    }
                     val (key, blocks) = translateBitmap(
                         bitmap,
                         profile,
@@ -2329,6 +2334,7 @@ class ReaderViewModel(
         val initialEngineLabel = batchEngineLabel(profile)
         val batchUsesCloud = profile.engine !in listOf("mlkit", "aicore") && hasCloudProvider
         val canFallbackToLocal = batchUsesCloud && !profile.cloudOnly
+        val contextAwareBatch = shinkuPreferences.contextAwareTranslation().get()
         if (profile.cloudOnly && !hasCloudProvider) {
             if (background) {
                 notifyAutoTranslationNotice(MR.strings.gemini_api_key_not_set)
@@ -2440,7 +2446,9 @@ class ReaderViewModel(
                     val cached = identity?.let { page.cachedTranslation(profile, chapterId, it) }
                     if (cached != null) {
                         page.showTranslationBlocks(profile, cached.first, cached.second, shinkuPreferences.liveTranslation().get(), identity)
-                        recentPageContext = formatRecentTranslationContext(cached.second)
+                        if (contextAwareBatch) {
+                            recentPageContext = formatRecentTranslationContext(cached.second)
+                        }
                         cachedPages++
                         if (cached.second.isNotEmpty()) translatedCount++
                         eventChannel.send(Event.TranslationOverlayReady(page))
@@ -2453,7 +2461,7 @@ class ReaderViewModel(
                             profile,
                             localOnly = !batchUsesCloud || forceLocalForBatch,
                             sourceIdentity = identity,
-                            storyContext = recentPageContext,
+                            storyContext = if (contextAwareBatch) recentPageContext else "",
                         )
                         if (canFallbackToLocal &&
                             !forceLocalForBatch &&
@@ -2480,7 +2488,9 @@ class ReaderViewModel(
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         if (blocks.isNotEmpty()) {
                             page.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
-                            recentPageContext = formatRecentTranslationContext(blocks)
+                            if (contextAwareBatch) {
+                                recentPageContext = formatRecentTranslationContext(blocks)
+                            }
                             translatedCount++
                             if (identity != null) TranslationCache.put(chapterId, page.index, key, blocks, identity)
                             eventChannel.send(Event.TranslationOverlayReady(page))
@@ -3071,8 +3081,13 @@ class ReaderViewModel(
                 val pageWidth = sourceWidth.takeIf { it > 0 } ?: bitmap.width
                 val pageHeight = sourceHeight.takeIf { it > 0 } ?: bitmap.height
                 val region = boundedTranslationArea(pageCropRect, pageWidth, pageHeight)
+                val chapterId = page.chapter.chapter.id ?: 0L
+                val areaContext = if (shinkuPreferences.contextAwareTranslation().get()) {
+                    buildTranslationContext(page, page.chapter, chapterId, profile)
+                } else {
+                    ""
+                }
                 val cached = if (asOverlay && sourceIdentity != null) {
-                    val chapterId = page.chapter.chapter.id ?: 0L
                     profile.cacheKeys.firstNotNullOfOrNull { key ->
                         TranslationCache.get(chapterId, page.index, "${key}areas", sourceIdentity)
                             ?.firstOrNull {
@@ -3084,7 +3099,11 @@ class ReaderViewModel(
                 } else {
                     null
                 }
-                val (cacheKey, translatedText) = cached ?: translateReaderBlocks(inputs, profile).let { (key, translated) ->
+                val (cacheKey, translatedText) = cached ?: translateReaderBlocks(
+                    inputs,
+                    profile,
+                    storyContext = areaContext,
+                ).let { (key, translated) ->
                     key to (translated.firstOrNull()?.text ?: rawText)
                 }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()

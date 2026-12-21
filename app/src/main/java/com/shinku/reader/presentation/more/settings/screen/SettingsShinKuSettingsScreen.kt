@@ -685,6 +685,11 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     subtitle = stringResource(MR.strings.shinku_translation_consent_required_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.contextAwareTranslation(),
+                    title = stringResource(MR.strings.shinku_context_translation_title),
+                    subtitle = stringResource(MR.strings.shinku_context_translation_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.preTranslateNextChapter(),
                     title = stringResource(MR.strings.shinku_pre_translate_next_chapter_title),
                     subtitle = stringResource(MR.strings.shinku_pre_translate_next_chapter_summary),

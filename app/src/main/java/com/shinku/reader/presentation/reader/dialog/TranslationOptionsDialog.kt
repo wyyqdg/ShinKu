@@ -62,7 +62,7 @@ fun TranslationOptionsDialog(
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
     onRetranslateCurrentPage: () -> Unit = {},
-    onContextAwareRetranslate: () -> Unit = {},
+    onContextAwareRetranslate: (() -> Unit)? = null,
     onInspectBubbles: () -> Unit = {},
     onTranslateEntireChapter: () -> Unit,
     onChangeLanguages: () -> Unit,
@@ -141,7 +141,7 @@ fun TranslationOptionsContent(
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
     onRetranslateCurrentPage: () -> Unit = {},
-    onContextAwareRetranslate: () -> Unit = {},
+    onContextAwareRetranslate: (() -> Unit)? = null,
     onInspectBubbles: () -> Unit = {},
     onTranslateEntireChapter: () -> Unit,
     onChangeLanguages: () -> Unit,
@@ -152,6 +152,7 @@ fun TranslationOptionsContent(
 ) {
     val languageLabel = localizedLanguageLabel(targetLanguage)
     var confirmClear by remember { mutableStateOf(false) }
+    val contextAwareAction = onContextAwareRetranslate
     val preTranslateSubtitle = if (preTranslateEngineLabel.isNotBlank()) {
         stringResource(
             MR.strings.shinku_pre_translate_chapter_subtitle_pages_engine,
@@ -228,16 +229,18 @@ fun TranslationOptionsContent(
             )
         }
 
-        OptionRow(
-            icon = Icons.Outlined.AutoAwesome,
-            title = stringResource(MR.strings.shinku_context_retranslate_title),
-            subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
-            iconTint = MaterialTheme.colorScheme.primary,
-            onClick = {
-                onDismissRequest()
-                onContextAwareRetranslate()
-            },
-        )
+        if (contextAwareAction != null) {
+            OptionRow(
+                icon = Icons.Outlined.AutoAwesome,
+                title = stringResource(MR.strings.shinku_context_retranslate_title),
+                subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
+                iconTint = MaterialTheme.colorScheme.primary,
+                onClick = {
+                    onDismissRequest()
+                    contextAwareAction()
+                },
+            )
+        }
 
         OptionRow(
             icon = Icons.Outlined.AutoAwesomeMotion,
