@@ -23,7 +23,7 @@ data class TranslationGlossary(
 }
 
 internal fun translationCacheKey(sourceLanguage: String, targetLanguage: String, provider: String, glossary: TranslationGlossary): String {
-    val identity = Json.encodeToString(listOf("reader-v3", sourceLanguage, targetLanguage, provider, Json.encodeToString(glossary)))
+    val identity = Json.encodeToString(listOf("reader-v4", sourceLanguage, targetLanguage, provider, Json.encodeToString(glossary)))
     val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
     return "reader" + digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }

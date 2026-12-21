@@ -308,10 +308,11 @@ class GeminiVibeSearch(
             val blocksJson = json.encodeToString(
                 batch.map { it.copy(text = sanitizeReaderTranslationText(it.text)) },
             )
+            val targetLangName = sanitizeReaderTranslationText(targetLanguage)
             val translationContext = if (sourceLanguage == "Auto-Detect") {
-                "to ${sanitizeReaderTranslationText(targetLanguage)}"
+                "to $targetLangName (auto-detect the source language)"
             } else {
-                "from ${sanitizeReaderTranslationText(sourceLanguage)} to ${sanitizeReaderTranslationText(targetLanguage)}"
+                "from ${sanitizeReaderTranslationText(sourceLanguage)} to $targetLangName"
             }
             val instructions = buildString {
                 appendLine(
@@ -335,9 +336,13 @@ class GeminiVibeSearch(
                     "5. Return exactly one output object for EVERY input id, even for very short lines, single characters, " +
                         "repeated lines, or ambiguous fragments. Never omit any id.",
                 )
+                appendLine(
+                    "6. Every translated \"text\" value MUST be written in $targetLangName. " +
+                        "Never translate into English or leave the source language unchanged unless $targetLangName itself is English.",
+                )
                 if (cleanStoryContext.isNotEmpty()) {
                     appendLine(
-                        "6. Use the supplied story context only to resolve names, relationships, pronouns, tone, and continuity. " +
+                        "7. Use the supplied story context only to resolve names, relationships, pronouns, tone, and continuity. " +
                             "Do not translate, quote, or repeat the context in the output.",
                     )
                 }
