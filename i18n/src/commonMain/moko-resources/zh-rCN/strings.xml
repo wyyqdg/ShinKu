@@ -1389,8 +1389,8 @@
     <string name="shinku_translation_target_language">翻译目标语言</string>
     <string name="shinku_translation_target_language_summary">选择漫画页面要翻译成的目标语言</string>
     <string name="shinku_translation_engine">翻译引擎</string>
-    <string name="shinku_translation_engine_summary">云端翻译会在发送文本前征求你的同意</string>
-    <string name="shinku_translation_engine_auto">自动（阅读时使用设备端，经同意后使用云端）</string>
+    <string name="shinku_translation_engine_summary">云端翻译使用已配置的 AI 提供商；是否询问同意由下方设置决定</string>
+    <string name="shinku_translation_engine_auto">自动（阅读时使用设备端；翻译时优先云端，失败自动回退设备端）</string>
     <string name="shinku_translation_engine_cloud">云端 AI（Gemini / OpenRouter / DeepSeek / Groq）</string>
     <string name="shinku_translation_engine_mlkit">标准 ML Kit（设备端）</string>
     <string name="shinku_clear_translation_cache">清除翻译缓存</string>
@@ -2209,4 +2209,16 @@
     <string name="shinku_context_retranslate_title">联系上下文重译</string>
     <string name="shinku_context_retranslate_subtitle">结合前后页与上一章内容，让译文更连贯</string>
     <string name="shinku_ai_preview_story_context">故事上下文（仅供参考）：\n%1$s</string>
+    <string name="shinku_translation_engine_short_cloud">%1$s 云端</string>
+    <string name="shinku_translation_engine_short_local">设备端 ML Kit</string>
+    <string name="shinku_translation_engine_short_fallback">设备端回退</string>
+    <string name="shinku_translation_provider_custom_short">自定义</string>
+    <string name="shinku_batch_engine_line">翻译引擎：%1$s</string>
+    <string name="shinku_batch_cached_pages">已复用缓存 %1$d 页</string>
+    <string name="shinku_batch_fallback_pages">%1$d 页已回退到设备端</string>
+    <string name="shinku_batch_failed_pages">%1$d 页翻译失败</string>
+    <string name="shinku_batch_progress_pill_engine">正在翻译 %1$d/%2$d · %3$s</string>
+    <string name="shinku_pre_translate_chapter_subtitle_pages_engine">批量 OCR 全部 %1$d 页并翻译为 %2$s · %3$s</string>
+    <string name="shinku_chapter_translation_complete_failed">章节翻译完成：已翻译 %1$d 页，%2$d 页失败</string>
+    <string name="shinku_chapter_translation_complete_fallback">章节翻译完成：已翻译 %1$d 页（其中 %2$d 页回退到设备端）</string>
 </resources>

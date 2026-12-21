@@ -69,6 +69,7 @@ fun TranslationOptionsDialog(
     onClearTranslations: () -> Unit,
     onOpenGlossary: (() -> Unit)? = null,
     onShowOlderTranslations: (() -> Unit)? = null,
+    preTranslateEngineLabel: String = "",
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -118,6 +119,7 @@ fun TranslationOptionsDialog(
                 onClearTranslations = onClearTranslations,
                 onOpenGlossary = onOpenGlossary,
                 onShowOlderTranslations = onShowOlderTranslations,
+                preTranslateEngineLabel = preTranslateEngineLabel,
             )
         },
         confirmButton = {
@@ -146,9 +148,20 @@ fun TranslationOptionsContent(
     onClearTranslations: () -> Unit,
     onOpenGlossary: (() -> Unit)? = null,
     onShowOlderTranslations: (() -> Unit)? = null,
+    preTranslateEngineLabel: String = "",
 ) {
     val languageLabel = localizedLanguageLabel(targetLanguage)
     var confirmClear by remember { mutableStateOf(false) }
+    val preTranslateSubtitle = if (preTranslateEngineLabel.isNotBlank()) {
+        stringResource(
+            MR.strings.shinku_pre_translate_chapter_subtitle_pages_engine,
+            totalPages,
+            languageLabel,
+            preTranslateEngineLabel,
+        )
+    } else {
+        stringResource(MR.strings.shinku_pre_translate_chapter_subtitle_pages, totalPages, languageLabel)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -229,7 +242,7 @@ fun TranslationOptionsContent(
         OptionRow(
             icon = Icons.Outlined.AutoAwesomeMotion,
             title = stringResource(MR.strings.shinku_pre_translate_chapter),
-            subtitle = stringResource(MR.strings.shinku_pre_translate_chapter_subtitle_pages, totalPages, languageLabel),
+            subtitle = preTranslateSubtitle,
             iconTint = MaterialTheme.colorScheme.tertiary,
             onClick = {
                 onDismissRequest()

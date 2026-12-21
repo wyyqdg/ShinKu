@@ -237,6 +237,7 @@ class GeminiVibeSearch(
     internal class ReaderTranslationProvider(
         val cacheIdentity: String,
         val destination: String,
+        val providerId: String,
         val send: suspend (String) -> String,
     )
 
@@ -248,13 +249,18 @@ class GeminiVibeSearch(
             return ReaderTranslationProvider(
                 cacheIdentity = "${compatibleConfig.provider}|${compatibleConfig.baseUrl}|${compatibleConfig.model}",
                 destination = destination,
+                providerId = compatibleConfig.provider,
             ) { prompt ->
                 compatibleEngine.generateApprovedReaderText(prompt, compatibleConfig)
                     .getOrElse { error("Cloud AI request failed") }
             }
         }
         if (apiKey.isBlank()) return null
-        return ReaderTranslationProvider("gemini|$model", "Google Gemini (generativelanguage.googleapis.com)") { prompt ->
+        return ReaderTranslationProvider(
+            cacheIdentity = "gemini|$model",
+            destination = "Google Gemini (generativelanguage.googleapis.com)",
+            providerId = "gemini",
+        ) { prompt ->
             try {
                 GeminiApi(readerContextClient).generateText(prompt, apiKey, model).text
             } catch (e: kotlinx.coroutines.CancellationException) {

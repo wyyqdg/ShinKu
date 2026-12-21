@@ -476,10 +476,14 @@ class ReaderActivity : BaseActivity() {
                         )
                         androidx.compose.material3.Text(
                             text = com.shinku.reader.presentation.core.i18n.stringResource(
-                                MR.strings.shinku_batch_progress_pill,
+                                MR.strings.shinku_batch_progress_pill_engine,
                                 batchProgress.currentPage,
                                 batchProgress.totalPages,
-                                (progressFraction * 100).toInt(),
+                                batchProgress.engineLabel.ifBlank {
+                                    com.shinku.reader.presentation.core.i18n.stringResource(
+                                        MR.strings.shinku_translation_engine_short_local,
+                                    )
+                                },
                             ),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
@@ -541,6 +545,7 @@ class ReaderActivity : BaseActivity() {
                             onClearTranslations = { viewModel.clearChapterTranslation(chapterId) },
                             onOpenGlossary = viewModel::openTranslationGlossary,
                             onShowOlderTranslations = (viewModel::showPreviouslySavedTranslation).takeIf { savedTranslations.second },
+                            preTranslateEngineLabel = viewModel.translationEngineLabel(),
                         )
                     },
                 )
@@ -610,6 +615,10 @@ class ReaderActivity : BaseActivity() {
                     translatedCount = dialog.translatedCount,
                     targetLanguage = targetLang,
                     isOverlayVisible = isOverlayVisible,
+                    engineLabel = dialog.engineLabel,
+                    cachedPages = dialog.cachedPages,
+                    fallbackPages = dialog.fallbackPages,
+                    failedPages = dialog.failedPages,
                     onToggleOverlay = { viewModel.toggleTranslation() },
                     onRunInBackground = onDismissRequest,
                     onCancel = { viewModel.cancelBatchChapterTranslation() },
@@ -643,6 +652,7 @@ class ReaderActivity : BaseActivity() {
                     onClearTranslations = { viewModel.clearChapterTranslation(chapterId) },
                     onOpenGlossary = viewModel::openTranslationGlossary,
                     onShowOlderTranslations = (viewModel::showPreviouslySavedTranslation).takeIf { savedTranslations.second },
+                    preTranslateEngineLabel = viewModel.translationEngineLabel(),
                 )
             }
 

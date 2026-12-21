@@ -50,6 +50,10 @@ fun BatchTranslationProgressDialog(
     translatedCount: Int,
     targetLanguage: String,
     isOverlayVisible: Boolean = true,
+    engineLabel: String = "",
+    cachedPages: Int = 0,
+    fallbackPages: Int = 0,
+    failedPages: Int = 0,
     onToggleOverlay: () -> Unit = {},
     onRunInBackground: (() -> Unit)?,
     onCancel: () -> Unit,
@@ -101,6 +105,13 @@ fun BatchTranslationProgressDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (engineLabel.isNotBlank()) {
+                        Text(
+                            text = stringResource(MR.strings.shinku_batch_engine_line, engineLabel),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         },
@@ -163,6 +174,27 @@ fun BatchTranslationProgressDialog(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (cachedPages > 0) {
+                                Text(
+                                    text = stringResource(MR.strings.shinku_batch_cached_pages, cachedPages),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (fallbackPages > 0) {
+                                Text(
+                                    text = stringResource(MR.strings.shinku_batch_fallback_pages, fallbackPages),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
+                            if (failedPages > 0) {
+                                Text(
+                                    text = stringResource(MR.strings.shinku_batch_failed_pages, failedPages),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                             SanctuaryOverlineBadge(
                                 text = languageLabel.uppercase(),
                                 compact = true,

@@ -1534,8 +1534,8 @@
     <string name="shinku_translation_target_language">Translation Target Language</string>
     <string name="shinku_translation_target_language_summary">Select the language to translate manga pages into</string>
     <string name="shinku_translation_engine">Translation Engine</string>
-    <string name="shinku_translation_engine_summary">Cloud translation asks for approval before sending text</string>
-    <string name="shinku_translation_engine_auto">Automatic (on-device while reading, cloud with approval)</string>
+    <string name="shinku_translation_engine_summary">Cloud translation uses your configured AI provider; consent follows the setting below</string>
+    <string name="shinku_translation_engine_auto">Automatic (on-device while reading; cloud for translation when available, with local fallback)</string>
     <string name="shinku_translation_engine_cloud">Cloud AI (Gemini / OpenRouter / DeepSeek / Groq)</string>
     <string name="shinku_translation_engine_mlkit">Standard ML Kit (on-device)</string>
     <string name="shinku_clear_translation_cache">Clear Translation Cache</string>
@@ -2354,4 +2354,16 @@
     <string name="shinku_context_retranslate_title">Re-translate with context</string>
     <string name="shinku_context_retranslate_subtitle">Use nearby pages and the previous chapter for more coherent dialogue</string>
     <string name="shinku_ai_preview_story_context">Story context (reference only):\n%1$s</string>
+    <string name="shinku_translation_engine_short_cloud">%1$s cloud</string>
+    <string name="shinku_translation_engine_short_local">On-device ML Kit</string>
+    <string name="shinku_translation_engine_short_fallback">On-device fallback</string>
+    <string name="shinku_translation_provider_custom_short">Custom</string>
+    <string name="shinku_batch_engine_line">Engine: %1$s</string>
+    <string name="shinku_batch_cached_pages">Reused %1$d cached page(s)</string>
+    <string name="shinku_batch_fallback_pages">%1$d page(s) fell back to on-device</string>
+    <string name="shinku_batch_failed_pages">%1$d page(s) failed</string>
+    <string name="shinku_batch_progress_pill_engine">Translating %1$d/%2$d · %3$s</string>
+    <string name="shinku_pre_translate_chapter_subtitle_pages_engine">Batch OCR all %1$d pages into %2$s · %3$s</string>
+    <string name="shinku_chapter_translation_complete_failed">Chapter translation finished: %1$d pages translated, %2$d failed</string>
+    <string name="shinku_chapter_translation_complete_fallback">Chapter translation finished: %1$d pages translated (%2$d fell back to on-device)</string>
 </resources>

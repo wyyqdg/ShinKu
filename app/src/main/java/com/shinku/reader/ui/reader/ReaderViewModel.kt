@@ -1341,6 +1341,23 @@ class ReaderViewModel(
         )
     }
 
+    private fun batchEngineLabel(profile: ReaderTranslationProfile): String {
+        val localLabel = localized(MR.strings.shinku_translation_engine_short_local)
+        if (profile.engine == "mlkit" || profile.engine == "aicore") return localLabel
+        val provider = profile.provider ?: return localLabel
+        val providerName = when (provider.providerId) {
+            "openrouter" -> "OpenRouter"
+            "deepseek" -> "DeepSeek"
+            "groq" -> "Groq"
+            "openai" -> "OpenAI"
+            "custom" -> localized(MR.strings.shinku_translation_provider_custom_short)
+            else -> "Gemini"
+        }
+        return localized(MR.strings.shinku_translation_engine_short_cloud, providerName)
+    }
+
+    fun translationEngineLabel(): String = batchEngineLabel(translationProfile())
+
     private fun ReaderPage.showTranslationBlocks(
         profile: ReaderTranslationProfile,
         key: String,
@@ -2309,6 +2326,9 @@ class ReaderViewModel(
         val profile = translationProfile()
         val hasCloudProvider = profile.provider != null
         val requiresConsent = hasCloudProvider && shinkuPreferences.translationConsentRequired().get()
+        val initialEngineLabel = batchEngineLabel(profile)
+        val batchUsesCloud = profile.engine !in listOf("mlkit", "aicore") && hasCloudProvider
+        val canFallbackToLocal = batchUsesCloud && !profile.cloudOnly
         if (profile.cloudOnly && !hasCloudProvider) {
             if (background) {
                 notifyAutoTranslationNotice(MR.strings.gemini_api_key_not_set)
@@ -2336,6 +2356,11 @@ class ReaderViewModel(
             val total = pages.size
             var translatedCount = 0
             var recentPageContext = ""
+            var currentEngineLabel = initialEngineLabel
+            var forceLocalForBatch = false
+            var cachedPages = 0
+            var fallbackPages = 0
+            var failedPages = 0
 
             // Start from the user's current active page forward, then wrap around to earlier pages
             val startIdx = if (background) {
@@ -2353,6 +2378,10 @@ class ReaderViewModel(
                         totalPages = total,
                         translatedCount = 0,
                         requiresConsent = requiresConsent,
+                        engineLabel = currentEngineLabel,
+                        cachedPages = 0,
+                        fallbackPages = 0,
+                        failedPages = 0,
                     ),
                     dialog = if (background) {
                         it.dialog
@@ -2362,6 +2391,10 @@ class ReaderViewModel(
                             totalPages = total,
                             translatedCount = 0,
                             requiresConsent = requiresConsent,
+                            engineLabel = currentEngineLabel,
+                            cachedPages = 0,
+                            fallbackPages = 0,
+                            failedPages = 0,
                         )
                     },
                 )
@@ -2376,6 +2409,10 @@ class ReaderViewModel(
                     totalPages = total,
                     translatedCount = translatedCount,
                     requiresConsent = requiresConsent,
+                    engineLabel = currentEngineLabel,
+                    cachedPages = cachedPages,
+                    fallbackPages = fallbackPages,
+                    failedPages = failedPages,
                 )
                 mutableState.update {
                     it.copy(
@@ -2384,6 +2421,10 @@ class ReaderViewModel(
                             currentPage = processedCount,
                             totalPages = total,
                             translatedCount = translatedCount,
+                            engineLabel = currentEngineLabel,
+                            cachedPages = cachedPages,
+                            fallbackPages = fallbackPages,
+                            failedPages = failedPages,
                         ) ?: it.dialog,
                     )
                 }
@@ -2400,6 +2441,7 @@ class ReaderViewModel(
                     if (cached != null) {
                         page.showTranslationBlocks(profile, cached.first, cached.second, shinkuPreferences.liveTranslation().get(), identity)
                         recentPageContext = formatRecentTranslationContext(cached.second)
+                        cachedPages++
                         if (cached.second.isNotEmpty()) translatedCount++
                         eventChannel.send(Event.TranslationOverlayReady(page))
                         continue
@@ -2409,9 +2451,32 @@ class ReaderViewModel(
                         val (key, blocks) = translateBitmap(
                             bitmap,
                             profile,
+                            localOnly = !batchUsesCloud || forceLocalForBatch,
                             sourceIdentity = identity,
                             storyContext = recentPageContext,
                         )
+                        if (canFallbackToLocal &&
+                            !forceLocalForBatch &&
+                            key == profile.localKey
+                        ) {
+                            forceLocalForBatch = true
+                            fallbackPages++
+                            currentEngineLabel = localized(MR.strings.shinku_translation_engine_short_fallback)
+                            mutableState.update { currentState ->
+                                currentState.copy(
+                                    batchTranslationProgress = currentState.batchTranslationProgress?.copy(
+                                        engineLabel = currentEngineLabel,
+                                        fallbackPages = fallbackPages,
+                                        cachedPages = cachedPages,
+                                    ),
+                                    dialog = (currentState.dialog as? Dialog.BatchTranslation)?.copy(
+                                        engineLabel = currentEngineLabel,
+                                        fallbackPages = fallbackPages,
+                                        cachedPages = cachedPages,
+                                    ) ?: currentState.dialog,
+                                )
+                            }
+                        }
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         if (blocks.isNotEmpty()) {
                             page.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
@@ -2429,9 +2494,10 @@ class ReaderViewModel(
                     throw e
                 } catch (e: Exception) {
                     logcat(LogPriority.WARN, e) { "Batch translation error on page ${page.number}: ${e.message}" }
+                    failedPages++
                 }
 
-                if (requiresConsent) {
+                if (requiresConsent && batchTranslationConsent == null) {
                     kotlinx.coroutines.delay(180)
                 }
             }
@@ -2443,9 +2509,23 @@ class ReaderViewModel(
                 )
             }
             batchTranslationConsent = null
-            eventChannel.send(
-                Event.ShowSnackbar(MR.strings.shinku_chapter_translation_complete, listOf(translatedCount)),
-            )
+            when {
+                failedPages > 0 -> eventChannel.send(
+                    Event.ShowSnackbar(
+                        MR.strings.shinku_chapter_translation_complete_failed,
+                        listOf(translatedCount, failedPages),
+                    ),
+                )
+                fallbackPages > 0 -> eventChannel.send(
+                    Event.ShowSnackbar(
+                        MR.strings.shinku_chapter_translation_complete_fallback,
+                        listOf(translatedCount, fallbackPages),
+                    ),
+                )
+                else -> eventChannel.send(
+                    Event.ShowSnackbar(MR.strings.shinku_chapter_translation_complete, listOf(translatedCount)),
+                )
+            }
         }
     }
 
@@ -2472,6 +2552,10 @@ class ReaderViewModel(
                     totalPages = progress.totalPages,
                     translatedCount = progress.translatedCount,
                     requiresConsent = progress.requiresConsent,
+                    engineLabel = progress.engineLabel,
+                    cachedPages = progress.cachedPages,
+                    fallbackPages = progress.fallbackPages,
+                    failedPages = progress.failedPages,
                 ),
             )
         }
@@ -3326,6 +3410,10 @@ class ReaderViewModel(
         val totalPages: Int,
         val translatedCount: Int,
         val requiresConsent: Boolean,
+        val engineLabel: String = "",
+        val cachedPages: Int = 0,
+        val fallbackPages: Int = 0,
+        val failedPages: Int = 0,
     )
 
     sealed interface Dialog {
@@ -3363,6 +3451,10 @@ class ReaderViewModel(
             val totalPages: Int,
             val translatedCount: Int,
             val requiresConsent: Boolean,
+            val engineLabel: String = "",
+            val cachedPages: Int = 0,
+            val fallbackPages: Int = 0,
+            val failedPages: Int = 0,
         ) : Dialog
         data object TranslationOptions : Dialog
         data object BubbleInspector : Dialog
