@@ -2347,4 +2347,11 @@
     <string name="shinku_ai_error_network_custom">Could not reach %1$s. Check your internet connection and custom base URL.</string>
     <string name="shinku_ai_error_connection_failed">Connection test failed.</string>
     <string name="shinku_streak_shields_a11y">%1$d streak shields</string>
+    <string name="shinku_pre_translate_next_chapter_title">Pre-translate next chapter</string>
+    <string name="shinku_pre_translate_next_chapter_summary">Translate the next chapter in the background after reaching a set reading progress</string>
+    <string name="shinku_pre_translate_next_chapter_threshold">Trigger progress</string>
+    <string name="shinku_pre_translate_next_chapter_threshold_summary">Start translating the next chapter at %1$s of the current chapter</string>
+    <string name="shinku_context_retranslate_title">Re-translate with context</string>
+    <string name="shinku_context_retranslate_subtitle">Use nearby pages and the previous chapter for more coherent dialogue</string>
+    <string name="shinku_ai_preview_story_context">Story context (reference only):\n%1$s</string>
 </resources>

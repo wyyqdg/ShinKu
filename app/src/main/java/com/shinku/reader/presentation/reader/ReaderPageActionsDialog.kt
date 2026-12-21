@@ -72,6 +72,7 @@ fun ReaderPageActionsDialog(
     onChapterRecap: () -> Unit = {},
     onAreaOcr: () -> Unit = {},
     onTranslation: () -> Unit,
+    onContextAwareRetranslate: () -> Unit = {},
     onBatchTranslation: () -> Unit = {},
     hasExtraPage: Boolean,
 ) {
@@ -280,6 +281,17 @@ fun ReaderPageActionsDialog(
                     contentColor = MaterialTheme.colorScheme.tertiary,
                     onClick = {
                         onTranslation()
+                        onDismissRequest()
+                    },
+                )
+                AiToolRow(
+                    title = stringResource(MR.strings.shinku_context_retranslate_title),
+                    subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
+                    icon = Icons.Outlined.AutoAwesome,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        onContextAwareRetranslate()
                         onDismissRequest()
                     },
                 )

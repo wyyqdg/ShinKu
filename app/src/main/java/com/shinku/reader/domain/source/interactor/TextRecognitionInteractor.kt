@@ -480,7 +480,7 @@ class TextRecognitionInteractor {
 
         val cjkCount = countCjkCharacters(trimmed)
         if (cjkCount > 0) {
-            return cjkCount >= 2 || trimmed.length >= 2
+            return true
         }
 
         return countLatinLetters(trimmed) >= 2

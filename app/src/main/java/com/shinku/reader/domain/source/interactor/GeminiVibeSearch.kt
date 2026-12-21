@@ -14,6 +14,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+private const val MAX_STORY_CONTEXT_CHARS = 1400
+private const val MISSING_TRANSLATION_RETRY_CHUNK = 6
+
 class GeminiVibeSearch(
     private val networkHelper: NetworkHelper,
     private val shinkuPreferences: ShinKuPreferences = Injekt.get(),
@@ -279,70 +282,155 @@ class GeminiVibeSearch(
         glossary: TranslationGlossary = TranslationGlossary(),
         provider: ReaderTranslationProvider,
         authorize: AuthorizeAiContext,
+        storyContext: String = "",
     ): List<TranslationBlockOutput> {
         if (blocks.isEmpty()) return emptyList()
-        val blocksJson = json.encodeToString(blocks.map { it.copy(text = sanitizeReaderTranslationText(it.text)) })
-
-        val translationContext = if (sourceLanguage == "Auto-Detect") {
-            "to ${sanitizeReaderTranslationText(targetLanguage)}"
-        } else {
-            "from ${sanitizeReaderTranslationText(sourceLanguage)} to ${sanitizeReaderTranslationText(targetLanguage)}"
+        val cleanStoryContext = sanitizeReaderTranslationText(storyContext.trim()).take(MAX_STORY_CONTEXT_CHARS)
+        var granted: Set<RemoteAiContext>? = null
+        val cachedAuthorize: AuthorizeAiContext = { destination, prompt ->
+            val existing = granted
+            if (existing != null && prompt.canSend(existing)) {
+                existing
+            } else {
+                authorize(destination, prompt).also { selected ->
+                    if (selected != null) granted = selected
+                }
+            }
         }
-        val instructions = """
-            You are an expert manga/manhwa scanlation translator and typesetter. Translate the following OCR text blocks $translationContext.
-            Guidelines:
-            1. The input comes from optical character recognition (OCR) of speech bubbles; silently infer and heal minor OCR character mistakes or broken words using the surrounding dialogue context.
-            2. Keep translations natural, punchy, and concise so they fit comfortably inside comic speech balloons without wordy filler.
-            3. Preserve character voice, honorifics/terminology where appropriate for the series, and dramatic tone.
-            4. Return ONLY a valid JSON array of objects with the exact same integer "id" and translated "text" (no markdown code fences or commentary).
-        """.trimIndent()
 
-        val previewInstructions = if (sourceLanguage == "Auto-Detect") {
-            localizedPreviewString(
-                MR.strings.shinku_ai_preview_translate_to,
-                "Translate the following OCR text blocks to %1\$s.",
-                localizedPreviewLanguage(targetLanguage),
+        suspend fun requestTranslations(batch: List<TranslationBlockInput>): List<TranslationBlockOutput> {
+            val blocksJson = json.encodeToString(
+                batch.map { it.copy(text = sanitizeReaderTranslationText(it.text)) },
             )
-        } else {
-            localizedPreviewString(
-                MR.strings.shinku_ai_preview_translate_from_to,
-                "Translate the following OCR text blocks from %1\$s to %2\$s.",
-                localizedPreviewLanguage(sourceLanguage),
-                localizedPreviewLanguage(targetLanguage),
-            )
-        }
-        val previewInput = buildString {
-            val matching = glossary.matchingCloudEntries(blocks)
-            if (matching.isNotEmpty()) {
+            val translationContext = if (sourceLanguage == "Auto-Detect") {
+                "to ${sanitizeReaderTranslationText(targetLanguage)}"
+            } else {
+                "from ${sanitizeReaderTranslationText(sourceLanguage)} to ${sanitizeReaderTranslationText(targetLanguage)}"
+            }
+            val instructions = buildString {
                 appendLine(
-                    localizedPreviewString(
-                        MR.strings.shinku_ai_preview_glossary_terms,
-                        "Use these preferred translations for matching terms: %1\$s.",
-                        json.encodeToString(matching),
-                    ),
+                    "You are an expert manga/manhwa scanlation translator and typesetter. " +
+                        "Translate the following OCR text blocks $translationContext.",
+                )
+                appendLine("Guidelines:")
+                appendLine(
+                    "1. The input comes from optical character recognition (OCR) of speech bubbles; " +
+                        "silently infer and heal minor OCR character mistakes or broken words using the surrounding dialogue context.",
+                )
+                appendLine(
+                    "2. Keep translations natural, punchy, and concise so they fit comfortably inside comic speech balloons without wordy filler.",
+                )
+                appendLine("3. Preserve character voice, honorifics/terminology where appropriate for the series, and dramatic tone.")
+                appendLine(
+                    "4. Return ONLY a valid JSON array of objects with the exact same integer \"id\" and translated \"text\" " +
+                        "(no markdown code fences or commentary).",
+                )
+                appendLine(
+                    "5. Return exactly one output object for EVERY input id, even for very short lines, single characters, " +
+                        "repeated lines, or ambiguous fragments. Never omit any id.",
+                )
+                if (cleanStoryContext.isNotEmpty()) {
+                    appendLine(
+                        "6. Use the supplied story context only to resolve names, relationships, pronouns, tone, and continuity. " +
+                            "Do not translate, quote, or repeat the context in the output.",
+                    )
+                }
+            }.trimIndent()
+
+            val previewInstructions = if (sourceLanguage == "Auto-Detect") {
+                localizedPreviewString(
+                    MR.strings.shinku_ai_preview_translate_to,
+                    "Translate the following OCR text blocks to %1\$s.",
+                    localizedPreviewLanguage(targetLanguage),
+                )
+            } else {
+                localizedPreviewString(
+                    MR.strings.shinku_ai_preview_translate_from_to,
+                    "Translate the following OCR text blocks from %1\$s to %2\$s.",
+                    localizedPreviewLanguage(sourceLanguage),
+                    localizedPreviewLanguage(targetLanguage),
                 )
             }
-            if (glossary.preserveHonorifics) {
-                appendLine(
-                    localizedPreviewString(
-                        MR.strings.shinku_ai_preview_keep_honorifics,
-                        "Preserve honorific suffixes in the translated dialogue.",
-                    ),
-                )
+            val previewContext = if (cleanStoryContext.isNotEmpty()) {
+                localizedPreviewString(
+                    MR.strings.shinku_ai_preview_story_context,
+                    "Story context (reference only):\n%1\$s",
+                    cleanStoryContext,
+                ) + "\n"
+            } else {
+                ""
             }
-            appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_input, "Input:"))
-            append(blocksJson)
+            val previewInput = buildString {
+                if (previewContext.isNotEmpty()) append(previewContext)
+                val matching = glossary.matchingCloudEntries(batch)
+                if (matching.isNotEmpty()) {
+                    appendLine(
+                        localizedPreviewString(
+                            MR.strings.shinku_ai_preview_glossary_terms,
+                            "Use these preferred translations for matching terms: %1\$s.",
+                            json.encodeToString(matching),
+                        ),
+                    )
+                }
+                if (glossary.preserveHonorifics) {
+                    appendLine(
+                        localizedPreviewString(
+                            MR.strings.shinku_ai_preview_keep_honorifics,
+                            "Preserve honorific suffixes in the translated dialogue.",
+                        ),
+                    )
+                }
+                appendLine(localizedPreviewString(MR.strings.shinku_ai_preview_input, "Input:"))
+                append(blocksJson)
+            }
+            val remoteInput = buildString {
+                if (cleanStoryContext.isNotEmpty()) {
+                    appendLine("Story context (for reference only; do not translate or include in output):")
+                    appendLine(cleanStoryContext)
+                }
+                appendLine(glossary.cloudInstructions(batch))
+                appendLine("Input:")
+                append(blocksJson)
+            }
+            val prompt = RemoteAiPrompt(
+                instructions,
+                mapOf(RemoteAiContext.TRANSLATION_INPUT to remoteInput),
+                display = RemoteAiPrompt.Display(
+                    previewInstructions,
+                    mapOf(RemoteAiContext.TRANSLATION_INPUT to previewInput),
+                ),
+            )
+            val resultText = sendApprovedAiContext(provider.destination, prompt, cachedAuthorize, provider.send)
+            return parseTranslationOutputs(resultText)
         }
-        val prompt = RemoteAiPrompt(
-            instructions,
-            mapOf(RemoteAiContext.TRANSLATION_INPUT to "${glossary.cloudInstructions(blocks)}\nInput:\n$blocksJson"),
-            display = RemoteAiPrompt.Display(
-                previewInstructions,
-                mapOf(RemoteAiContext.TRANSLATION_INPUT to previewInput),
-            ),
-        )
-        val resultText = sendApprovedAiContext(provider.destination, prompt, authorize, provider.send)
 
+        val validIds = blocks.map { it.id }.toSet()
+        val translations = linkedMapOf<Int, TranslationBlockOutput>()
+        requestTranslations(blocks).forEach { output ->
+            if (output.id in validIds && output.text.isNotBlank()) {
+                translations[output.id] = output
+            }
+        }
+        val missing = blocks.filter { it.id !in translations }
+        if (missing.isNotEmpty()) {
+            missing.chunked(MISSING_TRANSLATION_RETRY_CHUNK).forEach { chunk ->
+                val chunkIds = chunk.map { it.id }.toSet()
+                try {
+                    requestTranslations(chunk).forEach { output ->
+                        if (output.id in chunkIds && output.text.isNotBlank()) {
+                            translations[output.id] = output
+                        }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
+        return blocks.mapNotNull { translations[it.id] }
+    }
+
+    private fun parseTranslationOutputs(resultText: String): List<TranslationBlockOutput> {
         val cleanResult = resultText
             .replace("```json", "")
             .replace("```", "")
@@ -360,7 +448,7 @@ class GeminiVibeSearch(
                             val obj = item.jsonObject
                             val id = obj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
                             val text = obj["text"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                            TranslationBlockOutput(id, text.trim())
+                            TranslationBlockOutput(id, text.trim()).takeIf { it.text.isNotBlank() }
                         } catch (_: Exception) {
                             null
                         }
@@ -382,7 +470,7 @@ class GeminiVibeSearch(
                     .replace("\\n", "\n")
                     .replace("\\\\", "\\")
                 TranslationBlockOutput(id, text.trim())
-            }.toList()
+            }.filter { it.text.isNotBlank() }.toList()
 
             if (parsed.isEmpty()) {
                 parsed = regexReversed.findAll(cleanResult).map { match ->
@@ -392,7 +480,7 @@ class GeminiVibeSearch(
                         .replace("\\\\", "\\")
                     val id = match.groupValues[2].toInt()
                     TranslationBlockOutput(id, text.trim())
-                }.toList()
+                }.filter { it.text.isNotBlank() }.toList()
             }
 
             if (parsed.isNotEmpty()) {

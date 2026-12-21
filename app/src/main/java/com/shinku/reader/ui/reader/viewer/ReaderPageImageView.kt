@@ -909,7 +909,7 @@ class TranslationOverlay(context: Context) : View(context) {
                     val iArea = (iRight - iLeft) * (iBottom - iTop)
                     val drawnArea = (drawn.right - drawn.left) * (drawn.bottom - drawn.top)
                     val minArea = minOf(currentArea, drawnArea)
-                    if (minArea > 0 && iArea / minArea > 0.40f) {
+                    if (minArea > 0 && iArea / minArea > 0.85f) {
                         collides = true
                         break
                     }

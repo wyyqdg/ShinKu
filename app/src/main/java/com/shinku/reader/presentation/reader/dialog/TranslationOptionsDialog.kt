@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoAwesomeMotion
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FindInPage
@@ -61,6 +62,7 @@ fun TranslationOptionsDialog(
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
     onRetranslateCurrentPage: () -> Unit = {},
+    onContextAwareRetranslate: () -> Unit = {},
     onInspectBubbles: () -> Unit = {},
     onTranslateEntireChapter: () -> Unit,
     onChangeLanguages: () -> Unit,
@@ -109,6 +111,7 @@ fun TranslationOptionsDialog(
                 onToggleOverlay = onToggleOverlay,
                 onTranslateCurrentPage = onTranslateCurrentPage,
                 onRetranslateCurrentPage = onRetranslateCurrentPage,
+                onContextAwareRetranslate = onContextAwareRetranslate,
                 onInspectBubbles = onInspectBubbles,
                 onTranslateEntireChapter = onTranslateEntireChapter,
                 onChangeLanguages = onChangeLanguages,
@@ -136,6 +139,7 @@ fun TranslationOptionsContent(
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
     onRetranslateCurrentPage: () -> Unit = {},
+    onContextAwareRetranslate: () -> Unit = {},
     onInspectBubbles: () -> Unit = {},
     onTranslateEntireChapter: () -> Unit,
     onChangeLanguages: () -> Unit,
@@ -210,6 +214,17 @@ fun TranslationOptionsContent(
                 },
             )
         }
+
+        OptionRow(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(MR.strings.shinku_context_retranslate_title),
+            subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
+            iconTint = MaterialTheme.colorScheme.primary,
+            onClick = {
+                onDismissRequest()
+                onContextAwareRetranslate()
+            },
+        )
 
         OptionRow(
             icon = Icons.Outlined.AutoAwesomeMotion,

@@ -684,6 +684,24 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     title = stringResource(MR.strings.shinku_translation_consent_required_title),
                     subtitle = stringResource(MR.strings.shinku_translation_consent_required_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.preTranslateNextChapter(),
+                    title = stringResource(MR.strings.shinku_pre_translate_next_chapter_title),
+                    subtitle = stringResource(MR.strings.shinku_pre_translate_next_chapter_summary),
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = shinkuPreferences.preTranslateNextChapterThreshold(),
+                    title = stringResource(MR.strings.shinku_pre_translate_next_chapter_threshold),
+                    subtitle = stringResource(MR.strings.shinku_pre_translate_next_chapter_threshold_summary, "%s"),
+                    entries = persistentMapOf(
+                        50 to "50%",
+                        60 to "60%",
+                        70 to "70%",
+                        80 to "80%",
+                        90 to "90%",
+                        95 to "95%",
+                    ),
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = shinkuPreferences.translationSourceLanguage(),
                     title = stringResource(MR.strings.shinku_translation_source_language),

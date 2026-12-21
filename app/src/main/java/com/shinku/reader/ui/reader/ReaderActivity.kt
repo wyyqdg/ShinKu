@@ -534,6 +534,7 @@ class ReaderActivity : BaseActivity() {
                             onToggleOverlay = { viewModel.toggleTranslation() },
                             onTranslateCurrentPage = { viewModel.onTranslation() },
                             onRetranslateCurrentPage = { viewModel.retranslateCurrentPage() },
+                            onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
                             onInspectBubbles = { viewModel.openBubbleInspector() },
                             onTranslateEntireChapter = { viewModel.startBatchChapterTranslation() },
                             onChangeLanguages = { viewModel.openTranslationLanguageSelectDialog() },
@@ -594,6 +595,7 @@ class ReaderActivity : BaseActivity() {
                         viewModel.onAreaOcr(snapshot)
                     },
                     onTranslation = { viewModel.onTranslation() },
+                    onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
                     onBatchTranslation = { viewModel.startBatchChapterTranslation() },
                     hasExtraPage = dialog.extraPage != null,
                 )
@@ -634,6 +636,7 @@ class ReaderActivity : BaseActivity() {
                     onToggleOverlay = { viewModel.toggleTranslation() },
                     onTranslateCurrentPage = { viewModel.onTranslation() },
                     onRetranslateCurrentPage = { viewModel.retranslateCurrentPage() },
+                    onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
                     onInspectBubbles = { viewModel.openBubbleInspector() },
                     onTranslateEntireChapter = { viewModel.startBatchChapterTranslation() },
                     onChangeLanguages = { viewModel.openTranslationLanguageSelectDialog() },

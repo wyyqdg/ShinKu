@@ -2202,4 +2202,11 @@
     <string name="shinku_ai_error_network_custom">无法连接到 %1$s。请检查网络连接和自定义 Base URL。</string>
     <string name="shinku_ai_error_connection_failed">连接测试失败。</string>
     <string name="shinku_streak_shields_a11y">%1$d 个连胜护盾</string>
+    <string name="shinku_pre_translate_next_chapter_title">自动预翻译下一章</string>
+    <string name="shinku_pre_translate_next_chapter_summary">阅读达到设定进度后，在后台自动翻译下一章</string>
+    <string name="shinku_pre_translate_next_chapter_threshold">触发进度</string>
+    <string name="shinku_pre_translate_next_chapter_threshold_summary">当前章节读到 %1$s 时开始翻译下一章</string>
+    <string name="shinku_context_retranslate_title">联系上下文重译</string>
+    <string name="shinku_context_retranslate_subtitle">结合前后页与上一章内容，让译文更连贯</string>
+    <string name="shinku_ai_preview_story_context">故事上下文（仅供参考）：\n%1$s</string>
 </resources>
