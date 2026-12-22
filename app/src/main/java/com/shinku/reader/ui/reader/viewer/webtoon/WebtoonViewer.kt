@@ -19,6 +19,7 @@ import com.shinku.reader.ui.reader.ReaderActivity
 import com.shinku.reader.ui.reader.model.ChapterTransition
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
+import com.shinku.reader.ui.reader.model.samePage
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.ViewerNavigation.NavigationRegion
@@ -315,8 +316,8 @@ class WebtoonViewer(
     }
 
     override fun updateTranslation(page: ReaderPage) {
-        val index = adapter.items.indexOfFirst {
-            it == page || (it as? ReaderPage)?.index == page.index
+        val index = adapter.items.indexOfFirst { item ->
+            item is ReaderPage && item.samePage(page)
         }
         if (index != -1) {
             val viewHolder = recycler.findViewHolderForAdapterPosition(index) as? WebtoonPageHolder
@@ -325,8 +326,8 @@ class WebtoonViewer(
     }
 
     override fun updateAllTranslations() {
-        for (i in 0 until adapter.itemCount) {
-            val viewHolder = recycler.findViewHolderForAdapterPosition(i) as? WebtoonPageHolder
+        for (i in 0 until recycler.childCount) {
+            val viewHolder = recycler.getChildViewHolder(recycler.getChildAt(i)) as? WebtoonPageHolder
             viewHolder?.updateTranslationOverlay()
         }
     }

@@ -58,6 +58,7 @@ import com.shinku.reader.domain.manga.model.readingMode
 import com.shinku.reader.domain.manga.model.toSManga
 import com.shinku.reader.domain.source.interactor.GeminiVibeSearch
 import com.shinku.reader.domain.source.interactor.GetIncognitoState
+import com.shinku.reader.domain.source.interactor.OcrWatermarkFilter
 import com.shinku.reader.domain.source.interactor.ReaderTranslationContextFormatter
 import com.shinku.reader.domain.source.interactor.RemoteAiContext
 import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
@@ -87,6 +88,7 @@ import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.TranslatedBlock
 import com.shinku.reader.ui.reader.model.TranslationCache
 import com.shinku.reader.ui.reader.model.ViewerChapters
+import com.shinku.reader.ui.reader.model.samePage
 import com.shinku.reader.ui.reader.setting.ReaderOrientation
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.setting.ReadingMode
@@ -804,8 +806,12 @@ class ReaderViewModel(
         }
 
         // Automatically translate current page + prefetch next page when Live Translation is active
-        if (shinkuPreferences.liveTranslation().get() && batchTranslationJob?.isActive != true) {
-            triggerAutoLiveTranslation(page, selectedChapter)
+        if (shinkuPreferences.liveTranslation().get()) {
+            if (batchTranslationJob?.isActive == true) {
+                viewModelScope.launchIO { refreshPageTranslationFromCache(page, selectedChapter) }
+            } else {
+                triggerAutoLiveTranslation(page, selectedChapter)
+            }
         }
         if (shinkuPreferences.preTranslateNextChapter().get()) {
             maybePreTranslateNextChapter(selectedChapter, page, chapterProgress)
@@ -1389,11 +1395,19 @@ class ReaderViewModel(
         visible: Boolean,
         sourceIdentity: String? = null,
     ) {
-        translationBlocks = blocks
+        translationBlocks = blocks.mapNotNull { it.cleanedForDisplay() }
         translationLanguage = profile.targetLanguage
         translationCacheKey = key
         translationSourceIdentity = sourceIdentity
         showTranslation = visible
+    }
+
+    private fun TranslatedBlock.cleanedForDisplay(): TranslatedBlock? {
+        val cleanedOriginal = OcrWatermarkFilter.cleanText(originalText)
+        val cleanedTranslated = OcrWatermarkFilter.cleanText(translatedText)
+        if (cleanedOriginal.isEmpty() || cleanedTranslated.isEmpty()) return null
+        if (cleanedOriginal == originalText && cleanedTranslated == translatedText) return this
+        return copy(originalText = cleanedOriginal, translatedText = cleanedTranslated)
     }
 
     private fun ReaderPage.cachedTranslation(
@@ -1409,7 +1423,10 @@ class ReaderViewModel(
                 null
             } else {
                 val merged = mergeTranslationAreas(fullPage.orEmpty(), areas.orEmpty())
-                merged.takeIf { it.isNotEmpty() }?.let { key to it }
+                merged
+                    .mapNotNull { it.cleanedForDisplay() }
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { key to it }
             }
         }
     }
@@ -1481,8 +1498,9 @@ class ReaderViewModel(
         areaTranslationJob?.cancel()
         autoPageTranslationJob?.cancel()
         contextChapterCache.clear()
+        clearAreaOverlayHiddenState()
         stopPreTranslateTask(showNotice = false)
-        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation()
+        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation(retriggerLive = false)
         state.value.viewerChapters?.let { chapters ->
             listOfNotNull(chapters.currChapter, chapters.prevChapter, chapters.nextChapter).forEach { chapter ->
                 chapter.pages?.forEach { page ->
@@ -1491,6 +1509,7 @@ class ReaderViewModel(
                     page.translationCacheKey = null
                     page.translationSourceIdentity = null
                     page.showTranslation = false
+                    page.suppressTranslationOverlay = false
                 }
             }
         }
@@ -1503,11 +1522,15 @@ class ReaderViewModel(
             answerRemoteTranslation(dialog, null)
             return
         }
+        val hadHiddenAreaOverlay = areaHiddenOverlayPage != null
         if (dialog == Dialog.AiProcessing) {
             manualPageTranslationJob?.cancel()
             areaTranslationJob?.cancel()
         }
         mutableState.update { it.copy(dialog = null) }
+        if (hadHiddenAreaOverlay) {
+            restoreAreaOverlayIfNeeded()
+        }
     }
 
     private var readerForeground = false
@@ -1867,12 +1890,11 @@ class ReaderViewModel(
         val chapterId = page.chapter.chapter.id ?: 0L
 
         val previousJobs = listOfNotNull(manualPageTranslationJob, autoPageTranslationJob, batchTranslationJob)
+        if (areaHiddenOverlayPage != null) restoreAreaOverlayIfNeeded()
         areaTranslationJob?.cancel()
         manualPageTranslationJob?.cancel()
-        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation()
-        if (refresh) {
-            autoPageTranslationJob?.cancel()
-        }
+        autoPageTranslationJob?.cancel()
+        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation(retriggerLive = false)
         manualPageTranslationJob = viewModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
@@ -1958,6 +1980,10 @@ class ReaderViewModel(
         storyContext: String = "",
     ): Pair<String, List<TranslatedBlock>> {
         val ocrResults = textRecognitionInteractor.recognizeText(bitmap, profile.sourceLanguage, sourceIdentity)
+            .mapNotNull { result ->
+                val cleaned = OcrWatermarkFilter.cleanText(result.text)
+                if (cleaned.isEmpty()) null else result.copy(text = cleaned)
+            }
         if (ocrResults.isEmpty()) {
             return profile.preferredKey to emptyList()
         }
@@ -2037,7 +2063,8 @@ class ReaderViewModel(
             val r = it.boundingBox ?: it.bubbleRect ?: android.graphics.Rect()
             r.width() * r.height()
         }
-        for (block in sorted) {
+        for (rawBlock in sorted) {
+            val block = rawBlock.cleanedForDisplay() ?: continue
             val rect = block.boundingBox ?: block.bubbleRect ?: continue
             val rectArea = rect.width() * rect.height()
             if (rectArea <= 0) continue
@@ -2237,6 +2264,8 @@ class ReaderViewModel(
     private var autoPreTranslateJob: Job? = null
     private var autoPreTranslateAttemptChapterId: Long? = null
     private var autoPreTranslateLastAttemptAt = 0L
+    private var areaHiddenOverlayPage: ReaderPage? = null
+    private var areaHiddenOverlayWasVisible = false
 
     private fun notifyAutoTranslationNotice(resource: StringResource) {
         val now = System.currentTimeMillis()
@@ -2251,11 +2280,50 @@ class ReaderViewModel(
             autoPageTranslationJob?.isActive == true ||
             batchTranslationJob?.isActive == true
 
+    private fun hideAreaOverlayFor(page: ReaderPage) {
+        autoPageTranslationJob?.cancel()
+        val targetPage = (page as? com.shinku.reader.ui.reader.model.InsertPage)?.parent ?: page
+        if (areaHiddenOverlayPage == null) {
+            areaHiddenOverlayPage = targetPage
+            areaHiddenOverlayWasVisible = targetPage.showTranslation || page.showTranslation
+        }
+        targetPage.suppressTranslationOverlay = true
+        if (page !== targetPage) page.suppressTranslationOverlay = true
+        if (targetPage.showTranslation || page.showTranslation) {
+            targetPage.showTranslation = false
+            page.showTranslation = false
+            eventChannel.trySend(Event.UpdateAllTranslations)
+        }
+    }
+
+    private fun restoreAreaOverlayIfNeeded() {
+        val page = areaHiddenOverlayPage ?: return
+        val wasVisible = areaHiddenOverlayWasVisible
+        areaHiddenOverlayPage = null
+        areaHiddenOverlayWasVisible = false
+        page.suppressTranslationOverlay = false
+        if (wasVisible && !page.translationBlocks.isNullOrEmpty()) {
+            page.showTranslation = true
+            eventChannel.trySend(Event.UpdateAllTranslations)
+        }
+        viewModelScope.launchIO {
+            kotlinx.coroutines.delay(150)
+            retriggerCurrentPageLiveTranslation()
+        }
+    }
+
+    private fun clearAreaOverlayHiddenState() {
+        areaHiddenOverlayPage?.suppressTranslationOverlay = false
+        areaHiddenOverlayPage = null
+        areaHiddenOverlayWasVisible = false
+    }
+
     private suspend fun retriggerCurrentPageLiveTranslation() {
         withUIContext {
             val chapter = state.value.currentChapter ?: return@withUIContext
             val chapterId = chapter.chapter.id ?: return@withUIContext
             if (chapterId <= 0L || !shinkuPreferences.liveTranslation().get()) return@withUIContext
+            if (areaHiddenOverlayPage != null) return@withUIContext
             if (hasActiveForegroundTranslation()) return@withUIContext
             val page = state.value.activePage
                 ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.pager.PagerViewer)?.currentPage as? ReaderPage
@@ -2267,9 +2335,32 @@ class ReaderViewModel(
         }
     }
 
+    private suspend fun refreshPageTranslationFromCache(page: ReaderPage, chapter: ReaderChapter): Boolean {
+        if (areaHiddenOverlayPage != null) return false
+        val chapterId = chapter.chapter.id ?: return false
+        if (chapterId <= 0L) return false
+        val profile = translationProfile()
+        val stream = getPageStream(page, chapter.pageLoader) ?: return false
+        val identity = imageIdentity(stream) ?: return false
+        val cached = page.cachedTranslation(profile, chapterId, identity, includeAreaOnly = true) ?: return false
+        withUIContext {
+            page.showTranslationBlocks(profile, cached.first, cached.second, true, identity)
+            eventChannel.trySend(Event.TranslationOverlayReady(page))
+            eventChannel.trySend(Event.UpdateAllTranslations)
+        }
+        return true
+    }
+
     private fun triggerAutoLiveTranslation(page: ReaderPage, chapter: ReaderChapter) {
         val chapterId = chapter.chapter.id ?: return
-        if (chapterId <= 0L || manualPageTranslationJob?.isActive == true) return
+        if (
+            chapterId <= 0L ||
+            manualPageTranslationJob?.isActive == true ||
+            areaTranslationJob?.isActive == true ||
+            areaHiddenOverlayPage != null
+        ) {
+            return
+        }
 
         val profile = translationProfile()
         autoPageTranslationJob?.cancel()
@@ -2281,17 +2372,29 @@ class ReaderViewModel(
             for (targetPage in pagesToTranslate) {
                 if (!isActive || !shinkuPreferences.liveTranslation().get()) break
 
-                val stream = getPageStream(targetPage, chapter.pageLoader) ?: continue
+                var stream = getPageStream(targetPage, chapter.pageLoader)
+                if (stream == null && targetPage.status != Page.State.Ready) {
+                    kotlinx.coroutines.delay(250)
+                    stream = getPageStream(targetPage, chapter.pageLoader)
+                }
+                var activeStream = stream ?: continue
                 try {
-                    val identity = imageIdentity(stream) ?: continue
-                    val cached = targetPage.cachedTranslation(profile, chapterId, identity, includeAreaOnly = true)
+                    var identity = imageIdentity(activeStream)
+                    if (identity == null && targetPage.status != Page.State.Ready) {
+                        kotlinx.coroutines.delay(250)
+                        activeStream = getPageStream(targetPage, chapter.pageLoader) ?: continue
+                        identity = imageIdentity(activeStream)
+                    }
+                    val sourceIdentity = identity ?: continue
+                    val cached = targetPage.cachedTranslation(profile, chapterId, sourceIdentity, includeAreaOnly = true)
                     if (cached != null) {
-                        targetPage.showTranslationBlocks(profile, cached.first, cached.second, true, identity)
+                        targetPage.showTranslationBlocks(profile, cached.first, cached.second, true, sourceIdentity)
                         eventChannel.trySend(Event.TranslationOverlayReady(targetPage))
+                        eventChannel.trySend(Event.UpdateAllTranslations)
                         continue
                     }
                     if (targetPage.showTranslation && targetPage.translationSourceIdentity == null) continue
-                    if (targetPage.translationSourceIdentity != identity) {
+                    if (targetPage.translationSourceIdentity != sourceIdentity) {
                         targetPage.showTranslation = false
                         targetPage.translationBlocks = null
                         targetPage.translationSourceIdentity = null
@@ -2307,7 +2410,7 @@ class ReaderViewModel(
                             break
                         }
                     }
-                    val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: continue
+                    val bitmap = ImageDecoder.newInstance(activeStream())?.decode() ?: continue
                     val localOnly = !profile.cloudOnly
                     val storyContext = if (
                         shinkuPreferences.contextAwareTranslation().get() &&
@@ -2321,7 +2424,7 @@ class ReaderViewModel(
                         bitmap,
                         profile,
                         localOnly = localOnly,
-                        sourceIdentity = identity,
+                        sourceIdentity = sourceIdentity,
                         storyContext = storyContext,
                     )
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
@@ -2329,9 +2432,16 @@ class ReaderViewModel(
                         logcat(LogPriority.WARN) { "Auto live translation found no text on page ${targetPage.number}" }
                         continue
                     }
-                    targetPage.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
-                    TranslationCache.put(chapterId, targetPage.index, key, blocks, identity)
+                    targetPage.showTranslationBlocks(
+                        profile,
+                        key,
+                        blocks,
+                        shinkuPreferences.liveTranslation().get(),
+                        sourceIdentity,
+                    )
+                    TranslationCache.put(chapterId, targetPage.index, key, blocks, sourceIdentity)
                     eventChannel.trySend(Event.TranslationOverlayReady(targetPage))
+                    eventChannel.trySend(Event.UpdateAllTranslations)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -2486,6 +2596,7 @@ class ReaderViewModel(
         }
 
         if (!background) {
+            if (areaHiddenOverlayPage != null) restoreAreaOverlayIfNeeded()
             autoPageTranslationJob?.cancel()
             manualPageTranslationJob?.cancel()
             areaTranslationJob?.cancel()
@@ -2498,7 +2609,6 @@ class ReaderViewModel(
             val total = pages.size
             var translatedCount = 0
             var currentEngineLabel = initialEngineLabel
-            var forceLocalForBatch = false
             var cachedPages = 0
             var fallbackPages = 0
             var failedPages = 0
@@ -2670,6 +2780,7 @@ class ReaderViewModel(
                                 identity,
                             )
                             eventChannel.send(Event.TranslationOverlayReady(page))
+                            eventChannel.send(Event.UpdateAllTranslations)
                         }
                         cachedPages++
                         if (cached.second.isNotEmpty()) translatedCount++
@@ -2691,24 +2802,25 @@ class ReaderViewModel(
                         val (key, blocks) = translateBitmap(
                             bitmap,
                             profile,
-                            localOnly = !batchUsesCloud || forceLocalForBatch,
+                            localOnly = !batchUsesCloud,
                             sourceIdentity = identity,
                             storyContext = if (
                                 contextAwareBatch &&
-                                canBuildStoryContext(profile, forceLocalForBatch)
+                                canBuildStoryContext(profile)
                             ) {
                                 buildTranslationContext(page, chapter, chapterId, profile)
                             } else {
                                 ""
                             },
                         )
-                        if (canFallbackToLocal &&
-                            !forceLocalForBatch &&
-                            key == profile.localKey
-                        ) {
-                            forceLocalForBatch = true
+                        val fallbackThisPage = canFallbackToLocal && key == profile.localKey
+                        if (fallbackThisPage) {
                             fallbackPages++
                             currentEngineLabel = localized(MR.strings.shinku_translation_engine_short_fallback)
+                        } else if (canFallbackToLocal) {
+                            currentEngineLabel = initialEngineLabel
+                        }
+                        if (fallbackThisPage) {
                             val baseProgress = if (background) {
                                 state.value.preTranslateProgress
                             } else {
@@ -2753,6 +2865,7 @@ class ReaderViewModel(
                                     identity,
                                 )
                                 eventChannel.send(Event.TranslationOverlayReady(page))
+                                eventChannel.send(Event.UpdateAllTranslations)
                             }
                             translatedCount++
                             if (identity != null) TranslationCache.put(chapterId, page.index, key, blocks, identity)
@@ -2761,6 +2874,7 @@ class ReaderViewModel(
                 } catch (e: com.shinku.reader.domain.source.interactor.ReaderTranslationDeclined) {
                     if (!background) batchTranslationConsent = null
                     clearProgress()
+                    eventChannel.trySend(Event.UpdateAllTranslations)
                     if (background) {
                         retriggerCurrentPageLiveTranslation()
                         notifyAutoTranslationNotice(MR.strings.shinku_pretranslate_cloud_requires_no_consent)
@@ -2779,6 +2893,7 @@ class ReaderViewModel(
             }
 
             clearProgress()
+            eventChannel.trySend(Event.UpdateAllTranslations)
             if (!background) batchTranslationConsent = null
             if (background) {
                 retriggerCurrentPageLiveTranslation()
@@ -2810,7 +2925,7 @@ class ReaderViewModel(
         }
     }
 
-    fun cancelBatchChapterTranslation() {
+    fun cancelBatchChapterTranslation(retriggerLive: Boolean = true) {
         batchTranslationJob?.cancel()
         batchTranslationJob = null
         batchTranslationConsent = null
@@ -2820,7 +2935,11 @@ class ReaderViewModel(
                 dialog = if ((it.dialog as? Dialog.BatchTranslation)?.background == false) null else it.dialog,
             )
         }
+        eventChannel.trySend(Event.UpdateAllTranslations)
         eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_chapter_translation_cancelled))
+        if (retriggerLive) {
+            viewModelScope.launchIO { retriggerCurrentPageLiveTranslation() }
+        }
     }
 
     fun cancelPreTranslateNextChapter() {
@@ -3191,6 +3310,10 @@ class ReaderViewModel(
                 eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_no_active_page_selected))
                 return
             }
+        manualPageTranslationJob?.cancel()
+        areaTranslationJob?.cancel()
+        hideAreaOverlayFor(page)
+        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation(retriggerLive = false)
 
         if (snapshot != null && !ImageUtil.isBlackOrBlank(snapshot)) {
             mutableState.update { it.copy(dialog = Dialog.AreaOcr(page, snapshot)) }
@@ -3202,7 +3325,7 @@ class ReaderViewModel(
         }
 
         val chapter = state.value.currentChapter
-        viewModelScope.launchIO {
+        areaTranslationJob = viewModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
                 val stream = getPageStream(page, chapter?.pageLoader)
@@ -3213,6 +3336,8 @@ class ReaderViewModel(
                     throw Exception(localized(MR.strings.shinku_decoded_image_blank))
                 }
                 mutableState.update { it.copy(dialog = Dialog.AreaOcr(page, bitmap)) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
                 mutableState.update {
@@ -3228,6 +3353,10 @@ class ReaderViewModel(
     }
 
     fun openAreaOcrWithBitmap(page: ReaderPage, bitmap: android.graphics.Bitmap) {
+        manualPageTranslationJob?.cancel()
+        areaTranslationJob?.cancel()
+        hideAreaOverlayFor(page)
+        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation(retriggerLive = false)
         mutableState.update { it.copy(dialog = Dialog.AreaOcr(page, bitmap)) }
     }
 
@@ -3243,12 +3372,14 @@ class ReaderViewModel(
         sourceHeight: Int = 0,
         screenCropRect: android.graphics.Rect? = null,
         sourceIdentity: String? = null,
+        overlayRect: android.graphics.Rect? = null,
     ) {
+        hideAreaOverlayFor(page)
         areaTranslationJob?.cancel()
         areaTranslationJob = viewModelScope.launchIO {
             saveAreaTranslationOverlay(
                 page, bitmap, cropRect, originalText, translatedText, targetLanguage, cacheKey,
-                sourceWidth, sourceHeight, screenCropRect, sourceIdentity,
+                sourceWidth, sourceHeight, screenCropRect, sourceIdentity, overlayRect ?: cropRect,
             )
         }
     }
@@ -3265,11 +3396,14 @@ class ReaderViewModel(
         sourceHeight: Int,
         screenCropRect: android.graphics.Rect?,
         sourceIdentity: String?,
+        overlayRect: android.graphics.Rect = cropRect,
     ) {
+        val targetPage = (page as? com.shinku.reader.ui.reader.model.InsertPage)?.parent ?: page
         val sWidth = if (sourceWidth > 0) sourceWidth else bitmap.width
         val sHeight = if (sourceHeight > 0) sourceHeight else bitmap.height
 
         val safeRect = boundedTranslationArea(cropRect, sWidth, sHeight)
+        val visualRect = boundedTranslationArea(overlayRect, sWidth, sHeight)
 
         val sampleRect = screenCropRect ?: safeRect
         val sampleSafe = android.graphics.Rect(
@@ -3280,44 +3414,54 @@ class ReaderViewModel(
         )
         val bgColor = detectBackgroundColor(bitmap, sampleSafe)
         val textColor = if (isDarkColor(bgColor)) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+        val cleanedOriginal = OcrWatermarkFilter.cleanText(originalText)
+        val cleanedTranslated = OcrWatermarkFilter.cleanText(translatedText).ifBlank { cleanedOriginal }
+        if (cleanedOriginal.isEmpty() || cleanedTranslated.isEmpty()) {
+            restoreAreaOverlayIfNeeded()
+            mutableState.update { it.copy(dialog = null) }
+            return
+        }
 
         val newBlock = TranslatedBlock(
-            originalText = originalText,
-            translatedText = translatedText,
-            boundingBox = safeRect,
-            bubbleRect = safeRect,
+            originalText = cleanedOriginal,
+            translatedText = cleanedTranslated,
+            boundingBox = visualRect,
+            bubbleRect = visualRect,
             sourceWidth = sWidth,
             sourceHeight = sHeight,
             bgColor = bgColor,
             textColor = textColor,
         )
 
-        val chapterId = page.chapter.chapter.id ?: 0L
-        val currentIdentity = getPageStream(page, null)?.let { imageIdentity(it) }
+        val chapterId = targetPage.chapter.chapter.id ?: 0L
+        val currentIdentity = getPageStream(targetPage, null)?.let { imageIdentity(it) }
         val verifiedIdentity = sourceIdentity?.takeIf { it == currentIdentity }
         val currentBlocks = if (verifiedIdentity != null && chapterId > 0L) {
             val areaKey = "${cacheKey}areas"
-            val savedAreas = TranslationCache.get(chapterId, page.index, areaKey, verifiedIdentity).orEmpty()
+            val savedAreas = TranslationCache.get(chapterId, targetPage.index, areaKey, verifiedIdentity).orEmpty()
             val updatedAreas = mergeTranslationAreas(savedAreas, listOf(newBlock))
-            TranslationCache.put(chapterId, page.index, areaKey, updatedAreas, verifiedIdentity)
-            val fullPage = TranslationCache.get(chapterId, page.index, cacheKey, verifiedIdentity).orEmpty()
+            TranslationCache.put(chapterId, targetPage.index, areaKey, updatedAreas, verifiedIdentity)
+            val fullPage = TranslationCache.get(chapterId, targetPage.index, cacheKey, verifiedIdentity).orEmpty()
             mergeTranslationAreas(fullPage, updatedAreas)
         } else {
-            val existing = page.translationBlocks.takeIf {
-                page.translationCacheKey == cacheKey && page.translationSourceIdentity == currentIdentity
+            val existing = targetPage.translationBlocks.takeIf {
+                targetPage.translationCacheKey == cacheKey &&
+                    targetPage.translationSourceIdentity == currentIdentity
             }.orEmpty()
             mergeTranslationAreas(existing, listOf(newBlock))
         }
         kotlinx.coroutines.currentCoroutineContext().ensureActive()
-        page.translationLanguage = targetLanguage
-        page.translationCacheKey = cacheKey
-        page.translationSourceIdentity = verifiedIdentity
-        page.translationBlocks = currentBlocks
-        page.showTranslation = true
+        targetPage.translationLanguage = targetLanguage
+        targetPage.translationCacheKey = cacheKey
+        targetPage.translationSourceIdentity = verifiedIdentity
+        targetPage.translationBlocks = currentBlocks
+        targetPage.showTranslation = true
+        clearAreaOverlayHiddenState()
         shinkuPreferences.liveTranslation().set(true)
 
         mutableState.update { it.copy(dialog = null) }
-        eventChannel.trySend(Event.TranslationOverlayReady(page))
+        eventChannel.trySend(Event.TranslationOverlayReady(targetPage))
+        eventChannel.trySend(Event.UpdateAllTranslations)
         eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_translation_placed_over_area))
     }
 
@@ -3336,8 +3480,7 @@ class ReaderViewModel(
             val region = area.boundingBox ?: return@any false
             val intersection = android.graphics.Rect()
             if (!intersection.setIntersect(bounds, region)) return@any false
-            val smallerArea = minOf(bounds.width().toFloat() * bounds.height(), region.width().toFloat() * region.height())
-            smallerArea > 0 && intersection.width().toFloat() * intersection.height() / smallerArea > 0.40f
+            intersection.width() > 0 && intersection.height() > 0
         }
     } + areas
 
@@ -3364,9 +3507,10 @@ class ReaderViewModel(
 
         val safeRect = android.graphics.Rect(left, top, right, bottom)
 
+        hideAreaOverlayFor(page)
         manualPageTranslationJob?.cancel()
         areaTranslationJob?.cancel()
-        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation()
+        if (batchTranslationJob?.isActive == true) cancelBatchChapterTranslation(retriggerLive = false)
         areaTranslationJob = viewModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
@@ -3400,6 +3544,39 @@ class ReaderViewModel(
                 val pageWidth = sourceWidth.takeIf { it > 0 } ?: bitmap.width
                 val pageHeight = sourceHeight.takeIf { it > 0 } ?: bitmap.height
                 val region = boundedTranslationArea(pageCropRect, pageWidth, pageHeight)
+                val ocrUnion = android.graphics.Rect()
+                var hasOcrBox = false
+                ocrResults.forEach { result ->
+                    val box = result.boundingBox ?: return@forEach
+                    if (!hasOcrBox) {
+                        ocrUnion.set(box)
+                        hasOcrBox = true
+                    } else {
+                        ocrUnion.union(box)
+                    }
+                }
+                val overlayRect = if (
+                    hasOcrBox &&
+                    pageCropRect.width() > 0 &&
+                    pageCropRect.height() > 0 &&
+                    width > 0 &&
+                    height > 0
+                ) {
+                    val scaleX = pageCropRect.width().toFloat() / width
+                    val scaleY = pageCropRect.height().toFloat() / height
+                    boundedTranslationArea(
+                        android.graphics.Rect(
+                            pageCropRect.left + (ocrUnion.left * scaleX).toInt(),
+                            pageCropRect.top + (ocrUnion.top * scaleY).toInt(),
+                            pageCropRect.left + (ocrUnion.right * scaleX).toInt(),
+                            pageCropRect.top + (ocrUnion.bottom * scaleY).toInt(),
+                        ),
+                        pageWidth,
+                        pageHeight,
+                    )
+                } else {
+                    region
+                }
                 val chapterId = page.chapter.chapter.id ?: 0L
                 val areaContext = if (
                     shinkuPreferences.contextAwareTranslation().get() &&
@@ -3413,8 +3590,9 @@ class ReaderViewModel(
                     profile.cacheKeys.firstNotNullOfOrNull { key ->
                         TranslationCache.get(chapterId, page.index, "${key}areas", sourceIdentity)
                             ?.firstOrNull {
-                                it.boundingBox == region && it.sourceWidth == pageWidth &&
-                                    it.sourceHeight == pageHeight && it.originalText == rawText
+                                it.sourceWidth == pageWidth &&
+                                    it.sourceHeight == pageHeight &&
+                                    it.originalText == rawText
                             }
                             ?.let { key to it.translatedText }
                     }
@@ -3443,6 +3621,7 @@ class ReaderViewModel(
                         sourceHeight = sourceHeight,
                         screenCropRect = safeRect,
                         sourceIdentity = sourceIdentity,
+                        overlayRect = overlayRect,
                     )
                 } else {
                     mutableState.update {
@@ -3456,10 +3635,14 @@ class ReaderViewModel(
                                 bitmap = bitmap,
                                 cropRect = safeRect,
                                 sourceIdentity = sourceIdentity,
+                                overlayRect = overlayRect,
                             ),
                         )
                     }
                 }
+            } catch (e: com.shinku.reader.domain.source.interactor.ReaderTranslationDeclined) {
+                restoreAreaOverlayIfNeeded()
+                throw e
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ReaderTranslationFailure) {
@@ -3557,7 +3740,32 @@ class ReaderViewModel(
     }
 
     fun onPageReady(page: ReaderPage) {
-        if (!readerPreferences.guidedView().get()) return
+        if (shinkuPreferences.liveTranslation().get()) {
+            viewModelScope.launchIO {
+                if (refreshPageTranslationFromCache(page, page.chapter)) return@launchIO
+                if (areaHiddenOverlayPage != null) return@launchIO
+                val chapterId = page.chapter.chapter.id
+                val isActivePage = state.value.activePage?.samePage(page) == true
+                if (
+                    chapterId != null &&
+                    chapterId > 0L &&
+                    isActivePage &&
+                    state.value.currentChapter?.chapter?.id == chapterId &&
+                    batchTranslationJob?.isActive != true &&
+                    autoPageTranslationJob?.isActive != true
+                ) {
+                    withUIContext {
+                        triggerAutoLiveTranslation(page, page.chapter)
+                    }
+                }
+            }
+        }
+        if (
+            !readerPreferences.guidedView().get() ||
+            state.value.viewer !is com.shinku.reader.ui.reader.viewer.pager.PagerViewer
+        ) {
+            return
+        }
 
         val stream = page.stream ?: return
         viewModelScope.launchIO {
@@ -3816,6 +4024,7 @@ class ReaderViewModel(
             val bitmap: android.graphics.Bitmap,
             val cropRect: android.graphics.Rect? = null,
             val sourceIdentity: String? = null,
+            val overlayRect: android.graphics.Rect? = null,
         ) : Dialog
         // SY <--
     }

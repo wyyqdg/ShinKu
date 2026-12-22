@@ -167,7 +167,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 page.showTranslation = false
             }
             val isChapterShowing = page.chapter.pages?.any { it.showTranslation } == true
-            val shouldShow = isLiveTranslation || isChapterShowing
+            val shouldShow = !page.suppressTranslationOverlay && (isLiveTranslation || isChapterShowing)
             if (page.translationBlocks != null && shouldShow) {
                 page.showTranslation = true
             }
@@ -697,7 +697,8 @@ open class ReaderPageImageView @JvmOverloads constructor(
         translationOverlay?.pageView = this.pageView
         translationOverlay?.elevation = 20f
         translationOverlay?.bringToFront()
-        translationOverlay?.visibility = if (pageToUse.showTranslation) VISIBLE else GONE
+        translationOverlay?.visibility =
+            if (pageToUse.showTranslation && !pageToUse.suppressTranslationOverlay) VISIBLE else GONE
         translationOverlay?.invalidate()
         postInvalidate()
     }
@@ -831,7 +832,7 @@ class TranslationOverlay(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val page = page ?: return
-        if (!page.showTranslation) return
+        if (!page.showTranslation || page.suppressTranslationOverlay) return
         val blocks = page.translationBlocks ?: return
         val view = pageView ?: return
 

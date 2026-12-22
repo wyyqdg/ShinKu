@@ -362,7 +362,9 @@ class ReaderActivity : BaseActivity() {
                     }
 
                     is ReaderViewModel.Event.TranslationOverlayReady -> {
-                        viewModel.state.value.viewer?.updateTranslation(event.page)
+                        val viewer = viewModel.state.value.viewer
+                        viewer?.updateTranslation(event.page)
+                        viewer?.updateAllTranslations()
                     }
 
                     is ReaderViewModel.Event.UpdateAllTranslations -> {
@@ -605,8 +607,13 @@ class ReaderActivity : BaseActivity() {
                     onCharacterCodex = { viewModel.onCharacterCodex() },
                     onChapterRecap = { viewModel.onChapterRecap() },
                     onAreaOcr = {
-                        val snapshot = cachedViewerSnapshot?.takeIf { !it.isRecycled && !ImageUtil.isBlackOrBlank(it) }
-                            ?: captureViewerSnapshotSoftware()
+                        val overlaysVisible = state.currentChapter?.pages?.any { it.showTranslation } == true
+                        val snapshot = if (overlaysVisible) {
+                            null
+                        } else {
+                            cachedViewerSnapshot?.takeIf { !it.isRecycled && !ImageUtil.isBlackOrBlank(it) }
+                                ?: captureViewerSnapshotSoftware()
+                        }
                         cachedViewerSnapshot = null
                         viewModel.onAreaOcr(snapshot)
                     },
@@ -836,6 +843,7 @@ class ReaderActivity : BaseActivity() {
                                 sourceWidth = sWidth,
                                 sourceHeight = sHeight,
                                 sourceIdentity = dialog.sourceIdentity.takeIf { targetPage === dialog.page },
+                                overlayRect = dialog.overlayRect,
                             )
                         }
                     },

@@ -34,6 +34,7 @@ open class ReaderPage(
     var translationSourceIdentity: String? = null
     var translationBlocks: List<TranslatedBlock>? = null
     var showTranslation: Boolean = false
+    var suppressTranslationOverlay: Boolean = false
 }
 
 data class TranslatedBlock(
@@ -46,6 +47,9 @@ data class TranslatedBlock(
     val bgColor: Int,
     val textColor: Int,
 )
+
+fun ReaderPage.samePage(other: ReaderPage): Boolean =
+    this === other || (index == other.index && chapter.chapter.id == other.chapter.chapter.id)
 
 object TranslationCache {
     private val memCache = android.util.LruCache<String, List<TranslatedBlock>>(128)

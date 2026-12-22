@@ -266,6 +266,7 @@ class WebtoonPageHolder(
     private fun onImageDecoded() {
         progressContainer.isVisible = false
         removeErrorLayout()
+        page?.let { viewer.activity.viewModel.onPageReady(it) }
     }
 
     /**

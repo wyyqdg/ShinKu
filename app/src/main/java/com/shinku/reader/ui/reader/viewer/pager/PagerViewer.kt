@@ -19,6 +19,7 @@ import com.shinku.reader.ui.reader.model.InsertPage
 import com.shinku.reader.ui.reader.model.ReaderItem
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
+import com.shinku.reader.ui.reader.model.samePage
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import kotlinx.coroutines.MainScope
@@ -195,7 +196,11 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     internal fun getPageHolder(page: ReaderPage): PagerPageHolder? =
         pager.children
             .filterIsInstance<PagerPageHolder>()
-            .firstOrNull { it.item.first == page || it.item.second == page || it.item.first.index == page.index || it.item.second?.index == page.index }
+            .firstOrNull { holder ->
+                val first = holder.item.first as? ReaderPage
+                val second = holder.item.second as? ReaderPage
+                first?.samePage(page) == true || second?.samePage(page) == true
+            }
 
     override fun mapScreenRectToPage(screenRect: android.graphics.Rect): Viewer.PageMappedRect? {
         val page = currentPage as? ReaderPage ?: return null

@@ -53,11 +53,15 @@ class TextRecognitionInteractor {
                 recognizeScaledFallback(bitmap, normalizedLang)
             }
         }
-
-        if (results.isNotEmpty()) {
-            recognitionCache[cacheKey] = results
+        val cleanedResults = results.mapNotNull { result ->
+            val cleaned = OcrWatermarkFilter.cleanText(result.text)
+            if (cleaned.isEmpty()) null else result.copy(text = cleaned)
         }
-        results
+
+        if (cleanedResults.isNotEmpty()) {
+            recognitionCache[cacheKey] = cleanedResults
+        }
+        cleanedResults
     }
 
     private suspend fun recognizeBitmapContent(
@@ -177,7 +181,9 @@ class TextRecognitionInteractor {
             if (text.isBlank() || text.none { it.isLetterOrDigit() }) return@mapNotNull null
             val box = block.boundingBox?.let { Rect(it) } ?: blockLinesBox(block) ?: return@mapNotNull null
             if (box.width() <= 0 || box.height() <= 0) return@mapNotNull null
-            TextRecognitionResult(cleanOcrBlockText(text), box)
+            val cleaned = OcrWatermarkFilter.cleanText(cleanOcrBlockText(text))
+            if (cleaned.isEmpty()) return@mapNotNull null
+            TextRecognitionResult(cleaned, box)
         }
         if (candidates.isEmpty()) return emptyList()
         return dedupeOverlappingResults(candidates).sortedWith(
@@ -342,9 +348,13 @@ class TextRecognitionInteractor {
                 .filter { it.isNotEmpty() }
                 .joinToString(if (isVerticalLayout) "" else " ")
                 .trim()
+            val cleanedMergedText = OcrWatermarkFilter.cleanText(mergedText)
 
-            if (mergedText.isNotEmpty() && isLikelyValidMangaText(mergedText, currentBox, bitmap.width, bitmap.height)) {
-                mergedResults.add(TextRecognitionResult(text = mergedText, boundingBox = currentBox))
+            if (
+                cleanedMergedText.isNotEmpty() &&
+                isLikelyValidMangaText(cleanedMergedText, currentBox, bitmap.width, bitmap.height)
+            ) {
+                mergedResults.add(TextRecognitionResult(text = cleanedMergedText, boundingBox = currentBox))
             }
         }
         return mergedResults
@@ -463,6 +473,7 @@ class TextRecognitionInteractor {
     ): Boolean {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return false
+        if (OcrWatermarkFilter.isLikelyWatermark(trimmed)) return false
 
         val w = box.width()
         val h = box.height()
