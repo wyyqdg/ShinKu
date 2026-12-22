@@ -31,6 +31,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,9 +49,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -442,52 +446,53 @@ class ReaderActivity : BaseActivity() {
                 )
             }
 
-            // Sleek Non-Obstructive Top Batch Translation Progress Pill (active only during background chapter translation)
+            // Top translation progress pills for current-chapter batch and next-chapter pre-translation
             val batchProgress = state.batchTranslationProgress
-            if (batchProgress != null && !zenMode) {
-                val progressFraction = if (batchProgress.totalPages > 0) {
-                    (batchProgress.currentPage.toFloat() / batchProgress.totalPages.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                androidx.compose.material3.Surface(
+            val preTranslateProgress = state.preTranslateProgress
+            if ((batchProgress != null || preTranslateProgress != null) && !zenMode) {
+                Column(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 8.dp)
-                        .zIndex(65f)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .clickable { viewModel.showBatchTranslationProgress() },
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = 0.95f),
-                    border = com.shinku.reader.presentation.core.theme.SanctuaryBrushes.subtleBorder(),
-                    shadowElevation = 8.dp,
+                        .padding(top = if (state.menuVisible) 64.dp else 8.dp)
+                        .zIndex(65f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        androidx.compose.material3.CircularProgressIndicator(
-                            progress = { progressFraction },
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        androidx.compose.material3.Text(
-                            text = com.shinku.reader.presentation.core.i18n.stringResource(
+                    batchProgress?.let { progress ->
+                        TranslationProgressPill(
+                            progressText = com.shinku.reader.presentation.core.i18n.stringResource(
                                 MR.strings.shinku_batch_progress_pill_engine,
-                                batchProgress.currentPage,
-                                batchProgress.totalPages,
-                                batchProgress.engineLabel.ifBlank {
+                                progress.currentPage,
+                                progress.totalPages,
+                                progress.engineLabel.ifBlank {
                                     com.shinku.reader.presentation.core.i18n.stringResource(
                                         MR.strings.shinku_translation_engine_short_local,
                                     )
                                 },
                             ),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            currentPage = progress.currentPage,
+                            totalPages = progress.totalPages,
+                            onClick = { viewModel.showBatchTranslationProgress() },
+                            onCancel = { viewModel.cancelBatchChapterTranslation() },
+                        )
+                    }
+                    preTranslateProgress?.let { progress ->
+                        TranslationProgressPill(
+                            progressText = com.shinku.reader.presentation.core.i18n.stringResource(
+                                MR.strings.shinku_pre_translate_progress_pill,
+                                progress.currentPage,
+                                progress.totalPages,
+                                progress.engineLabel.ifBlank {
+                                    com.shinku.reader.presentation.core.i18n.stringResource(
+                                        MR.strings.shinku_translation_engine_short_local,
+                                    )
+                                },
+                            ),
+                            currentPage = progress.currentPage,
+                            totalPages = progress.totalPages,
+                            onClick = { viewModel.showPreTranslateProgress() },
+                            onCancel = { viewModel.cancelPreTranslateNextChapter() },
                         )
                     }
                 }
@@ -624,9 +629,18 @@ class ReaderActivity : BaseActivity() {
                     cachedPages = dialog.cachedPages,
                     fallbackPages = dialog.fallbackPages,
                     failedPages = dialog.failedPages,
+                    chapterName = dialog.chapterName,
+                    isBackgroundPreTranslate = dialog.background,
                     onToggleOverlay = { viewModel.toggleTranslation() },
-                    onRunInBackground = onDismissRequest,
-                    onCancel = { viewModel.cancelBatchChapterTranslation() },
+                    onDismiss = onDismissRequest,
+                    onRunInBackground = if (dialog.background) null else onDismissRequest,
+                    onCancel = {
+                        if (dialog.background) {
+                            viewModel.cancelPreTranslateNextChapter()
+                        } else {
+                            viewModel.cancelBatchChapterTranslation()
+                        }
+                    },
                 )
             }
 
@@ -2120,6 +2134,67 @@ class ReaderActivity : BaseActivity() {
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun TranslationProgressPill(
+    progressText: String,
+    currentPage: Int,
+    totalPages: Int,
+    onClick: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val progressFraction = if (totalPages > 0) {
+        (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    androidx.compose.material3.Surface(
+        modifier = Modifier.clip(androidx.compose.foundation.shape.CircleShape),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = 0.95f),
+        border = com.shinku.reader.presentation.core.theme.SanctuaryBrushes.subtleBorder(),
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, top = 3.dp, bottom = 3.dp, end = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable(onClick = onClick)
+                    .padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CircularProgressIndicator(
+                    progress = { progressFraction },
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = progressText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(
+                onClick = onCancel,
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = stringResource(MR.strings.action_cancel),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

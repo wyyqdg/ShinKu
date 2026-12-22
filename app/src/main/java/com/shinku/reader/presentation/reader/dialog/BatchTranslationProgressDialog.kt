@@ -1,6 +1,5 @@
 package com.shinku.reader.presentation.reader.dialog
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import com.shinku.reader.R
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.i18n.stringResource
@@ -54,11 +52,15 @@ fun BatchTranslationProgressDialog(
     cachedPages: Int = 0,
     fallbackPages: Int = 0,
     failedPages: Int = 0,
+    chapterName: String = "",
+    isBackgroundPreTranslate: Boolean = false,
     onToggleOverlay: () -> Unit = {},
     onRunInBackground: (() -> Unit)?,
     onCancel: () -> Unit,
+    onDismiss: () -> Unit = onRunInBackground ?: onCancel,
 ) {
     val languageLabel = localizedLanguageLabel(targetLanguage)
+    val maxContentHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(160.dp, 360.dp)
     val progress = if (totalPages > 0) {
         (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
     } else {
@@ -67,7 +69,7 @@ fun BatchTranslationProgressDialog(
     val percentage = (progress * 100).toInt()
 
     AlertDialog(
-        onDismissRequest = onRunInBackground ?: onCancel,
+        onDismissRequest = onDismiss,
         shape = SanctuaryShapes.hero,
         containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.card),
         tonalElevation = SanctuaryElevation.card,
@@ -96,10 +98,23 @@ fun BatchTranslationProgressDialog(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(MR.strings.shinku_batch_translation_title),
+                        text = stringResource(
+                            if (isBackgroundPreTranslate) {
+                                MR.strings.shinku_pre_translate_progress_title
+                            } else {
+                                MR.strings.shinku_batch_translation_title
+                            },
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                    if (chapterName.isNotBlank()) {
+                        Text(
+                            text = stringResource(MR.strings.shinku_batch_chapter_line, chapterName),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
                         text = stringResource(MR.strings.shinku_translating_into, languageLabel),
                         style = MaterialTheme.typography.bodySmall,
@@ -119,7 +134,7 @@ fun BatchTranslationProgressDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = maxContentHeight)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -204,37 +219,43 @@ fun BatchTranslationProgressDialog(
                     }
                 }
 
-                Surface(
-                    shape = SanctuaryShapes.deckCard,
-                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.subtle),
-                    border = SanctuaryBrushes.subtleBorder(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(value = isOverlayVisible, role = Role.Switch, onValueChange = { onToggleOverlay() })
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                if (!isBackgroundPreTranslate) {
+                    Surface(
+                        shape = SanctuaryShapes.deckCard,
+                        color = MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.subtle),
+                        border = SanctuaryBrushes.subtleBorder(),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(MR.strings.reader_show_translation_overlays),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = if (isOverlayVisible) {
-                                    stringResource(MR.strings.shinku_overlays_visible)
-                                } else {
-                                    stringResource(MR.strings.shinku_overlays_hidden)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = isOverlayVisible,
+                                    role = Role.Switch,
+                                    onValueChange = { onToggleOverlay() },
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(MR.strings.reader_show_translation_overlays),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = if (isOverlayVisible) {
+                                        stringResource(MR.strings.shinku_overlays_visible)
+                                    } else {
+                                        stringResource(MR.strings.shinku_overlays_hidden)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(checked = isOverlayVisible, onCheckedChange = null)
                         }
-                        Switch(checked = isOverlayVisible, onCheckedChange = null)
                     }
                 }
             }
@@ -246,6 +267,10 @@ fun BatchTranslationProgressDialog(
                     shape = SanctuaryShapes.medium,
                 ) {
                     Text(stringResource(MR.strings.shinku_run_in_background), fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(MR.strings.action_close))
                 }
             }
         },

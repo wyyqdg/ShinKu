@@ -2244,4 +2244,9 @@
     <string name="shinku_custom_provider_models_search">搜索模型</string>
     <string name="shinku_custom_provider_models_no_match">没有匹配的模型。</string>
 <string name="shinku_custom_provider_no_providers">暂无自定义供应商，请在上方供应商列表中选择“添加自定义供应商”。</string>
+    <string name="shinku_pretranslate_cloud_requires_no_consent">开启“云端翻译前询问同意”时会跳过自动预翻译下一章；关闭该开关后才能自动预翻译。</string>
+    <string name="shinku_pre_translate_progress_pill">预翻译下一章 %1$d/%2$d · %3$s</string>
+    <string name="shinku_pre_translate_progress_title">正在预翻译下一章</string>
+    <string name="shinku_next_chapter_pretranslate_cancelled">已取消预翻译下一章</string>
+    <string name="shinku_batch_chapter_line">章节：%1$s</string>
 </resources>

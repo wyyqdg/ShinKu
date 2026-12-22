@@ -2389,4 +2389,9 @@
     <string name="shinku_custom_provider_models_search">Search models</string>
     <string name="shinku_custom_provider_models_no_match">No matching models.</string>
 <string name="shinku_custom_provider_no_providers">No custom providers yet. Choose “Add custom provider” in the provider list above.</string>
+    <string name="shinku_pretranslate_cloud_requires_no_consent">Next-chapter pre-translation is skipped while cloud consent is required. Turn off “Ask before cloud translation” to pre-translate automatically.</string>
+    <string name="shinku_pre_translate_progress_pill">Pre-translating next chapter %1$d/%2$d · %3$s</string>
+    <string name="shinku_pre_translate_progress_title">Pre-translating next chapter</string>
+    <string name="shinku_next_chapter_pretranslate_cancelled">Next-chapter pre-translation cancelled</string>
+    <string name="shinku_batch_chapter_line">Chapter: %1$s</string>
 </resources>
