@@ -12,6 +12,23 @@
   ShinKu aims to provide a more immersive and intelligent manga-reading experience by combining the unique features of SY with advanced AI-powered discovery and a modernized UI.
 </p>
 
+> **中文版 Fork 说明**
+>
+> 本仓库是 [wyyqdg/ShinKu](https://github.com/wyyqdg/ShinKu)，基于上游 [Harrys-HQ/ShinKu](https://github.com/Harrys-HQ/ShinKu) 修改，主要提供完整的**简体中文**界面与本地化体验。
+>
+> 上游本身支持多语言，本 Fork 保留完整的多语言架构，**并非只保留中文**；你仍然可以在应用内切换其他语言。
+>
+> This is a Simplified Chinese-localized fork of [Harrys-HQ/ShinKu](https://github.com/Harrys-HQ/ShinKu). Upstream multi-language support is preserved.
+
+---
+
+## 🀄 本 Fork 的本地化与增强
+
+*   **完整简体中文：** 补全应用本体、ShinKu 设置以及 AI/翻译相关的中文文案，并覆盖大量此前硬编码的英文弹窗、提示与操作项；其他语言保持可用。
+*   **AI 与翻译增强：** 翻译目标语言包含中文；支持云端翻译同意开关、上下文翻译开关、自动/手动预翻译下一章；支持多个独立的自定义 OpenAI 兼容供应商，可分别保存地址、密钥和模型、调整顺序并获取模型列表。
+*   **实时翻译修复：** 改进阅读器 OCR 对长图、分块、缩放及源语言识别的处理，并修复缓存串页、识别不到文字等问题。
+*   **扩展与构建兼容：** 支持 `index.pb` 格式的扩展仓库（如 Keiyoushi），保持 `eu.kanade.tachiyomi` 扩展 ABI 兼容，并移除未使用的 Firebase 依赖。
+
 ---
 
 ## 📱 App Highlights
@@ -100,9 +117,9 @@ ShinKu is built upon the incredible work of the following projects and developer
 
 ## 🛠 Setup & Installation
 
-1.  **Download:** Grab the latest `ShinKu-*.apk` from [Releases](https://github.com/Harrys-HQ/ShinKu/releases/latest). You can also track and update ShinKu automatically via [Obtainium](https://github.com/ImranR98/Obtainium) using this repository URL.
-2.  **API Setup:** To enable **Vibe Search**, get a free API key from [Google AI Studio](https://aistudio.google.com/app/apikey) and enter it in **Settings > ShinKu Features > ShinKu AI & Engines**.
-3.  **Performance:** Enable **120Hz support** or the **E-Ink profile** in **Settings > ShinKu Features > Performance**.
+1.  **Download:** Grab the latest `ShinKu-*.apk` from this fork's [Releases](https://github.com/wyyqdg/ShinKu/releases/latest). You can also track and update ShinKu automatically via [Obtainium](https://github.com/ImranR98/Obtainium) using this repository URL.
+2.  **API Setup:** To enable **Vibe Search** or AI translation, get an API key from [Google AI Studio](https://aistudio.google.com/app/apikey) or another supported provider and enter it in **Settings > ShinKu Settings > ShinKu AI & Engines** (中文界面：**设置 > ShinKu 设置 > ShinKu AI 与引擎**).
+3.  **Performance:** Enable **120Hz support** or the **E-Ink profile** in **Settings > ShinKu Settings > Performance mode**.
 4.  **Migration:** Coming from Mihon or SY? Backups are fully compatible! Just restore your `.tachibk` file in **Settings > Data and storage**.
 
 ---
