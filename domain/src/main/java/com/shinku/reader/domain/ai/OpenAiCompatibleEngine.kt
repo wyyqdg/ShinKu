@@ -6,6 +6,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,7 +25,10 @@ class OpenAiCompatibleEngine(
     override val id: String = "openai_compatible"
     override val name: String = "OpenAI-Compatible (OpenRouter / DeepSeek / Groq / OpenAI / Custom)"
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
     private val readerContextClient by lazy { networkHelper.client.forReaderContext() }
 
     data class ResolvedConfig(
@@ -31,8 +38,11 @@ class OpenAiCompatibleEngine(
         val model: String,
         val isOpenRouter: Boolean,
     ) {
+        val isCustom: Boolean
+            get() = provider == "custom" || provider.startsWith(CustomAiProvider.PROVIDER_PREFIX)
+
         val isAvailable: Boolean
-            get() = if (provider == "custom") baseUrl.isNotBlank() else apiKey.isNotBlank()
+            get() = if (isCustom) baseUrl.isNotBlank() else apiKey.isNotBlank()
 
         val readerDestination: String?
             get() = baseUrl.toHttpUrlOrNull()?.let { "${it.redact()} ($model)" }
@@ -40,8 +50,8 @@ class OpenAiCompatibleEngine(
 
     fun resolveConfig(): ResolvedConfig {
         val provider = shinkuPreferences.aiEngineProvider().get()
-        return when (provider) {
-            "openrouter" -> {
+        return when {
+            provider == "openrouter" -> {
                 val modelPref = shinkuPreferences.openRouterModel().get()
                 ResolvedConfig(
                     provider = "openrouter",
@@ -51,27 +61,27 @@ class OpenAiCompatibleEngine(
                     isOpenRouter = true,
                 )
             }
-            "deepseek" -> {
-                val modelPref = shinkuPreferences.openAiModel().get()
+            provider == "deepseek" -> {
+                val modelPref = shinkuPreferences.deepSeekModel().get()
                 ResolvedConfig(
                     provider = "deepseek",
                     baseUrl = "https://api.deepseek.com/v1",
-                    apiKey = shinkuPreferences.openAiApiKey().get().trim(),
+                    apiKey = shinkuPreferences.deepSeekApiKey().get().trim(),
                     model = resolveModel(modelPref, "deepseek"),
                     isOpenRouter = false,
                 )
             }
-            "groq" -> {
-                val modelPref = shinkuPreferences.openAiModel().get()
+            provider == "groq" -> {
+                val modelPref = shinkuPreferences.groqModel().get()
                 ResolvedConfig(
                     provider = "groq",
                     baseUrl = "https://api.groq.com/openai/v1",
-                    apiKey = shinkuPreferences.openAiApiKey().get().trim(),
+                    apiKey = shinkuPreferences.groqApiKey().get().trim(),
                     model = resolveModel(modelPref, "groq"),
                     isOpenRouter = false,
                 )
             }
-            "openai" -> {
+            provider == "openai" -> {
                 val modelPref = shinkuPreferences.openAiModel().get()
                 ResolvedConfig(
                     provider = "openai",
@@ -81,14 +91,26 @@ class OpenAiCompatibleEngine(
                     isOpenRouter = false,
                 )
             }
-            "custom" -> {
-                val customUrl = shinkuPreferences.openAiBaseUrl().get().trim().ifBlank { "https://api.openai.com/v1" }
+            provider == "custom" -> {
+                val customUrl = shinkuPreferences.openAiBaseUrl().get().trim()
+                    .ifBlank { ShinKuPreferences.DEFAULT_OPENAI_BASE_URL }
                 val modelPref = shinkuPreferences.openAiModel().get()
                 ResolvedConfig(
                     provider = "custom",
                     baseUrl = customUrl.removeSuffix("/"),
                     apiKey = shinkuPreferences.openAiApiKey().get().trim(),
                     model = resolveModel(modelPref, "custom"),
+                    isOpenRouter = customUrl.contains("openrouter.ai", ignoreCase = true),
+                )
+            }
+            provider.startsWith(CustomAiProvider.PROVIDER_PREFIX) -> {
+                val profile = shinkuPreferences.customAiProviderByKey(provider)
+                val customUrl = profile?.baseUrl?.trim().orEmpty().removeSuffix("/")
+                ResolvedConfig(
+                    provider = provider,
+                    baseUrl = customUrl,
+                    apiKey = profile?.apiKey?.trim().orEmpty(),
+                    model = resolveModel(profile?.model.orEmpty(), "custom"),
                     isOpenRouter = customUrl.contains("openrouter.ai", ignoreCase = true),
                 )
             }
@@ -116,14 +138,11 @@ class OpenAiCompatibleEngine(
 
     private suspend fun generateText(prompt: String, config: ResolvedConfig, readerContext: Boolean): Result<String> = withContext(Dispatchers.IO) {
         if (!config.isAvailable) {
-            return@withContext Result.failure(IllegalStateException("API Key not set for ${config.provider}"))
+            val missing = if (config.isCustom) "Base URL not set" else "API Key not set"
+            return@withContext Result.failure(IllegalStateException("$missing for ${config.provider}"))
         }
 
-        val endpoint = if (config.baseUrl.endsWith("/chat/completions")) {
-            config.baseUrl
-        } else {
-            "${config.baseUrl.removeSuffix("/")}/chat/completions"
-        }
+        val endpoint = chatEndpoint(config.baseUrl)
 
         val modelsToTry = when (config.provider.takeUnless { readerContext }) {
             "openrouter" -> listOf(
@@ -178,12 +197,7 @@ class OpenAiCompatibleEngine(
                     val responseBody = response.body.string()
                     if (!response.isSuccessful) {
                         if (readerContext) return@withContext Result.failure(IllegalStateException("HTTP ${response.code}"))
-                        val parsedMessage = try {
-                            val errObj = json.parseToJsonElement(responseBody).jsonObject["error"]?.jsonObject
-                            errObj?.get("message")?.jsonPrimitive?.content
-                        } catch (_: Exception) {
-                            null
-                        }
+                        val parsedMessage = parseErrorMessage(responseBody)
                         val detail = parsedMessage ?: responseBody
                         if (response.code in listOf(400, 404, 429, 500, 502, 503)) {
                             lastError = Exception("HTTP ${response.code}: $detail")
@@ -210,6 +224,40 @@ class OpenAiCompatibleEngine(
         Result.failure(lastError ?: Exception("Failed to generate text from ${config.provider}"))
     }
 
+    suspend fun listModels(baseUrl: String, apiKey: String): Result<List<String>> = withContext(Dispatchers.IO) {
+        val trimmedBaseUrl = baseUrl.trim()
+        if (trimmedBaseUrl.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("Base URL is required"))
+        }
+        try {
+            val requestBuilder = Request.Builder()
+                .url(modelsEndpoint(trimmedBaseUrl))
+                .get()
+                .addHeader("Accept", "application/json")
+            val trimmedKey = apiKey.trim()
+            if (trimmedKey.isNotBlank()) {
+                requestBuilder.addHeader("Authorization", "Bearer $trimmedKey")
+            }
+            if (trimmedBaseUrl.contains("openrouter.ai", ignoreCase = true)) {
+                requestBuilder.addHeader("HTTP-Referer", "https://shinku.app")
+                requestBuilder.addHeader("X-Title", "ShinKu Reader")
+            }
+            networkHelper.client.newCall(requestBuilder.build()).execute().use { response ->
+                val body = response.body.string()
+                if (!response.isSuccessful) {
+                    val detail = parseErrorMessage(body) ?: body.ifBlank { response.message }
+                    Result.failure(IllegalStateException("HTTP ${response.code}: $detail"))
+                } else {
+                    Result.success(parseModelIds(body))
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun generateTitles(prompt: String): Result<List<String>> = withContext(Dispatchers.IO) {
         val textResult = generateText(prompt)
         textResult.map { text ->
@@ -229,6 +277,52 @@ class OpenAiCompatibleEngine(
     }
 
     companion object {
+        fun chatEndpoint(baseUrl: String): String {
+            var base = baseUrl.trim().trimEnd('/')
+            if (base.endsWith("/models")) base = base.removeSuffix("/models")
+            return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+        }
+
+        fun modelsEndpoint(baseUrl: String): String {
+            var base = baseUrl.trim().trimEnd('/')
+            if (base.endsWith("/chat/completions")) base = base.removeSuffix("/chat/completions")
+            return if (base.endsWith("/models")) base else "$base/models"
+        }
+
+        fun parseModelIds(body: String): List<String> {
+            val root = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return emptyList()
+            val ids = mutableListOf<String>()
+
+            fun collectModels(element: JsonElement?) {
+                val array = element as? JsonArray ?: return
+                array.forEach { item ->
+                    val id = when (item) {
+                        is JsonObject -> item["id"].stringContent() ?: item["name"].stringContent()
+                        is JsonPrimitive -> item.content
+                        else -> null
+                    }
+                    if (!id.isNullOrBlank()) ids += id.trim()
+                }
+            }
+
+            collectModels(root["data"])
+            if (ids.isEmpty()) collectModels(root["models"])
+            return ids.filter { it.isNotBlank() }.distinct().sorted()
+        }
+
+        private fun JsonElement?.stringContent(): String? = (this as? JsonPrimitive)?.content
+
+        private fun parseErrorMessage(responseBody: String): String? = try {
+            val errorElement = Json.parseToJsonElement(responseBody).jsonObject["error"]
+            if (errorElement is JsonObject) {
+                errorElement["message"]?.jsonPrimitive?.content
+            } else {
+                (errorElement as? JsonPrimitive)?.content
+            }
+        } catch (_: Exception) {
+            null
+        }
+
         fun resolveModel(model: String, provider: String): String {
             val trimmed = model.trim()
             if (trimmed.isNotBlank() && !trimmed.equals("auto", ignoreCase = true)) {

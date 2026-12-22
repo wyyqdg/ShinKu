@@ -2,12 +2,20 @@ package com.shinku.reader.exh.source
 
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.domain.ai.CustomAiProvider
 import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import com.shinku.reader.domain.manga.model.Manga
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class ShinKuPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
+    private val customAiProvidersJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
     fun geminiApiKey() = preferenceStore.getString("pref_gemini_api_key", "")
 
     fun geminiModel() = preferenceStore.getString("pref_gemini_model", "auto")
@@ -51,9 +59,162 @@ class ShinKuPreferences(
 
     fun openAiApiKey() = preferenceStore.getString("pref_openai_api_key", "")
 
-    fun openAiBaseUrl() = preferenceStore.getString("pref_openai_base_url", "https://api.openai.com/v1")
+    fun openAiBaseUrl() = preferenceStore.getString("pref_openai_base_url", DEFAULT_OPENAI_BASE_URL)
 
     fun openAiModel() = preferenceStore.getString("pref_openai_model", "auto")
+
+    fun deepSeekApiKey() = preferenceStore.getString("pref_deepseek_api_key", "")
+
+    fun deepSeekModel() = preferenceStore.getString("pref_deepseek_model", "auto")
+
+    fun groqApiKey() = preferenceStore.getString("pref_groq_api_key", "")
+
+    fun groqModel() = preferenceStore.getString("pref_groq_model", "auto")
+
+    fun customAiProviders() = preferenceStore.getObjectFromString(
+        key = CUSTOM_PROVIDERS_KEY,
+        defaultValue = emptyList<CustomAiProvider>(),
+        serializer = { customAiProvidersJson.encodeToString(it) },
+        deserializer = { raw ->
+            if (raw.isBlank()) {
+                emptyList()
+            } else {
+                runCatching {
+                    customAiProvidersJson.decodeFromString<List<CustomAiProvider>>(raw)
+                }.getOrDefault(emptyList())
+            }
+        },
+    )
+
+    fun customAiProviderByKey(providerKey: String): CustomAiProvider? {
+        if (!providerKey.startsWith(CustomAiProvider.PROVIDER_PREFIX)) return null
+        val id = providerKey.removePrefix(CustomAiProvider.PROVIDER_PREFIX)
+        val stored = customAiProviders().get()
+        return stored.firstOrNull { it.id == id }
+            ?: legacyCustomAiProvider()?.takeIf { it.id == id }
+    }
+
+    @Synchronized
+    fun upsertCustomAiProvider(provider: CustomAiProvider) {
+        if (provider.id.isBlank()) return
+        val current = resolvedCustomAiProviders()
+        val index = current.indexOfFirst { it.id == provider.id }
+        val updated = if (index >= 0) {
+            current.toMutableList().also { it[index] = provider }
+        } else {
+            current + provider
+        }
+        customAiProviders().set(updated)
+    }
+
+    @Synchronized
+    fun deleteCustomAiProvider(providerId: String) {
+        val current = resolvedCustomAiProviders()
+        if (current.none { it.id == providerId }) return
+        val remaining = current.filterNot { it.id == providerId }
+        customAiProviders().set(remaining)
+        val selected = aiEngineProvider().get()
+        if (selected == providerKey(providerId) || selected == "custom") {
+            aiEngineProvider().set(remaining.firstOrNull()?.providerKey ?: "auto")
+        }
+    }
+
+    @Synchronized
+    fun moveCustomAiProvider(providerId: String, offset: Int) {
+        if (offset == 0) return
+        val current = resolvedCustomAiProviders().toMutableList()
+        val index = current.indexOfFirst { it.id == providerId }
+        val target = index + offset
+        if (index < 0 || target !in current.indices) return
+        val provider = current.removeAt(index)
+        current.add(target, provider)
+        customAiProviders().set(current)
+    }
+
+    fun legacyCustomAiProvider(): CustomAiProvider? {
+        val selected = aiEngineProvider().get()
+        val customSelected = isCustomProviderKey(selected)
+        val legacyUrl = openAiBaseUrl().get().trim()
+        val legacyKey = openAiApiKey().get().trim()
+        val legacyModel = openAiModel().get().trim()
+        val hasLegacyCustomUrl = legacyUrl.isNotBlank() && legacyUrl != DEFAULT_OPENAI_BASE_URL
+        if (!customSelected && !hasLegacyCustomUrl) return null
+        return CustomAiProvider(
+            id = LEGACY_CUSTOM_PROVIDER_ID,
+            name = "",
+            baseUrl = legacyUrl.ifBlank { DEFAULT_OPENAI_BASE_URL },
+            apiKey = if (customSelected) legacyKey else "",
+            model = legacyModel.ifBlank { "auto" },
+        )
+    }
+
+    @Synchronized
+    fun migrateLegacyAiProviderSettings() {
+        val selected = aiEngineProvider().get()
+        val legacyKey = openAiApiKey().get().trim()
+        val legacyModel = openAiModel().get().trim()
+        val legacy = legacyCustomAiProvider()
+
+        if (customAiProviders().get().isEmpty() && legacy != null) {
+            val customOwnsLegacyKey = isCustomProviderKey(selected)
+            val profile = if (customOwnsLegacyKey) {
+                legacy.copy(
+                    apiKey = legacyKey,
+                    model = legacyModel.ifBlank { "auto" },
+                )
+            } else {
+                legacy
+            }
+            customAiProviders().set(listOf(profile))
+            openAiBaseUrl().delete()
+            if (customOwnsLegacyKey) {
+                aiEngineProvider().set(profile.providerKey)
+                clearLegacyOpenAiCredentials()
+            }
+        }
+
+        when (selected) {
+            "deepseek" -> if (deepSeekApiKey().get().isBlank() && legacyKey.isNotBlank()) {
+                deepSeekApiKey().set(legacyKey)
+                migrateLegacyModel(deepSeekModel(), legacyModel)
+                clearLegacyOpenAiCredentials()
+            }
+            "groq" -> if (groqApiKey().get().isBlank() && legacyKey.isNotBlank()) {
+                groqApiKey().set(legacyKey)
+                migrateLegacyModel(groqModel(), legacyModel)
+                clearLegacyOpenAiCredentials()
+            }
+        }
+
+        val profiles = customAiProviders().get()
+        if (selected.startsWith(CustomAiProvider.PROVIDER_PREFIX) && profiles.none { it.providerKey == selected }) {
+            aiEngineProvider().set(profiles.firstOrNull()?.providerKey ?: "auto")
+        } else if (selected == "custom") {
+            aiEngineProvider().set(profiles.firstOrNull()?.providerKey ?: "auto")
+        }
+    }
+
+    private fun migrateLegacyModel(modelPreference: Preference<String>, legacyModel: String) {
+        if (
+            legacyModel.isNotBlank() &&
+            !legacyModel.equals("auto", ignoreCase = true) &&
+            modelPreference.get().equals("auto", ignoreCase = true)
+        ) {
+            modelPreference.set(legacyModel)
+        }
+    }
+
+    private fun clearLegacyOpenAiCredentials() {
+        openAiApiKey().delete()
+        openAiModel().delete()
+        openAiBaseUrl().delete()
+    }
+
+    private fun resolvedCustomAiProviders(): List<CustomAiProvider> {
+        val stored = customAiProviders().get()
+        if (stored.isNotEmpty()) return stored
+        return listOfNotNull(legacyCustomAiProvider())
+    }
 
     fun translationEngine() = preferenceStore.getString("pref_translation_engine", "auto")
 
@@ -134,14 +295,33 @@ class ShinKuPreferences(
     }
 
     fun isAiConfigured(): Boolean {
-        return when (aiEngineProvider().get()) {
-            "openrouter" -> openRouterApiKey().get().isNotBlank()
-            "deepseek", "groq", "openai" -> openAiApiKey().get().isNotBlank()
-            "custom" -> openAiBaseUrl().get().isNotBlank()
-            "cloud" -> geminiApiKey().get().isNotBlank()
+        val provider = aiEngineProvider().get()
+        return when {
+            provider == "openrouter" -> openRouterApiKey().get().isNotBlank()
+            provider == "deepseek" -> deepSeekApiKey().get().isNotBlank()
+            provider == "groq" -> groqApiKey().get().isNotBlank()
+            provider == "openai" -> openAiApiKey().get().isNotBlank()
+            provider == "custom" -> openAiBaseUrl().get().isNotBlank()
+            provider.startsWith(CustomAiProvider.PROVIDER_PREFIX) ->
+                customAiProviderByKey(provider)?.baseUrl?.isNotBlank() == true
+            provider == "cloud" -> geminiApiKey().get().isNotBlank()
             else -> geminiApiKey().get().isNotBlank() ||
                 openRouterApiKey().get().isNotBlank() ||
-                openAiApiKey().get().isNotBlank()
+                deepSeekApiKey().get().isNotBlank() ||
+                groqApiKey().get().isNotBlank() ||
+                openAiApiKey().get().isNotBlank() ||
+                customAiProviders().get().any { it.baseUrl.isNotBlank() }
         }
+    }
+
+    private fun providerKey(id: String): String = "${CustomAiProvider.PROVIDER_PREFIX}$id"
+
+    private fun isCustomProviderKey(provider: String): Boolean =
+        provider == "custom" || provider.startsWith(CustomAiProvider.PROVIDER_PREFIX)
+
+    companion object {
+        private const val CUSTOM_PROVIDERS_KEY = "pref_custom_ai_providers"
+        private const val LEGACY_CUSTOM_PROVIDER_ID = "legacy"
+        const val DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
     }
 }

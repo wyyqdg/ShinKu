@@ -2368,4 +2368,25 @@
     <string name="shinku_pre_translate_chapter_subtitle_pages_engine">Batch OCR all %1$d pages into %2$s · %3$s</string>
     <string name="shinku_chapter_translation_complete_failed">Chapter translation finished: %1$d pages translated, %2$d failed</string>
     <string name="shinku_chapter_translation_complete_fallback">Chapter translation finished: %1$d pages translated (%2$d fell back to on-device)</string>
+    <string name="shinku_custom_provider_manager_title">Custom providers</string>
+    <string name="shinku_custom_provider_manager_summary">Add multiple OpenAI-compatible providers, reorder them, and fetch available models.</string>
+    <string name="shinku_custom_provider_add">Add custom provider</string>
+    <string name="shinku_custom_provider_edit">Edit custom provider</string>
+    <string name="shinku_custom_provider_name">Provider name</string>
+    <string name="shinku_custom_provider_name_summary">Optional label shown in the provider list</string>
+    <string name="shinku_custom_provider_use">Use</string>
+    <string name="shinku_custom_provider_active">Current</string>
+    <string name="shinku_custom_provider_move_up">Move up</string>
+    <string name="shinku_custom_provider_move_down">Move down</string>
+    <string name="shinku_custom_provider_delete_confirm_title">Delete custom provider?</string>
+    <string name="shinku_custom_provider_delete_confirm_message">This removes the saved URL, API key, and model for %1$s.</string>
+    <string name="shinku_custom_provider_base_url_required">Base URL is required</string>
+    <string name="shinku_custom_provider_fetch_models">Fetch models</string>
+    <string name="shinku_custom_provider_fetch_models_first">Enter the base URL first.</string>
+    <string name="shinku_custom_provider_fetch_models_failed">Failed to fetch models: %1$s</string>
+    <string name="shinku_custom_provider_fetch_models_empty">No models returned by this endpoint.</string>
+    <string name="shinku_custom_provider_models_available">Available models (%1$d)</string>
+    <string name="shinku_custom_provider_models_search">Search models</string>
+    <string name="shinku_custom_provider_models_no_match">No matching models.</string>
+    <string name="shinku_custom_provider_no_providers">No custom providers yet. Add one below.</string>
 </resources>

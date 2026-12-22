@@ -1351,7 +1351,11 @@ class ReaderViewModel(
             "groq" -> "Groq"
             "openai" -> "OpenAI"
             "custom" -> localized(MR.strings.shinku_translation_provider_custom_short)
-            else -> "Gemini"
+            else -> if (provider.providerId.startsWith("custom:")) {
+                localized(MR.strings.shinku_translation_provider_custom_short)
+            } else {
+                "Gemini"
+            }
         }
         return localized(MR.strings.shinku_translation_engine_short_cloud, providerName)
     }

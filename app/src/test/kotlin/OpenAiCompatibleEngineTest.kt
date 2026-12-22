@@ -1,4 +1,9 @@
+import com.shinku.reader.core.common.preference.Preference
+import com.shinku.reader.domain.ai.CustomAiProvider
 import com.shinku.reader.domain.ai.OpenAiCompatibleEngine
+import com.shinku.reader.exh.source.ShinKuPreferences
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -9,7 +14,10 @@ import org.junit.jupiter.api.Test
 
 class OpenAiCompatibleEngineTest {
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
 
     @Test
     fun verifyModelResolutionDefaults() {
@@ -24,6 +32,77 @@ class OpenAiCompatibleEngineTest {
         assertEquals("anthropic/claude-3.5-sonnet", OpenAiCompatibleEngine.resolveModel("anthropic/claude-3.5-sonnet", "openrouter"))
         assertEquals("meta-llama/llama-3.3-70b-instruct:free", OpenAiCompatibleEngine.resolveModel("meta-llama/llama-3.3-70b-instruct:free", "openrouter"))
         assertEquals("deepseek-reasoner", OpenAiCompatibleEngine.resolveModel("deepseek-reasoner", "deepseek"))
+    }
+
+    @Test
+    fun verifyEndpointNormalization() {
+        assertEquals(
+            "https://api.example.com/v1/models",
+            OpenAiCompatibleEngine.modelsEndpoint("https://api.example.com/v1/"),
+        )
+        assertEquals(
+            "https://api.example.com/v1/models",
+            OpenAiCompatibleEngine.modelsEndpoint("https://api.example.com/v1/chat/completions"),
+        )
+        assertEquals(
+            "https://api.example.com/v1/models",
+            OpenAiCompatibleEngine.modelsEndpoint("https://api.example.com/v1/models/"),
+        )
+        assertEquals(
+            "https://api.example.com/v1/chat/completions",
+            OpenAiCompatibleEngine.chatEndpoint("https://api.example.com/v1/models"),
+        )
+    }
+
+    @Test
+    fun parseOpenAiCompatibleModelLists() {
+        val dataPayload = """{"data":[{"id":"gpt-4o"},{"id":"claude-3"},{"id":"gpt-4o"}]}"""
+        assertEquals(listOf("claude-3", "gpt-4o"), OpenAiCompatibleEngine.parseModelIds(dataPayload))
+
+        val modelsPayload = """{"models":[{"name":"llama3"},{"id":"qwen2.5"}]}"""
+        assertEquals(listOf("llama3", "qwen2.5"), OpenAiCompatibleEngine.parseModelIds(modelsPayload))
+        assertEquals(emptyList<String>(), OpenAiCompatibleEngine.parseModelIds("not-json"))
+    }
+
+    @Test
+    fun resolveConfigReadsDedicatedProviderCredentials() {
+        val preferences = mockk<ShinKuPreferences> {
+            every { aiEngineProvider() } returns pref("groq")
+            every { groqApiKey() } returns pref("groq-key")
+            every { groqModel() } returns pref("groq-model")
+        }
+        val engine = OpenAiCompatibleEngine(mockk(relaxed = true), preferences)
+        val config = engine.resolveConfig()
+
+        assertEquals("groq", config.provider)
+        assertEquals("https://api.groq.com/openai/v1", config.baseUrl)
+        assertEquals("groq-key", config.apiKey)
+        assertEquals("groq-model", config.model)
+        assertTrue(config.isAvailable)
+    }
+
+    @Test
+    fun resolveConfigReadsCustomProviderProfile() {
+        val profile = CustomAiProvider(
+            id = "local",
+            name = "Local",
+            baseUrl = "http://127.0.0.1:11434/v1/",
+            apiKey = "local-key",
+            model = "llama3",
+        )
+        val preferences = mockk<ShinKuPreferences> {
+            every { aiEngineProvider() } returns pref("custom:local")
+            every { customAiProviderByKey("custom:local") } returns profile
+        }
+        val engine = OpenAiCompatibleEngine(mockk(relaxed = true), preferences)
+        val config = engine.resolveConfig()
+
+        assertEquals("custom:local", config.provider)
+        assertEquals("http://127.0.0.1:11434/v1", config.baseUrl)
+        assertEquals("local-key", config.apiKey)
+        assertEquals("llama3", config.model)
+        assertTrue(config.isCustom)
+        assertTrue(config.isAvailable)
     }
 
     @Test
@@ -85,4 +164,6 @@ class OpenAiCompatibleEngineTest {
 
         assertEquals("Provider returned error: Insufficient credits on OpenRouter", message)
     }
+
+    private fun pref(value: String): Preference<String> = mockk { every { get() } returns value }
 }

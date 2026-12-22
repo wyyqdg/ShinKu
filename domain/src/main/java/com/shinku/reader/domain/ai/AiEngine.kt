@@ -67,13 +67,19 @@ class AiEngineRegistry(
     private val engines: List<AiEngine>,
     private val shinkuPreferences: ShinKuPreferences,
 ) {
+    fun getOpenAiCompatibleEngine(): OpenAiCompatibleEngine? =
+        engines.firstOrNull { it is OpenAiCompatibleEngine } as? OpenAiCompatibleEngine
+
     fun getAvailableEngines(): List<AiEngine> {
         return engines.filter { it.isAvailable }
     }
 
     fun getActiveEngine(): AiEngine {
         val preferred = shinkuPreferences.aiEngineProvider().get()
-        if (preferred in listOf("openrouter", "deepseek", "groq", "openai", "custom", "openai_compatible")) {
+        if (
+            preferred in listOf("openrouter", "deepseek", "groq", "openai", "custom", "openai_compatible") ||
+            preferred.startsWith(CustomAiProvider.PROVIDER_PREFIX)
+        ) {
             engines.firstOrNull { it.id == "openai_compatible" }?.let { return it }
         }
         if (preferred == "cloud" || preferred == "gemini") {

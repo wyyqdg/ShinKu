@@ -25,14 +25,17 @@ data class AiSetupSnapshot(
 
 object AiSetupHelper {
 
-    fun providerLabel(provider: String): String = when (provider) {
-        "cloud" -> "Google Gemini"
-        "auto" -> "Automatic (Gemini)"
-        "openrouter" -> "OpenRouter"
-        "deepseek" -> "DeepSeek"
-        "groq" -> "Groq"
-        "openai" -> "OpenAI"
-        "custom" -> "Custom (OpenAI-Compatible)"
+    fun isCustomProvider(provider: String): Boolean =
+        provider == "custom" || provider.startsWith("custom:")
+
+    fun providerLabel(provider: String): String = when {
+        isCustomProvider(provider) -> "Custom (OpenAI-Compatible)"
+        provider == "cloud" -> "Google Gemini"
+        provider == "auto" -> "Automatic (Gemini)"
+        provider == "openrouter" -> "OpenRouter"
+        provider == "deepseek" -> "DeepSeek"
+        provider == "groq" -> "Groq"
+        provider == "openai" -> "OpenAI"
         else -> "Google Gemini"
     }
 
@@ -64,7 +67,7 @@ object AiSetupHelper {
         val sanitized = redactSecret(rawMessage.orEmpty(), secret)
         val lower = sanitized.lowercase()
         val label = providerLabel(provider)
-        val isCustom = provider == "custom"
+        val isCustom = isCustomProvider(provider)
 
         return when {
             "401" in lower ||
@@ -111,7 +114,7 @@ object AiSetupHelper {
         val trimmedModel = model.trim()
         val trimmedUrl = baseUrl.trim()
 
-        val credentialState = if (provider == "custom") {
+        val credentialState = if (isCustomProvider(provider)) {
             when {
                 trimmedUrl.isBlank() -> AiCredentialState.MISSING_BASE_URL
                 trimmedKey.isNotBlank() -> AiCredentialState.CONFIGURED

@@ -61,6 +61,16 @@ class AiSetupStatusTest {
         )
         assertEquals(AiCredentialState.MISSING_BASE_URL, missingBaseUrl.credentialState)
         assertEquals("Auto", missingBaseUrl.modelSummary)
+
+        val profileCustom = AiSetupHelper.buildSnapshot(
+            provider = "custom:local",
+            apiKey = "",
+            model = "llama3",
+            baseUrl = "http://127.0.0.1:11434/v1",
+            translationEngine = "mlkit",
+        )
+        assertEquals("Custom (OpenAI-Compatible)", profileCustom.providerLabel)
+        assertEquals(AiCredentialState.OPTIONAL_LOCAL, profileCustom.credentialState)
     }
 
     @Test
