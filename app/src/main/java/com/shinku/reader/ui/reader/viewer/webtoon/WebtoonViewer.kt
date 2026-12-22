@@ -216,7 +216,7 @@ class WebtoonViewer(
         val pages = page.chapter.pages ?: return null
         if (pages.isEmpty()) return null
         val position = adapter.items.indexOf(page)
-        val view = if (position >= 0) recycler.findViewByPosition(position) else null
+        val view = if (position >= 0) layoutManager.findViewByPosition(position) else null
         val withinPage = if (view != null && view.height > 0) {
             (-view.top).toFloat().coerceIn(0f, view.height.toFloat()) / view.height
         } else {
