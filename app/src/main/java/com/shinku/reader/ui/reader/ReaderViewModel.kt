@@ -145,7 +145,6 @@ import java.util.Collections
 import java.util.Date
 
 private const val CONTEXT_PAGE_LOAD_TIMEOUT_MS = 8_000L
-private const val CONTEXT_CHAPTER_LOAD_TIMEOUT_MS = 8_000L
 private const val AUTO_PRETRANSLATE_RETRY_DELAY_MS = 10_000L
 private const val AUTO_PRETRANSLATE_MAX_ATTEMPTS = 3
 
@@ -2195,80 +2194,15 @@ class ReaderViewModel(
         )
     }
 
-    private fun cachedContextPageData(
-        pageIndex: Int,
-        blocks: List<TranslatedBlock>,
-    ): ContextPageData? {
-        val rawTexts = sourceTextsFromBlocks(blocks)
-        if (rawTexts.isEmpty()) return null
-        return ContextPageData(
-            sourcePage = ReaderTranslationContextFormatter.SourcePage(
-                pageNumber = pageIndex + 1,
-                text = rawTexts.joinToString(" "),
-            ),
-            hints = terminologyHintsFromBlocks(blocks),
-        )
-    }
-
-    private suspend fun collectPreviousChapterContext(
-        previousChapter: ReaderChapter,
-        currentChapterId: Long,
-        profile: ReaderTranslationProfile,
-    ): List<ContextPageData> {
-        val previousChapterId = previousChapter.chapter.id ?: return emptyList()
-        if (previousChapterId <= 0L || previousChapterId == currentChapterId) return emptyList()
-        val cached = cachedChapterTranslations(previousChapterId, profile)
-        val loadedPages = previousChapter.pages
-        if (!loadedPages.isNullOrEmpty()) {
-            return loadedPages.sortedBy { it.index }.takeLast(1).mapNotNull { target ->
-                contextPageData(target, previousChapter, previousChapterId, profile, cached, allowOcr = true)
-            }
-        }
-        if (!cached.isNullOrEmpty()) {
-            return cached.toSortedMap().entries.toList().takeLast(1).mapNotNull { (index, blocks) ->
-                cachedContextPageData(index, blocks)
-            }
-        }
-        if (!canLoadAhead()) return emptyList()
-        val pages = try {
-            withTimeoutOrNull(CONTEXT_CHAPTER_LOAD_TIMEOUT_MS) {
-                preload(previousChapter)
-                previousChapter.pages
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        if (pages.isNullOrEmpty()) return emptyList()
-        return pages.sortedBy { it.index }.takeLast(1).mapNotNull { target ->
-            contextPageData(target, previousChapter, previousChapterId, profile, cached, allowOcr = true)
-        }
-    }
-
     private suspend fun buildTranslationContext(
         page: ReaderPage,
         chapter: ReaderChapter,
         chapterId: Long,
         profile: ReaderTranslationProfile,
     ): String {
-        val chapterPosition = chapterList.indexOfFirst { it.chapter.id == chapter.chapter.id }
-        val viewer = state.value.viewerChapters
-        val previousChapter = if (chapterPosition >= 0) {
-            chapterList.getOrNull(chapterPosition - 1)
-        } else {
-            viewer?.prevChapter?.takeIf { it.chapter.id != chapter.chapter.id }
-        }
-        val nextChapter = if (chapterPosition >= 0) {
-            chapterList.getOrNull(chapterPosition + 1)
-        } else {
-            viewer?.nextChapter?.takeIf { it.chapter.id != chapter.chapter.id }
-        }
         val metadata = buildList {
             manga?.title?.takeIf { it.isNotBlank() }?.let { add("Series: $it") }
             chapter.chapter.name.takeIf { it.isNotBlank() }?.let { add("Current chapter: $it") }
-            previousChapter?.chapter?.name?.takeIf { it.isNotBlank() }?.let { add("Previous chapter: $it") }
-            nextChapter?.chapter?.name?.takeIf { it.isNotBlank() }?.let { add("Next chapter: $it") }
         }
 
         val currentCached = cachedChapterTranslations(chapterId, profile)
@@ -2276,25 +2210,17 @@ class ReaderViewModel(
         val previousPageData = pages
             .filter { it.index < page.index }
             .sortedByDescending { it.index }
-            .take(2)
-            .reversed()
+            .take(1)
             .mapNotNull { target ->
                 contextPageData(target, chapter, chapterId, profile, currentCached, allowOcr = true)
             }
-        val previousChapterData = previousChapter?.let { previous ->
-            collectPreviousChapterContext(previous, chapterId, profile)
-        }.orEmpty()
         val nextPageData = pages.firstOrNull { it.index == page.index + 1 }?.let { target ->
-            contextPageData(target, chapter, chapterId, profile, currentCached, allowOcr = false)
+            contextPageData(target, chapter, chapterId, profile, currentCached, allowOcr = true)
         }
-        val hints = buildList {
-            addAll(previousPageData.asReversed().flatMap { it.hints })
-            addAll(previousChapterData.asReversed().flatMap { it.hints })
-        }
+        val hints = previousPageData.flatMap { it.hints }
         return ReaderTranslationContextFormatter.build(
             metadata = metadata,
             previousPages = previousPageData.map { it.sourcePage },
-            previousChapterPages = previousChapterData.map { it.sourcePage },
             nextPage = nextPageData?.sourcePage,
             terminologyHints = hints,
         )
