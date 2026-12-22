@@ -2190,7 +2190,9 @@ private fun TranslationProgressPill(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = stringResource(MR.strings.action_cancel),
+                    contentDescription = com.shinku.reader.presentation.core.i18n.stringResource(
+                        MR.strings.action_cancel,
+                    ),
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
