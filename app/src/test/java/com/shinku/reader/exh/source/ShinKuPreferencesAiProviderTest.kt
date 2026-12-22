@@ -75,7 +75,7 @@ class ShinKuPreferencesAiProviderTest {
         assertEquals("", custom.apiKey)
         assertEquals("shared-model", custom.model)
         assertTrue(preferences.openAiApiKey().get().isEmpty())
-        assertTrue(preferences.openAiModel().get().isEmpty())
+        assertEquals("auto", preferences.openAiModel().get())
     }
 
     @Test
@@ -94,7 +94,7 @@ class ShinKuPreferencesAiProviderTest {
         assertEquals("custom-key", custom.apiKey)
         assertEquals("llama3", custom.model)
         assertTrue(preferences.openAiApiKey().get().isEmpty())
-        assertTrue(preferences.openAiModel().get().isEmpty())
+        assertEquals("auto", preferences.openAiModel().get())
     }
 }
 
