@@ -47,13 +47,13 @@ import com.shinku.reader.presentation.more.components.ReaderIdentityDialog
 import com.shinku.reader.presentation.more.settings.Preference
 import com.shinku.reader.presentation.more.settings.screen.appearance.AppLanguageScreen
 import com.shinku.reader.presentation.more.settings.widget.ActiveCustomAiProviderPreferences
+import com.shinku.reader.presentation.more.settings.widget.AddCustomAiProviderDialog
 import com.shinku.reader.presentation.more.settings.widget.AiConnectionStatusCard
 import com.shinku.reader.presentation.more.settings.widget.AiCredentialState
 import com.shinku.reader.presentation.more.settings.widget.AiSetupHelper
 import com.shinku.reader.presentation.more.settings.widget.AiTestState
 import com.shinku.reader.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import com.shinku.reader.presentation.more.settings.widget.AppThemePreferenceWidget
-import com.shinku.reader.presentation.more.settings.widget.CustomAiProvidersManager
 import com.shinku.reader.presentation.more.stats.badgeDisplayName
 import com.shinku.reader.ui.browse.migration.dead.DeadSourceScannerScreen
 import com.shinku.reader.ui.browse.migration.failed.FailedUpdatesMigrationScreen
@@ -79,6 +79,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 object SettingsShinKuSettingsScreen : SearchableSettings {
+    private const val ADD_CUSTOM_PROVIDER_ENTRY = "__add_custom_provider__"
 
     @Composable
     @ReadOnlyComposable
@@ -229,6 +230,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val networkHelper = remember { Injekt.get<NetworkHelper>() }
         val aiEngineRegistry = remember { Injekt.get<com.shinku.reader.domain.ai.AiEngineRegistry>() }
         val openAiEngine = remember { aiEngineRegistry.getOpenAiCompatibleEngine() }
+        var addCustomProviderVisible by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
             shinkuPreferences.migrateLegacyAiProviderSettings()
@@ -385,6 +387,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val groqProviderLabel = stringResource(MR.strings.shinku_ai_provider_groq)
         val openAiProviderLabel = stringResource(MR.strings.shinku_ai_provider_openai)
         val customProviderLabel = stringResource(MR.strings.shinku_ai_provider_custom)
+        val addCustomProviderLabel = "+ " + stringResource(MR.strings.shinku_custom_provider_add)
         val providerEntries = buildMap<String, String> {
             put("auto", autoProviderLabel)
             put("cloud", geminiProviderLabel)
@@ -395,7 +398,10 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
             customProviders.forEach { provider ->
                 put(provider.providerKey, provider.name.trim().ifBlank { customFallbackLabel })
             }
-            put("custom", customProviderLabel)
+            put(ADD_CUSTOM_PROVIDER_ENTRY, addCustomProviderLabel)
+            if (rawProvider == "custom") {
+                put("custom", customProviderLabel)
+            }
             if (
                 rawProvider.startsWith(CustomAiProvider.PROVIDER_PREFIX) &&
                 activeCustomProvider == null
@@ -415,6 +421,14 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     title = stringResource(MR.strings.shinku_ai_engine_provider),
                     subtitle = stringResource(MR.strings.shinku_ai_engine_provider_summary),
                     entries = providerEntries,
+                    onValueChanged = { value ->
+                        if (value == ADD_CUSTOM_PROVIDER_ENTRY) {
+                            addCustomProviderVisible = true
+                            false
+                        } else {
+                            true
+                        }
+                    },
                 ),
             )
 
@@ -518,11 +532,17 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 isCustomProvider -> {
                     val customProvider = activeCustomProvider
                     if (customProvider != null) {
+                        val customIndex = customProviders.indexOfFirst { it.id == customProvider.id }
                         add(
                             Preference.PreferenceItem.CustomPreference(title = "") {
                                 ActiveCustomAiProviderPreferences(
                                     provider = customProvider,
+                                    canMoveUp = customIndex > 0,
+                                    canMoveDown = customIndex >= 0 && customIndex < customProviders.lastIndex,
                                     onUpdate = { shinkuPreferences.upsertCustomAiProvider(it) },
+                                    onMoveUp = { shinkuPreferences.moveCustomAiProvider(customProvider.id, -1) },
+                                    onMoveDown = { shinkuPreferences.moveCustomAiProvider(customProvider.id, 1) },
+                                    onDelete = { shinkuPreferences.deleteCustomAiProvider(customProvider.id) },
                                     fetchModels = fetchModels,
                                 )
                             },
@@ -534,23 +554,6 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                             ),
                         )
                     }
-                    add(
-                        Preference.PreferenceItem.CustomPreference(title = "") {
-                            CustomAiProvidersManager(
-                                providers = customProviders,
-                                activeProviderKey = activeProvider,
-                                onAdd = { provider ->
-                                    shinkuPreferences.upsertCustomAiProvider(provider)
-                                    aiEngineProviderPref.set(provider.providerKey)
-                                },
-                                onUpdate = { shinkuPreferences.upsertCustomAiProvider(it) },
-                                onDelete = { shinkuPreferences.deleteCustomAiProvider(it) },
-                                onMove = { id, offset -> shinkuPreferences.moveCustomAiProvider(id, offset) },
-                                onUse = { providerKey -> aiEngineProviderPref.set(providerKey) },
-                                fetchModels = fetchModels,
-                            )
-                        },
-                    )
                 }
                 else -> {
                     // "cloud" or "auto" (Gemini)
@@ -689,6 +692,18 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     },
                 )
             }
+        }
+
+        if (addCustomProviderVisible) {
+            AddCustomAiProviderDialog(
+                fetchModels = fetchModels,
+                onDismiss = { addCustomProviderVisible = false },
+                onSave = { provider ->
+                    shinkuPreferences.upsertCustomAiProvider(provider)
+                    aiEngineProviderPref.set(provider.providerKey)
+                    addCustomProviderVisible = false
+                },
+            )
         }
 
         return Preference.PreferenceGroup(

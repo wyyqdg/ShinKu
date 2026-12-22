@@ -2243,5 +2243,5 @@
     <string name="shinku_custom_provider_models_available">可用模型（%1$d）</string>
     <string name="shinku_custom_provider_models_search">搜索模型</string>
     <string name="shinku_custom_provider_models_no_match">没有匹配的模型。</string>
-    <string name="shinku_custom_provider_no_providers">暂无自定义供应商，请在下方添加。</string>
+<string name="shinku_custom_provider_no_providers">暂无自定义供应商，请在上方供应商列表中选择“添加自定义供应商”。</string>
 </resources>

@@ -2388,5 +2388,5 @@
     <string name="shinku_custom_provider_models_available">Available models (%1$d)</string>
     <string name="shinku_custom_provider_models_search">Search models</string>
     <string name="shinku_custom_provider_models_no_match">No matching models.</string>
-    <string name="shinku_custom_provider_no_providers">No custom providers yet. Add one below.</string>
+<string name="shinku_custom_provider_no_providers">No custom providers yet. Choose “Add custom provider” in the provider list above.</string>
 </resources>
