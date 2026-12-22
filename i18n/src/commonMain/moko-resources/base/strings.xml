@@ -2354,7 +2354,7 @@
     <string name="shinku_context_retranslate_title">Re-translate with context</string>
     <string name="shinku_context_retranslate_subtitle">Use nearby pages and the previous chapter for more coherent dialogue</string>
     <string name="shinku_context_translation_title">Context-aware translation</string>
-    <string name="shinku_context_translation_summary">Off: upstream behavior without extra context. On: include nearby pages and the previous chapter in translations.</string>
+<string name="shinku_context_translation_summary">Off: upstream behavior without extra context. On: use source-language OCR from nearby pages and the previous chapter, with translations only as terminology hints.</string>
     <string name="shinku_ai_preview_story_context">Story context (reference only):\n%1$s</string>
     <string name="shinku_translation_engine_short_cloud">%1$s cloud</string>
     <string name="shinku_translation_engine_short_local">On-device ML Kit</string>

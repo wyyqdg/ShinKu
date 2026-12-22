@@ -14,7 +14,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private const val MAX_STORY_CONTEXT_CHARS = 1400
+private const val MAX_STORY_CONTEXT_CHARS = ReaderTranslationContextFormatter.MAX_CONTEXT_CHARS
 private const val MISSING_TRANSLATION_RETRY_CHUNK = 6
 
 class GeminiVibeSearch(
@@ -342,7 +342,9 @@ class GeminiVibeSearch(
                 )
                 if (cleanStoryContext.isNotEmpty()) {
                     appendLine(
-                        "7. Use the supplied story context only to resolve names, relationships, pronouns, tone, and continuity. " +
+                        "7. The supplied story context contains source-language OCR excerpts (authoritative) and optional " +
+                            "translation hints (secondary; may contain errors). Use the source OCR to resolve names, " +
+                            "relationships, pronouns, tone, and continuity. Never let translation hints override the source OCR. " +
                             "Do not translate, quote, or repeat the context in the output.",
                     )
                 }

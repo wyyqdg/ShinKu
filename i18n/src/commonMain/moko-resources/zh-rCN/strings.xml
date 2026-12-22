@@ -2209,7 +2209,7 @@
     <string name="shinku_context_retranslate_title">联系上下文重译</string>
     <string name="shinku_context_retranslate_subtitle">结合前后页与上一章内容，让译文更连贯</string>
     <string name="shinku_context_translation_title">联系上下文翻译</string>
-    <string name="shinku_context_translation_summary">关闭：保持上游默认，不附加上下文；开启：翻译时参考前后页和上一章内容。</string>
+<string name="shinku_context_translation_summary">关闭：保持上游默认，不附加上下文；开启：优先用源语言 OCR 原文参考前几页和上一章，译文仅作术语参考。</string>
     <string name="shinku_ai_preview_story_context">故事上下文（仅供参考）：\n%1$s</string>
     <string name="shinku_translation_engine_short_cloud">%1$s 云端</string>
     <string name="shinku_translation_engine_short_local">设备端 ML Kit</string>
