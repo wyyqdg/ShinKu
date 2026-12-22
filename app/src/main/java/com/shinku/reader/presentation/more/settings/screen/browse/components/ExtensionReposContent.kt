@@ -34,10 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.SubcomposeAsyncImage
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
 import com.shinku.reader.domain.extensionrepo.model.hasPendingSigningKey
 import com.shinku.reader.domain.source.model.SourceHealthCategory
@@ -49,6 +51,7 @@ import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.util.system.copyToClipboard
 import kotlinx.collections.immutable.ImmutableSet
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @Composable
 fun ExtensionReposContent(
@@ -133,6 +136,12 @@ private fun ExtensionRepoListItem(
 ) {
     val context = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
+    val faviconUrl = remember(repo.website) {
+        repo.website.trim()
+            .takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?.toHttpUrlOrNull()
+            ?.let { "${it.scheme}://${it.host}/favicon.ico" }
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -145,19 +154,19 @@ private fun ExtensionRepoListItem(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = SanctuaryShapes.medium,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Public,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                if (faviconUrl != null) {
+                    SubcomposeAsyncImage(
+                        model = faviconUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(SanctuaryShapes.medium),
+                        loading = { RepoGlobeIcon() },
+                        error = { RepoGlobeIcon() },
+                    )
+                } else {
+                    RepoGlobeIcon()
                 }
                 Column(
                     modifier = Modifier
@@ -258,6 +267,24 @@ private fun ExtensionRepoListItem(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun RepoGlobeIcon() {
+    Surface(
+        shape = SanctuaryShapes.medium,
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+        modifier = Modifier.size(40.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Outlined.Public,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

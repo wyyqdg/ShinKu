@@ -26,7 +26,10 @@ class ExtensionRepoService(
     private val json: Json,
     private val protoBuf: ProtoBuf,
 ) {
-    private val client = networkHelper.client.newBuilder().followSslRedirects(false).build()
+    private val client = networkHelper.client.newBuilder()
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .build()
 
     suspend fun fetchRepoDetails(
         repo: String,
