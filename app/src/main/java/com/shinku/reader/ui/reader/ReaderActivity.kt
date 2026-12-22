@@ -592,7 +592,9 @@ class ReaderActivity : BaseActivity() {
                             if (!it.isRecycled) it.recycle()
                         }
                         cachedViewerSnapshot = null
-                        onDismissRequest()
+                        if (viewModel.state.value.dialog is ReaderViewModel.Dialog.PageActions) {
+                            onDismissRequest()
+                        }
                     },
                     onSetAsCover = { viewModel.setAsCover(it) },
                     onShare = { copy, useExtraPage -> viewModel.shareImage(copy, useExtraPage) },
