@@ -74,43 +74,45 @@ fun ActiveCustomAiProviderPreferences(
         .takeUnless { it.isBlank() || it.equals("auto", ignoreCase = true) }
         ?: stringResource(MR.strings.shinku_ai_model_auto)
 
-    TextPreferenceWidget(
-        title = stringResource(MR.strings.shinku_custom_provider_name),
-        subtitle = provider.name.trim().ifBlank { fallbackName },
-        icon = Icons.Outlined.Edit,
-        onPreferenceClick = { editVisible = true },
-    )
-    TextPreferenceWidget(
-        title = stringResource(MR.strings.shinku_custom_api_base_url),
-        subtitle = provider.baseUrl.ifBlank { "—" },
-        icon = Icons.Outlined.Edit,
-        onPreferenceClick = { editVisible = true },
-    )
-    TextPreferenceWidget(
-        title = stringResource(MR.strings.shinku_custom_api_key),
-        subtitle = stringResource(
-            if (provider.apiKey.isBlank()) MR.strings.secret_not_configured else MR.strings.secret_configured,
-        ),
-        icon = Icons.Outlined.Edit,
-        onPreferenceClick = { editVisible = true },
-    )
-    TextPreferenceWidget(
-        title = stringResource(MR.strings.shinku_custom_model_name),
-        subtitle = modelLabel,
-        icon = Icons.Outlined.Edit,
-        onPreferenceClick = { pickerVisible = true },
-        widget = {
-            TextButton(onClick = { pickerVisible = true }) {
-                Icon(
-                    imageVector = Icons.Outlined.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(MR.strings.shinku_custom_provider_fetch_models))
-            }
-        },
-    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TextPreferenceWidget(
+            title = stringResource(MR.strings.shinku_custom_provider_name),
+            subtitle = provider.name.trim().ifBlank { fallbackName },
+            icon = Icons.Outlined.Edit,
+            onPreferenceClick = { editVisible = true },
+        )
+        TextPreferenceWidget(
+            title = stringResource(MR.strings.shinku_custom_api_base_url),
+            subtitle = provider.baseUrl.ifBlank { "—" },
+            icon = Icons.Outlined.Edit,
+            onPreferenceClick = { editVisible = true },
+        )
+        TextPreferenceWidget(
+            title = stringResource(MR.strings.shinku_custom_api_key),
+            subtitle = stringResource(
+                if (provider.apiKey.isBlank()) MR.strings.secret_not_configured else MR.strings.secret_configured,
+            ),
+            icon = Icons.Outlined.Edit,
+            onPreferenceClick = { editVisible = true },
+        )
+        TextPreferenceWidget(
+            title = stringResource(MR.strings.shinku_custom_model_name),
+            subtitle = modelLabel,
+            icon = Icons.Outlined.Edit,
+            onPreferenceClick = { pickerVisible = true },
+            widget = {
+                TextButton(onClick = { pickerVisible = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(MR.strings.shinku_custom_provider_fetch_models))
+                }
+            },
+        )
+    }
 
     if (editVisible) {
         CustomProviderEditDialog(
@@ -154,52 +156,54 @@ fun CustomAiProvidersManager(
     var deleteTarget by remember { mutableStateOf<CustomAiProvider?>(null) }
     val fallbackName = stringResource(MR.strings.shinku_ai_provider_short_custom)
 
-    TextPreferenceWidget(
-        title = stringResource(MR.strings.shinku_custom_provider_manager_title),
-        subtitle = stringResource(MR.strings.shinku_custom_provider_manager_summary),
-    )
-    if (providers.isEmpty()) {
-        Text(
-            text = stringResource(MR.strings.shinku_custom_provider_no_providers),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TextPreferenceWidget(
+            title = stringResource(MR.strings.shinku_custom_provider_manager_title),
+            subtitle = stringResource(MR.strings.shinku_custom_provider_manager_summary),
         )
-    }
-    providers.forEachIndexed { index, provider ->
-        CustomProviderCard(
-            provider = provider,
-            displayName = provider.name.trim().ifBlank { fallbackName },
-            isActive = activeProviderKey == provider.providerKey,
-            canMoveUp = index > 0,
-            canMoveDown = index < providers.lastIndex,
-            onUse = { onUse(provider.providerKey) },
-            onEdit = {
-                editorProvider = provider
-                editorVisible = true
-            },
-            onMoveUp = { onMove(provider.id, -1) },
-            onMoveDown = { onMove(provider.id, 1) },
-            onDelete = { deleteTarget = provider },
-        )
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        FilledTonalButton(
-            onClick = {
-                editorProvider = null
-                editorVisible = true
-            },
+        if (providers.isEmpty()) {
+            Text(
+                text = stringResource(MR.strings.shinku_custom_provider_no_providers),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        providers.forEachIndexed { index, provider ->
+            CustomProviderCard(
+                provider = provider,
+                displayName = provider.name.trim().ifBlank { fallbackName },
+                isActive = activeProviderKey == provider.providerKey,
+                canMoveUp = index > 0,
+                canMoveDown = index < providers.lastIndex,
+                onUse = { onUse(provider.providerKey) },
+                onEdit = {
+                    editorProvider = provider
+                    editorVisible = true
+                },
+                onMoveUp = { onMove(provider.id, -1) },
+                onMoveDown = { onMove(provider.id, 1) },
+                onDelete = { deleteTarget = provider },
+            )
+        }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(MR.strings.shinku_custom_provider_add))
+            FilledTonalButton(
+                onClick = {
+                    editorProvider = null
+                    editorVisible = true
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(MR.strings.shinku_custom_provider_add))
+            }
         }
     }
 
