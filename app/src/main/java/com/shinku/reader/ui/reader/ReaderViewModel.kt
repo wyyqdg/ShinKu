@@ -2319,6 +2319,28 @@ class ReaderViewModel(
         eventChannel.trySend(Event.ShowSnackbar(resource))
     }
 
+    private fun hasActiveForegroundTranslation(): Boolean =
+        manualPageTranslationJob?.isActive == true ||
+            areaTranslationJob?.isActive == true ||
+            autoPageTranslationJob?.isActive == true ||
+            batchTranslationJob?.isActive == true
+
+    private suspend fun retriggerCurrentPageLiveTranslation() {
+        withUIContext {
+            val chapter = state.value.currentChapter ?: return@withUIContext
+            val chapterId = chapter.chapter.id ?: return@withUIContext
+            if (chapterId <= 0L || !shinkuPreferences.liveTranslation().get()) return@withUIContext
+            if (hasActiveForegroundTranslation()) return@withUIContext
+            val page = state.value.activePage
+                ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.pager.PagerViewer)?.currentPage as? ReaderPage
+                ?: (state.value.viewer as? com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer)
+                    ?.currentPage as? ReaderPage
+                ?: return@withUIContext
+            if (page.showTranslation && !page.translationBlocks.isNullOrEmpty()) return@withUIContext
+            triggerAutoLiveTranslation(page, chapter)
+        }
+    }
+
     private fun triggerAutoLiveTranslation(page: ReaderPage, chapter: ReaderChapter) {
         val chapterId = chapter.chapter.id ?: return
         if (chapterId <= 0L || manualPageTranslationJob?.isActive == true) return
@@ -2463,7 +2485,7 @@ class ReaderViewModel(
             }
             val targetPages = nextChapter.pages
             if (targetPages.isNullOrEmpty()) return@launchIO
-            while (batchTranslationJob?.isActive == true) {
+            while (hasActiveForegroundTranslation()) {
                 if (state.value.currentChapter?.chapter?.id != chapterId) return@launchIO
                 if (!shinkuPreferences.preTranslateNextChapter().get()) return@launchIO
                 kotlinx.coroutines.delay(500)
@@ -2631,6 +2653,7 @@ class ReaderViewModel(
                 cachedPages = 0,
                 fallbackPages = 0,
                 failedPages = 0,
+                chapterId = chapterId,
                 chapterName = chapter.chapter.name,
                 background = background,
             )
@@ -2645,6 +2668,7 @@ class ReaderViewModel(
                                 translatedCount = 0,
                                 requiresConsent = requiresConsent,
                                 engineLabel = currentEngineLabel,
+                                chapterId = chapterId,
                                 chapterName = chapter.chapter.name,
                                 background = true,
                             )
@@ -2661,6 +2685,7 @@ class ReaderViewModel(
                             translatedCount = 0,
                             requiresConsent = requiresConsent,
                             engineLabel = currentEngineLabel,
+                            chapterId = chapterId,
                             chapterName = chapter.chapter.name,
                             background = false,
                         ),
@@ -2672,13 +2697,7 @@ class ReaderViewModel(
             for ((stepIndex, page) in orderedPages.withIndex()) {
                 if (!isActive) break
                 if (background) {
-                    while (isActive && (
-                            manualPageTranslationJob?.isActive == true ||
-                                areaTranslationJob?.isActive == true ||
-                                autoPageTranslationJob?.isActive == true ||
-                                batchTranslationJob?.isActive == true
-                            )
-                    ) {
+                    while (isActive && hasActiveForegroundTranslation()) {
                         kotlinx.coroutines.delay(200)
                     }
                     if (!isActive) break
@@ -2700,6 +2719,7 @@ class ReaderViewModel(
                         cachedPages = cachedPages,
                         fallbackPages = fallbackPages,
                         failedPages = failedPages,
+                        chapterId = chapterId,
                         chapterName = chapter.chapter.name,
                         background = background,
                     ),
@@ -2731,6 +2751,17 @@ class ReaderViewModel(
                     }
                     val bitmap = ImageDecoder.newInstance(stream())?.decode()
                     if (bitmap != null) {
+                        if (background) {
+                            while (isActive && hasActiveForegroundTranslation()) {
+                                kotlinx.coroutines.delay(150)
+                            }
+                            if (!isActive) break
+                            if (batchUsesCloud && shinkuPreferences.translationConsentRequired().get()) {
+                                notifyAutoTranslationNotice(MR.strings.shinku_pretranslate_cloud_requires_no_consent)
+                                abortedForConsent = true
+                                break
+                            }
+                        }
                         val (key, blocks) = translateBitmap(
                             bitmap,
                             profile,
@@ -2767,6 +2798,7 @@ class ReaderViewModel(
                                     cachedPages = cachedPages,
                                     fallbackPages = fallbackPages,
                                     failedPages = failedPages,
+                                    chapterId = chapterId,
                                     chapterName = chapter.chapter.name,
                                     background = background,
                                 ) ?: BatchTranslationProgress(
@@ -2778,6 +2810,7 @@ class ReaderViewModel(
                                     cachedPages = cachedPages,
                                     fallbackPages = fallbackPages,
                                     failedPages = failedPages,
+                                    chapterId = chapterId,
                                     chapterName = chapter.chapter.name,
                                     background = background,
                                 ),
@@ -2803,6 +2836,7 @@ class ReaderViewModel(
                     if (!background) batchTranslationConsent = null
                     clearProgress()
                     if (background) {
+                        retriggerCurrentPageLiveTranslation()
                         notifyAutoTranslationNotice(MR.strings.shinku_pretranslate_cloud_requires_no_consent)
                     }
                     return@launchIO
@@ -2820,8 +2854,11 @@ class ReaderViewModel(
 
             clearProgress()
             if (!background) batchTranslationConsent = null
+            if (background) {
+                retriggerCurrentPageLiveTranslation()
+                return@launchIO
+            }
             if (abortedForConsent) return@launchIO
-            if (background) return@launchIO
             when {
                 failedPages > 0 -> eventChannel.send(
                     Event.ShowSnackbar(
@@ -2865,6 +2902,10 @@ class ReaderViewModel(
     }
 
     private fun stopPreTranslateTask(showNotice: Boolean) {
+        stopPreTranslateTask(showNotice = showNotice, retriggerLive = showNotice)
+    }
+
+    private fun stopPreTranslateTask(showNotice: Boolean, retriggerLive: Boolean) {
         autoPreTranslateJob?.cancel()
         autoPreTranslateJob = null
         preTranslateJob?.cancel()
@@ -2877,6 +2918,9 @@ class ReaderViewModel(
         }
         if (showNotice) {
             eventChannel.trySend(Event.ShowSnackbar(MR.strings.shinku_next_chapter_pretranslate_cancelled))
+        }
+        if (retriggerLive) {
+            viewModelScope.launchIO { retriggerCurrentPageLiveTranslation() }
         }
     }
 
@@ -2903,6 +2947,7 @@ class ReaderViewModel(
                     cachedPages = progress.cachedPages,
                     fallbackPages = progress.fallbackPages,
                     failedPages = progress.failedPages,
+                    chapterId = progress.chapterId,
                     chapterName = progress.chapterName,
                     background = background,
                 ),
@@ -3785,6 +3830,7 @@ class ReaderViewModel(
         val cachedPages: Int = 0,
         val fallbackPages: Int = 0,
         val failedPages: Int = 0,
+        val chapterId: Long = 0L,
         val chapterName: String = "",
         val background: Boolean = false,
     )
@@ -3828,6 +3874,7 @@ class ReaderViewModel(
             val cachedPages: Int = 0,
             val fallbackPages: Int = 0,
             val failedPages: Int = 0,
+            val chapterId: Long = 0L,
             val chapterName: String = "",
             val background: Boolean = false,
         ) : Dialog
