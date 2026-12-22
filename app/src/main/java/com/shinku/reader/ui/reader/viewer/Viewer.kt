@@ -32,6 +32,12 @@ interface Viewer {
     fun moveToPage(page: ReaderPage)
 
     /**
+     * Returns the current chapter's reading progress in the range 0..1, when the viewer can
+     * determine it.
+     */
+    fun currentChapterProgress(): Float? = null
+
+    /**
      * Tells this viewer to update translation overlay for the given [page].
      */
     fun updateTranslation(page: ReaderPage) {}

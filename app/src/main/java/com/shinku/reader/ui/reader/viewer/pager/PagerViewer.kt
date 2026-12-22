@@ -175,6 +175,13 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         return pager
     }
 
+    override fun currentChapterProgress(): Float? {
+        val page = currentPage as? ReaderPage ?: return null
+        val totalPages = page.chapter.pages?.size ?: return null
+        if (totalPages <= 0) return null
+        return ((page.index + 1).toFloat() / totalPages).coerceIn(0f, 1f)
+    }
+
     /**
      * Set panels for the given page.
      */

@@ -80,6 +80,9 @@ class WebtoonViewer(
     /* [EXH] private */
     var currentPage: Any? = null
 
+    private var lastReportedProgress = -1f
+    private var lastProgressReportAt = 0L
+
     private val threshold: Int =
         Injekt.get<ReaderPreferences>()
             .readerHideThreshold()
@@ -98,6 +101,7 @@ class WebtoonViewer(
             object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     onScrolled()
+                    reportChapterProgress()
 
                     if ((dy > threshold || dy < -threshold) && activity.viewModel.state.value.menuVisible) {
                         activity.hideMenu()
@@ -115,6 +119,12 @@ class WebtoonViewer(
                     val lastItem = adapter.items.getOrNull(lastIndex)
                     if (lastItem is ChapterTransition.Next && lastItem.to == null) {
                         activity.showMenu()
+                    }
+                }
+
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        reportChapterProgress(force = true)
                     }
                 }
             },
@@ -199,6 +209,31 @@ class WebtoonViewer(
      */
     override fun getView(): View {
         return frame
+    }
+
+    override fun currentChapterProgress(): Float? {
+        val page = currentPage as? ReaderPage ?: return null
+        val pages = page.chapter.pages ?: return null
+        if (pages.isEmpty()) return null
+        val position = adapter.items.indexOf(page)
+        val view = if (position >= 0) recycler.findViewByPosition(position) else null
+        val withinPage = if (view != null && view.height > 0) {
+            (-view.top).toFloat().coerceIn(0f, view.height.toFloat()) / view.height
+        } else {
+            0f
+        }
+        return ((page.index + withinPage) / pages.size).coerceIn(0f, 1f)
+    }
+
+    private fun reportChapterProgress(force: Boolean = false) {
+        val progress = currentChapterProgress() ?: return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && kotlin.math.abs(progress - lastReportedProgress) < 0.01f && now - lastProgressReportAt < 500L) {
+            return
+        }
+        lastReportedProgress = progress
+        lastProgressReportAt = now
+        activity.onReaderProgress(progress)
     }
 
     /**

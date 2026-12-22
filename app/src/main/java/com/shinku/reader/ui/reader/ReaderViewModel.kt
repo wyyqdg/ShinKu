@@ -146,6 +146,8 @@ import java.util.Date
 
 private const val CONTEXT_PAGE_LOAD_TIMEOUT_MS = 8_000L
 private const val CONTEXT_CHAPTER_LOAD_TIMEOUT_MS = 8_000L
+private const val AUTO_PRETRANSLATE_RETRY_DELAY_MS = 10_000L
+private const val AUTO_PRETRANSLATE_MAX_ATTEMPTS = 3
 
 /**
  * Presenter used by the activity to perform background operations.
@@ -749,7 +751,12 @@ class ReaderViewModel(
      * read, update tracking services, enqueue downloaded chapter deletion, and updating the active chapter if this
      * [page]'s chapter is different from the currently active.
      */
-    fun onPageSelected(page: ReaderPage, currentPageText: String /* SY --> */, hasExtraPage: Boolean /* SY <-- */) {
+    fun onPageSelected(
+        page: ReaderPage,
+        currentPageText: String /* SY --> */,
+        hasExtraPage: Boolean /* SY <-- */,
+        chapterProgress: Float? = null,
+    ) {
         mutableState.update { it.copy(activePage = page) }
         // InsertPage doesn't change page progress
         if (page is InsertPage) {
@@ -802,10 +809,18 @@ class ReaderViewModel(
             triggerAutoLiveTranslation(page, selectedChapter)
         }
         if (shinkuPreferences.preTranslateNextChapter().get()) {
-            maybePreTranslateNextChapter(selectedChapter, page)
+            maybePreTranslateNextChapter(selectedChapter, page, chapterProgress)
         }
 
         eventChannel.trySend(Event.PageChanged)
+    }
+
+    fun onReadingProgress(progress: Float) {
+        if (!shinkuPreferences.preTranslateNextChapter().get()) return
+        val chapter = state.value.currentChapter ?: return
+        val page = state.value.activePage ?: return
+        if (chapter.chapter.id != page.chapter.chapter.id) return
+        maybePreTranslateNextChapter(chapter, page, progress)
     }
 
     private fun downloadNextChapters() {
@@ -2291,6 +2306,9 @@ class ReaderViewModel(
     private var lastAutoTranslationNoticeAt = 0L
     private var batchTranslationConsent: Set<RemoteAiContext>? = null
     private var autoNextChapterTriggeredFrom: Long? = null
+    private var autoPreTranslateJob: Job? = null
+    private var autoPreTranslateAttemptChapterId: Long? = null
+    private var autoPreTranslateLastAttemptAt = 0L
 
     private fun notifyAutoTranslationNotice(resource: StringResource) {
         val now = System.currentTimeMillis()
@@ -2374,7 +2392,11 @@ class ReaderViewModel(
         }
     }
 
-    private fun maybePreTranslateNextChapter(chapter: ReaderChapter, page: ReaderPage) {
+    private fun maybePreTranslateNextChapter(
+        chapter: ReaderChapter,
+        page: ReaderPage,
+        readingProgress: Float? = null,
+    ) {
         if (!shinkuPreferences.preTranslateNextChapter().get()) return
         val chapterId = chapter.chapter.id ?: return
         if (chapterId <= 0L || autoNextChapterTriggeredFrom == chapterId) return
@@ -2382,27 +2404,55 @@ class ReaderViewModel(
         if (pages.isEmpty()) return
 
         val threshold = shinkuPreferences.preTranslateNextChapterThreshold().get().coerceIn(1, 100)
-        val progressPercent = ((page.index + 1).coerceAtMost(pages.size) * 100) / pages.size
-        if (progressPercent < threshold) return
+        val continuousScroll = state.value.viewer is com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer
+        if (
+            !PreTranslateNextChapterTrigger.shouldTrigger(
+                pageIndex = page.index,
+                totalPages = pages.size,
+                readingProgress = readingProgress,
+                thresholdPercent = threshold,
+                continuousScroll = continuousScroll,
+            )
+        ) {
+            return
+        }
+        if (autoPreTranslateJob?.isActive == true) return
         if (batchTranslationJob?.isActive == true) return
+        val now = System.currentTimeMillis()
+        if (
+            autoPreTranslateAttemptChapterId == chapterId &&
+            now - autoPreTranslateLastAttemptAt < AUTO_PRETRANSLATE_RETRY_DELAY_MS
+        ) {
+            return
+        }
 
         val nextChapter = state.value.viewerChapters?.nextChapter?.takeIf { target ->
             val targetId = target.chapter.id
             targetId != null && targetId > 0L && targetId != chapterId
         } ?: return
 
-        autoNextChapterTriggeredFrom = chapterId
-        viewModelScope.launchIO {
-            if (nextChapter.pages.isNullOrEmpty()) {
-                preload(nextChapter)
-                var waited = 0
-                while (nextChapter.pages.isNullOrEmpty() &&
-                    nextChapter.state !is ReaderChapter.State.Error &&
-                    waited < 20
-                ) {
-                    kotlinx.coroutines.delay(250)
-                    waited++
+        autoPreTranslateAttemptChapterId = chapterId
+        autoPreTranslateLastAttemptAt = now
+        autoPreTranslateJob = viewModelScope.launchIO {
+            var attempts = 0
+            while (attempts < AUTO_PRETRANSLATE_MAX_ATTEMPTS) {
+                if (nextChapter.pages.isNullOrEmpty()) {
+                    preload(nextChapter)
+                    var waited = 0
+                    while (nextChapter.pages.isNullOrEmpty() &&
+                        nextChapter.state !is ReaderChapter.State.Error &&
+                        waited < 20
+                    ) {
+                        kotlinx.coroutines.delay(250)
+                        waited++
+                    }
                 }
+                if (!nextChapter.pages.isNullOrEmpty()) break
+                attempts++
+                if (attempts >= AUTO_PRETRANSLATE_MAX_ATTEMPTS) return@launchIO
+                if (state.value.currentChapter?.chapter?.id != chapterId) return@launchIO
+                if (!shinkuPreferences.preTranslateNextChapter().get()) return@launchIO
+                kotlinx.coroutines.delay(AUTO_PRETRANSLATE_RETRY_DELAY_MS)
             }
             val targetPages = nextChapter.pages
             if (targetPages.isNullOrEmpty()) return@launchIO
@@ -2414,8 +2464,13 @@ class ReaderViewModel(
             val fullyTranslated = targetPages.all { targetPage ->
                 cached?.get(targetPage.index)?.isNotEmpty() == true
             }
-            if (fullyTranslated) return@launchIO
+            if (fullyTranslated) {
+                autoNextChapterTriggeredFrom = chapterId
+                return@launchIO
+            }
             if (state.value.currentChapter?.chapter?.id != chapterId) return@launchIO
+            if (batchTranslationJob?.isActive == true) return@launchIO
+            autoNextChapterTriggeredFrom = chapterId
             withUIContext {
                 startBatchChapterTranslation(nextChapter, background = true)
             }
@@ -2440,8 +2495,10 @@ class ReaderViewModel(
             return
         }
 
-        // Enable live translation so the overlays actively display across all pages
-        shinkuPreferences.liveTranslation().set(true)
+        if (!background) {
+            // Enable live translation so the overlays actively display across all pages
+            shinkuPreferences.liveTranslation().set(true)
+        }
 
         val profile = translationProfile()
         val hasCloudProvider = profile.provider != null

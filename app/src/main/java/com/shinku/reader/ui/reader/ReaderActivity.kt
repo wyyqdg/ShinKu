@@ -1623,8 +1623,17 @@ class ReaderActivity : BaseActivity() {
         } else {
             "${page.number}"
         }
-        viewModel.onPageSelected(page, currentPageText, hasExtraPage)
+        viewModel.onPageSelected(
+            page,
+            currentPageText,
+            hasExtraPage,
+            viewModel.state.value.viewer?.currentChapterProgress(),
+        )
         // SY <--
+    }
+
+    fun onReaderProgress(progress: Float) {
+        viewModel.onReadingProgress(progress)
     }
 
     private var cachedViewerSnapshot: android.graphics.Bitmap? = null
