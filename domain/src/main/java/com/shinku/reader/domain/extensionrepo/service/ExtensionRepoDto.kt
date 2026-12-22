@@ -15,6 +15,7 @@ data class ExtensionRepoDto(
     val shortName: String?,
     val website: String,
     val signingKeyFingerprint: String,
+    val iconUrl: String? = null,
 )
 
 fun ExtensionRepoMetaDto.toExtensionRepo(baseUrl: String): ExtensionRepo? {
@@ -24,5 +25,6 @@ fun ExtensionRepoMetaDto.toExtensionRepo(baseUrl: String): ExtensionRepo? {
         shortName = meta.shortName,
         website = meta.website,
         signingKeyFingerprint = normalizeSigningKeyFingerprint(meta.signingKeyFingerprint) ?: return null,
+        iconUrl = meta.iconUrl?.trim()?.takeIf { it.isNotEmpty() },
     )
 }

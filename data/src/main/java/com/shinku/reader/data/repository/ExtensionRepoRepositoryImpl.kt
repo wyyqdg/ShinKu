@@ -41,9 +41,12 @@ class ExtensionRepoRepositoryImpl(
         shortName: String?,
         website: String,
         signingKeyFingerprint: String,
+        iconUrl: String?,
     ) {
         try {
-            handler.await { extension_reposQueries.insert(baseUrl, name, shortName, website, signingKeyFingerprint) }
+            handler.await {
+                extension_reposQueries.insert(baseUrl, name, shortName, website, signingKeyFingerprint, iconUrl)
+            }
         } catch (ex: SQLiteException) {
             throw SaveExtensionRepoException(ex)
         }
@@ -55,9 +58,12 @@ class ExtensionRepoRepositoryImpl(
         shortName: String?,
         website: String,
         signingKeyFingerprint: String,
+        iconUrl: String?,
     ) {
         try {
-            handler.await { extension_reposQueries.upsert(baseUrl, name, shortName, website, signingKeyFingerprint) }
+            handler.await {
+                extension_reposQueries.upsert(baseUrl, name, shortName, website, signingKeyFingerprint, iconUrl)
+            }
         } catch (ex: SQLiteException) {
             throw SaveExtensionRepoException(ex)
         }
@@ -71,6 +77,7 @@ class ExtensionRepoRepositoryImpl(
                 newRepo.shortName,
                 newRepo.website,
                 newRepo.signingKeyFingerprint,
+                newRepo.iconUrl,
             )
         }
     }
@@ -85,7 +92,14 @@ class ExtensionRepoRepositoryImpl(
             if (queries.findAll().executeAsList().any { normalizeSigningKeyFingerprint(it.signing_key_fingerprint) == fingerprint }) {
                 return@await false
             }
-            queries.upsert(pending.baseUrl, refreshed.name, refreshed.shortName, refreshed.website, fingerprint)
+            queries.upsert(
+                pending.baseUrl,
+                refreshed.name,
+                refreshed.shortName,
+                refreshed.website,
+                fingerprint,
+                refreshed.iconUrl ?: existing.icon_url,
+            )
             true
         }
     }
@@ -100,11 +114,13 @@ class ExtensionRepoRepositoryImpl(
         shortName: String?,
         website: String,
         signingKeyFingerprint: String,
+        iconUrl: String?,
     ): ExtensionRepo = ExtensionRepo(
         baseUrl = baseUrl,
         name = name,
         shortName = shortName,
         website = website,
         signingKeyFingerprint = signingKeyFingerprint,
+        iconUrl = iconUrl,
     )
 }

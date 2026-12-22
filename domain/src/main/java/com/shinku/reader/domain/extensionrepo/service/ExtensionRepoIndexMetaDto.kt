@@ -13,6 +13,7 @@ internal data class ExtensionRepoIndexMetaDto(
     @ProtoNumber(2) val badgeLabel: String = "",
     @ProtoNumber(3) val signingKey: String = "",
     @ProtoNumber(4) val contact: Contact? = null,
+    @ProtoNumber(5) val iconUrl: String = "",
 ) {
     @Serializable
     data class Contact(
@@ -29,6 +30,7 @@ internal data class ExtensionRepoIndexMetaDto(
             shortName = badgeLabel.trim().takeIf { it.isNotBlank() },
             website = contact?.website?.trim().orEmpty(),
             signingKeyFingerprint = fingerprint,
+            iconUrl = iconUrl.trim().takeIf { it.isNotBlank() },
         )
     }
 }

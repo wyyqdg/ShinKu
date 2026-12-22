@@ -136,11 +136,12 @@ private fun ExtensionRepoListItem(
 ) {
     val context = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
-    val faviconUrl = remember(repo.website) {
-        repo.website.trim()
-            .takeIf { it.startsWith("https://") || it.startsWith("http://") }
-            ?.toHttpUrlOrNull()
-            ?.let { "${it.scheme}://${it.host}/favicon.ico" }
+    val iconUrl = remember(repo.iconUrl, repo.website) {
+        repo.iconUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?: repo.website.trim()
+                .takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?.toHttpUrlOrNull()
+                ?.let { "${it.scheme}://${it.host}/favicon.ico" }
     }
 
     Surface(
@@ -154,9 +155,9 @@ private fun ExtensionRepoListItem(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (faviconUrl != null) {
+                if (iconUrl != null) {
                     SubcomposeAsyncImage(
-                        model = faviconUrl,
+                        model = iconUrl,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier

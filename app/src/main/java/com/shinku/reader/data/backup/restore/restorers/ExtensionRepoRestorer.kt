@@ -1,7 +1,7 @@
 package com.shinku.reader.data.backup.restore.restorers
 
-import com.shinku.reader.data.backup.models.BackupExtensionRepos
 import com.shinku.reader.data.DatabaseHandler
+import com.shinku.reader.data.backup.models.BackupExtensionRepos
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -32,6 +32,7 @@ class ExtensionRepoRestorer(
                 backupRepo.shortName,
                 backupRepo.website,
                 backupRepo.signingKeyFingerprint,
+                null,
             )
         }
     }

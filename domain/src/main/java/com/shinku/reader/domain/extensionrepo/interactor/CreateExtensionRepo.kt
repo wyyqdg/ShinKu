@@ -1,12 +1,12 @@
 package com.shinku.reader.domain.extensionrepo.interactor
 
-import logcat.LogPriority
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.extensionrepo.exception.SaveExtensionRepoException
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
 import com.shinku.reader.domain.extensionrepo.repository.ExtensionRepoRepository
 import com.shinku.reader.domain.extensionrepo.service.ExtensionRepoService
+import logcat.LogPriority
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import com.shinku.reader.core.common.util.system.logcat
 
 class CreateExtensionRepo(
     private val repository: ExtensionRepoRepository,
@@ -40,6 +40,7 @@ class CreateExtensionRepo(
                 repo.shortName,
                 repo.website,
                 repo.signingKeyFingerprint,
+                repo.iconUrl,
             )
             Result.Success
         } catch (e: SaveExtensionRepoException) {
