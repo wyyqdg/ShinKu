@@ -2220,12 +2220,12 @@ class ReaderViewModel(
         val cached = cachedChapterTranslations(previousChapterId, profile)
         val loadedPages = previousChapter.pages
         if (!loadedPages.isNullOrEmpty()) {
-            return loadedPages.sortedBy { it.index }.takeLast(2).mapNotNull { target ->
+            return loadedPages.sortedBy { it.index }.takeLast(1).mapNotNull { target ->
                 contextPageData(target, previousChapter, previousChapterId, profile, cached, allowOcr = true)
             }
         }
         if (!cached.isNullOrEmpty()) {
-            return cached.toSortedMap().entries.toList().takeLast(2).mapNotNull { (index, blocks) ->
+            return cached.toSortedMap().entries.toList().takeLast(1).mapNotNull { (index, blocks) ->
                 cachedContextPageData(index, blocks)
             }
         }
@@ -2241,7 +2241,7 @@ class ReaderViewModel(
             null
         }
         if (pages.isNullOrEmpty()) return emptyList()
-        return pages.sortedBy { it.index }.takeLast(2).mapNotNull { target ->
+        return pages.sortedBy { it.index }.takeLast(1).mapNotNull { target ->
             contextPageData(target, previousChapter, previousChapterId, profile, cached, allowOcr = true)
         }
     }

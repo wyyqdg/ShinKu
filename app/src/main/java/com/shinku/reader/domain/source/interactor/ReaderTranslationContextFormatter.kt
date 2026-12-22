@@ -1,12 +1,12 @@
 package com.shinku.reader.domain.source.interactor
 
 internal object ReaderTranslationContextFormatter {
-    const val MAX_CONTEXT_CHARS = 2500
-    const val MAX_METADATA_CHARS = 180
-    const val MAX_PREVIOUS_PAGE_CHARS = 460
-    const val MAX_PREVIOUS_CHAPTER_PAGE_CHARS = 320
-    const val MAX_NEXT_PAGE_CHARS = 180
-    const val MAX_HINT_CHARS = 280
+    const val MAX_CONTEXT_CHARS = 1500
+    const val MAX_METADATA_CHARS = 150
+    const val MAX_PREVIOUS_PAGE_CHARS = 340
+    const val MAX_PREVIOUS_CHAPTER_PAGE_CHARS = 260
+    const val MAX_NEXT_PAGE_CHARS = 140
+    const val MAX_HINT_CHARS = 200
 
     private val whitespace = Regex("""\s+""")
 
