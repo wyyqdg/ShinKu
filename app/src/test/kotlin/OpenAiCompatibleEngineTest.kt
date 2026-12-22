@@ -106,6 +106,25 @@ class OpenAiCompatibleEngineTest {
     }
 
     @Test
+    fun resolveConfigKeepsLiteralAutoModelForCustomProvider() {
+        val profile = CustomAiProvider(
+            id = "auto-provider",
+            name = "Auto Provider",
+            baseUrl = "https://api.example.com/v1",
+            apiKey = "key",
+            model = "auto",
+        )
+        val preferences = mockk<ShinKuPreferences> {
+            every { aiEngineProvider() } returns pref("custom:auto-provider")
+            every { customAiProviderByKey("custom:auto-provider") } returns profile
+        }
+        val engine = OpenAiCompatibleEngine(mockk(relaxed = true), preferences)
+        val config = engine.resolveConfig()
+
+        assertEquals("auto", config.model)
+    }
+
+    @Test
     fun parseOpenAiStandardChatCompletion() {
         val sampleResponse = """
             {

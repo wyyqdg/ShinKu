@@ -99,18 +99,19 @@ class OpenAiCompatibleEngine(
                     provider = "custom",
                     baseUrl = customUrl.removeSuffix("/"),
                     apiKey = shinkuPreferences.openAiApiKey().get().trim(),
-                    model = resolveModel(modelPref, "custom"),
+                    model = modelPref.trim().ifBlank { resolveModel(modelPref, "custom") },
                     isOpenRouter = customUrl.contains("openrouter.ai", ignoreCase = true),
                 )
             }
             provider.startsWith(CustomAiProvider.PROVIDER_PREFIX) -> {
                 val profile = shinkuPreferences.customAiProviderByKey(provider)
                 val customUrl = profile?.baseUrl?.trim().orEmpty().removeSuffix("/")
+                val rawModel = profile?.model?.trim().orEmpty()
                 ResolvedConfig(
                     provider = provider,
                     baseUrl = customUrl,
                     apiKey = profile?.apiKey?.trim().orEmpty(),
-                    model = resolveModel(profile?.model.orEmpty(), "custom"),
+                    model = rawModel.ifBlank { resolveModel(rawModel, "custom") },
                     isOpenRouter = customUrl.contains("openrouter.ai", ignoreCase = true),
                 )
             }
@@ -160,7 +161,11 @@ class OpenAiCompatibleEngine(
                 config.model,
                 "deepseek-chat",
             ).distinct()
-            else -> listOf(config.model)
+            else -> if (config.isCustom && config.model.equals("auto", ignoreCase = true)) {
+                listOf(config.model, "gpt-4o-mini").distinct()
+            } else {
+                listOf(config.model)
+            }
         }
         val client = if (readerContext) readerContextClient else networkHelper.client
 
