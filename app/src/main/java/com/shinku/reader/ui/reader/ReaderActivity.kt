@@ -1658,8 +1658,8 @@ class ReaderActivity : BaseActivity() {
             page,
             currentPageText,
             hasExtraPage,
-            viewModel.state.value.viewer?.currentChapterProgress(),
-            panelProgress,
+            panelProgress = panelProgress,
+            chapterProgress = viewModel.state.value.viewer?.currentChapterProgress(),
         )
         // SY <--
     }

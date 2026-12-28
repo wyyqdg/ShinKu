@@ -33,7 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.material.padding
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
@@ -60,7 +62,7 @@ fun MangaSuggestionsSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Suggestions",
+                text = stringResource(MR.strings.shinku_suggestions),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -70,7 +72,7 @@ fun MangaSuggestionsSection(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = "See Recommendations",
+                    contentDescription = stringResource(MR.strings.shinku_see_recommendations),
                 )
             }
         }
@@ -154,7 +156,7 @@ fun MangaSuggestionsSection(
                     .heightIn(min = 48.dp),
             ) {
                 Text(
-                    text = "See Recommendations",
+                    text = stringResource(MR.strings.shinku_see_recommendations),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
                 Spacer(modifier = Modifier.width(8.dp))

@@ -592,15 +592,8 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                             testDetail = testDetail,
                             onTestConnection = {
                                 if (testState == AiTestState.TESTING) return@AiConnectionStatusCard
-                                val hasAutoOpenAiFallback =
-                                    aiEngineProvider == "auto" &&
-                                        activeKey.isBlank() &&
-                                        (
-                                            shinkuPreferences.openRouterApiKey().get().isNotBlank() ||
-                                                shinkuPreferences.openAiApiKey().get().isNotBlank() ||
-                                                shinkuPreferences.deepSeekApiKey().get().isNotBlank() ||
-                                                shinkuPreferences.groqApiKey().get().isNotBlank()
-                                            )
+                                val hasAutoOpenAiFallback = activeProvider == "auto" &&
+                                    activeKey.isBlank() && openAiEngine?.isAvailable == true
                                 when (setupSnapshot.credentialState) {
                                     AiCredentialState.MISSING_BASE_URL -> {
                                         val msg = context.stringResource(MR.strings.shinku_ai_missing_base_url_for_test)

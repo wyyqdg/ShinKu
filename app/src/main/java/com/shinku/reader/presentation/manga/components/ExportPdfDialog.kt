@@ -26,22 +26,22 @@ fun ExportPdfConfirmDialog(
     val estimatedMb = ChapterPdfExporter.estimatePdfSizeMb(pageCount)
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text("Export chapter to PDF") },
+        title = { Text(stringResource(MR.strings.shinku_pdf_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "$chapterName • $pageCount pages (~$estimatedMb MB)",
+                    text = stringResource(MR.strings.shinku_pdf_info, chapterName, pageCount, estimatedMb),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (pageCount >= 40) {
                     Text(
-                        text = "Large chapter: exporting may take a moment and produce a large PDF file.",
+                        text = stringResource(MR.strings.shinku_pdf_large),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    text = "This creates a standalone PDF document. It is not a ShinKu library backup and does not include your database or reading progress.",
+                    text = stringResource(MR.strings.shinku_pdf_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -49,7 +49,7 @@ fun ExportPdfConfirmDialog(
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("Export PDF")
+                Text(stringResource(MR.strings.shinku_pdf_action))
             }
         },
         dismissButton = {
@@ -70,11 +70,15 @@ fun ExportPdfProgressDialog(
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text("Exporting PDF") },
+        title = { Text(stringResource(MR.strings.shinku_pdf_exporting)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "$chapterName — page $current of $total",
+                    text = if (total > 0) {
+                        stringResource(MR.strings.shinku_pdf_progress, chapterName, current, total)
+                    } else {
+                        chapterName
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (total > 0) {

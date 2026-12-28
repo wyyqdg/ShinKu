@@ -1857,7 +1857,7 @@ class MangaScreenModel(
                 exporter.countChapterPages(state.manga, chapter, state.source)
             }.getOrDefault(0)
             if (count <= 0) {
-                withUIContext { context.toast("No downloaded pages found for this chapter.") }
+                withUIContext { context.toast(MR.strings.shinku_pdf_no_pages) }
                 return@launchIO
             }
             updateSuccessState { it.copy(dialog = Dialog.ExportPdfConfirm(chapter, count)) }
@@ -1879,12 +1879,12 @@ class MangaScreenModel(
                     }
                 }
                 toggleAllSelection(false)
-                withUIContext { context.toast("Exported PDF successfully") }
+                withUIContext { context.toast(MR.strings.shinku_pdf_saved) }
             } catch (_: CancellationException) {
-                withUIContext { context.toast("PDF export cancelled") }
+                withUIContext { context.toast(MR.strings.shinku_pdf_cancelled) }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                withUIContext { context.toast(e.message ?: "Failed to export PDF") }
+                withUIContext { context.toast(e.message ?: context.stringResource(MR.strings.shinku_pdf_failed)) }
             } finally {
                 dismissDialog()
             }

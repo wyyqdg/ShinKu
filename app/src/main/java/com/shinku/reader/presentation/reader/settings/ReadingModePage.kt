@@ -131,7 +131,7 @@ private fun ColumnScope.PagerViewerSettings(screenModel: ReaderSettingsScreenMod
     )
 
     CheckboxItem(
-        label = "Split panels into pages",
+        label = stringResource(MR.strings.shinku_split_panels),
         pref = screenModel.preferences.splitPanels(),
     )
 

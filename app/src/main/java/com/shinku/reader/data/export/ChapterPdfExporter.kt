@@ -11,11 +11,13 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import com.shinku.reader.core.common.archive.archiveReader
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.system.ImageUtil
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.download.DownloadProvider
 import com.shinku.reader.domain.chapter.model.Chapter
 import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.lang.compareToCaseInsensitiveNaturalOrder
 import eu.kanade.tachiyomi.source.Source
 import kotlinx.coroutines.currentCoroutineContext
@@ -52,7 +54,7 @@ class ChapterPdfExporter(
         val total = resolved.openers.size
         if (total == 0) {
             resolved.close()
-            throw IllegalStateException("No downloaded pages found for this chapter.")
+            throw IllegalStateException(context.stringResource(MR.strings.shinku_pdf_no_pages))
         }
 
         val pdfDocument = PdfDocument()
@@ -85,7 +87,7 @@ class ChapterPdfExporter(
             currentCoroutineContext().ensureActive()
             context.contentResolver.openOutputStream(outputUri)?.use { out ->
                 pdfDocument.writeTo(out)
-            } ?: throw IllegalStateException("Could not open destination PDF file.")
+            } ?: throw IllegalStateException(context.stringResource(MR.strings.shinku_pdf_destination))
         } catch (t: Throwable) {
             runCatching { DocumentsContract.deleteDocument(context.contentResolver, outputUri) }
             throw t
@@ -142,11 +144,11 @@ class ChapterPdfExporter(
 
         canvas.translate(0f, chapterLayout.height + 28f)
         val dateText = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        canvas.drawText("Exported: $dateText  •  $pageCount pages", 0f, 0f, metaPaint)
+        canvas.drawText(context.stringResource(MR.strings.shinku_pdf_meta, dateText, pageCount), 0f, 0f, metaPaint)
         canvas.restore()
 
         canvas.drawText(
-            "Exported from ShinKu — Document copy (not a library backup)",
+            context.stringResource(MR.strings.shinku_pdf_footer),
             margin.toFloat(),
             (pageHeight - 56).toFloat(),
             metaPaint,
@@ -180,7 +182,7 @@ class ChapterPdfExporter(
             val openers = imageEntries.map { entryName ->
                 {
                     reader.getInputStream(entryName)
-                        ?: throw IllegalStateException("Missing archive entry: $entryName")
+                        ?: throw IllegalStateException(context.stringResource(MR.strings.shinku_pdf_entry_missing, entryName))
                 }
             }
             return PageStreamCollection(openers) { reader.close() }
@@ -191,7 +193,7 @@ class ChapterPdfExporter(
             val uri = page.uri ?: return@mapNotNull null
             {
                 context.contentResolver.openInputStream(uri)
-                    ?: throw IllegalStateException("Missing downloaded page: $uri")
+                    ?: throw IllegalStateException(context.stringResource(MR.strings.shinku_pdf_page_missing, uri))
             }
         }
         return PageStreamCollection(openers) {}

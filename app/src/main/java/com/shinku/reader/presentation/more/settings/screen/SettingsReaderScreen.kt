@@ -316,8 +316,8 @@ object SettingsReaderScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.splitPanels(),
-                    title = "Split panels into pages",
-                    subtitle = "Split manga pages into individual panel subpages without zooming",
+                    title = stringResource(MR.strings.shinku_split_panels),
+                    subtitle = stringResource(MR.strings.shinku_split_panels_summary),
                     onValueChanged = { enabled ->
                         if (enabled) {
                             readerPreferences.guidedView().set(false)

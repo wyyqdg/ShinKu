@@ -183,7 +183,7 @@ fun MangaBottomActionMenu(
                 }
                 if (onExportPdfClicked != null) {
                     Button(
-                        title = "Export PDF",
+                        title = stringResource(MR.strings.shinku_pdf_action),
                         icon = Icons.Outlined.PictureAsPdf,
                         toConfirm = confirm[7],
                         onLongClick = { onLongClickItem(7) },

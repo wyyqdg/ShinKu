@@ -1,12 +1,14 @@
 package com.shinku.reader.ui.browse.feed
 
+import com.shinku.reader.i18n.MR
+import dev.icerock.moko.resources.StringResource
 import com.shinku.reader.domain.manga.model.Manga as DomainManga
 
-enum class SafeModePreset(val prefValue: String, val label: String) {
-    OFF("off", "Off (All)"),
-    MIXED("mixed", "Mixed (No Adult)"),
-    SAFE("safe", "Safe"),
-    ADULT_ONLY("adult_only", "Adult Only"),
+enum class SafeModePreset(val prefValue: String, val label: StringResource) {
+    OFF("off", MR.strings.shinku_filter_safe_off),
+    MIXED("mixed", MR.strings.shinku_filter_safe_mixed),
+    SAFE("safe", MR.strings.shinku_filter_safe_strict),
+    ADULT_ONLY("adult_only", MR.strings.shinku_filter_safe_adult),
     ;
 
     companion object {
@@ -16,13 +18,13 @@ enum class SafeModePreset(val prefValue: String, val label: String) {
     }
 }
 
-enum class MediaTypeFilter(val prefValue: String, val label: String) {
-    ALL("all", "All"),
-    MANGA("manga", "Manga"),
-    MANHWA("manhwa", "Manhwa"),
-    MANHUA("manhua", "Manhua"),
-    WEBTOON("webtoon", "Webtoon"),
-    NO_DATA("no_data", "No Data"),
+enum class MediaTypeFilter(val prefValue: String, val label: StringResource) {
+    ALL("all", MR.strings.all),
+    MANGA("manga", MR.strings.shinku_filter_manga),
+    MANHWA("manhwa", MR.strings.shinku_filter_manhwa),
+    MANHUA("manhua", MR.strings.shinku_filter_manhua),
+    WEBTOON("webtoon", MR.strings.shinku_filter_webtoon),
+    NO_DATA("no_data", MR.strings.shinku_filter_no_data),
     ;
 
     companion object {

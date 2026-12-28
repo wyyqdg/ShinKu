@@ -234,7 +234,7 @@ internal fun SmartCategorizerContent(
                     }
                     state.errorMessage?.let { error ->
                         Text(
-                            text = error,
+                            text = error.ifBlank { stringResource(MR.strings.shinku_ai_request_failed) },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )

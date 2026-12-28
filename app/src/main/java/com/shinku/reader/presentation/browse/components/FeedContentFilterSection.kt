@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.ui.browse.feed.ContentFilterConfig
@@ -51,13 +53,13 @@ fun FeedContentFilterSection(
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                 Text(
-                    text = "Preview: ${stats.matchingCount} of ${stats.totalLoaded} loaded titles",
+                    text = stringResource(MR.strings.shinku_filter_preview, stats.matchingCount, stats.totalLoaded),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Metadata coverage: ${stats.withMetadataCount} tagged • ${stats.noDataCount} no data",
+                    text = stringResource(MR.strings.shinku_filter_metadata, stats.withMetadataCount, stats.noDataCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -66,7 +68,7 @@ fun FeedContentFilterSection(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        SanctuaryOverlineBadge(text = "SORT ORDER", compact = true)
+        SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_filter_sort), compact = true)
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -78,14 +80,14 @@ fun FeedContentFilterSection(
                     selected = config.sortOrder == order,
                     onClick = { onChange(config.copy(sortOrder = order)) },
                     shape = SanctuaryShapes.pill,
-                    label = { Text(order.label) },
+                    label = { Text(stringResource(order.label)) },
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        SanctuaryOverlineBadge(text = "SAFE MODE PRESET", compact = true)
+        SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_filter_safe), compact = true)
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -97,14 +99,14 @@ fun FeedContentFilterSection(
                     selected = config.safeMode == preset,
                     onClick = { onChange(config.copy(safeMode = preset)) },
                     shape = SanctuaryShapes.pill,
-                    label = { Text(preset.label) },
+                    label = { Text(stringResource(preset.label)) },
                 )
             }
         }
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        SanctuaryOverlineBadge(text = "MEDIA TYPE (DECLARED TAGS)", compact = true)
+        SanctuaryOverlineBadge(text = stringResource(MR.strings.shinku_filter_media), compact = true)
         Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -116,7 +118,7 @@ fun FeedContentFilterSection(
                     selected = config.mediaType == media,
                     onClick = { onChange(config.copy(mediaType = media)) },
                     shape = SanctuaryShapes.pill,
-                    label = { Text(media.label) },
+                    label = { Text(stringResource(media.label)) },
                 )
             }
         }
@@ -136,11 +138,11 @@ fun FeedContentFilterSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Include \"No Data\" titles",
+                            text = stringResource(MR.strings.shinku_filter_include_untagged),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         )
                         Text(
-                            text = "Keep titles whose source declares no rating or media tag",
+                            text = stringResource(MR.strings.shinku_filter_include_untagged_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -160,11 +162,11 @@ fun FeedContentFilterSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Hide AI-declared tags",
+                            text = stringResource(MR.strings.shinku_filter_hide_ai),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         )
                         Text(
-                            text = "Hides titles with declared AI tags only. Untagged AI content cannot be detected automatically.",
+                            text = stringResource(MR.strings.shinku_filter_hide_ai_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -2,9 +2,10 @@ package com.shinku.reader.ui.browse.feed
 
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.track.model.Track
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.ui.library.seriesIdentities
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PersonalizedSuggestionsTest {
@@ -70,8 +71,12 @@ class PersonalizedSuggestionsTest {
 
         val similarity = sections.single { it.type == SuggestionType.SIMILARITY }
         assertEquals(listOf(4L, 3L), similarity.titles.map { it.id })
-        assertTrue(similarity.reasons[4L].orEmpty().contains("Recent Anchor"))
-        assertTrue(similarity.summaryReason.orEmpty().contains("Recent Anchor"))
+        val recentReason = similarity.reasons.getValue(4L)
+        assertEquals(MR.strings.shinku_reason_tags, recentReason.stringRes)
+        assertEquals(listOf("Action, Sci-Fi", "Recent Anchor"), recentReason.args)
+        assertEquals(recentReason, similarity.summaryReason)
+        val filtered = similarity.copy(titles = similarity.titles.drop(1).toImmutableList())
+        assertEquals(listOf("Fantasy, Magic", "Old Anchor"), filtered.summaryReason?.args)
     }
 
     @Test

@@ -2420,7 +2420,7 @@ class ReaderViewModel(
                             break
                         }
                     }
-                    val (key, blocks) = decodeBitmapUse(stream) { bitmap ->
+                    val (key, blocks) = decodeBitmapUse(activeStream) { bitmap ->
                         val localOnly = !profile.cloudOnly
                         val storyContext = if (
                             shinkuPreferences.contextAwareTranslation().get() &&
@@ -2740,41 +2740,35 @@ class ReaderViewModel(
                 }
             }
 
-            var abortedForConsent = false
-            for ((stepIndex, page) in orderedPages.withIndex()) {
-                if (!isActive) break
-                if (background) {
-                    while (isActive && hasActiveForegroundTranslation()) {
-                        kotlinx.coroutines.delay(200)
-                    }
-                    if (!isActive) break
-                    if (batchUsesCloud && shinkuPreferences.translationConsentRequired().get()) {
-                        notifyAutoTranslationNotice(MR.strings.shinku_pretranslate_cloud_requires_no_consent)
-                        abortedForConsent = true
-                        break
-                    }
+            suspend fun canTranslatePage(): Boolean {
+                if (!background) return isActive
+                while (isActive && hasActiveForegroundTranslation()) {
+                    kotlinx.coroutines.delay(200)
                 }
+                if (!isActive) return false
+                if (batchUsesCloud && shinkuPreferences.translationConsentRequired().get()) {
+                    notifyAutoTranslationNotice(MR.strings.shinku_pretranslate_cloud_requires_no_consent)
+                    return false
+                }
+                return true
+            }
 
-                val processedCount = stepIndex + 1
-                publishProgress(
-                    BatchTranslationProgress(
-                        currentPage = processedCount,
-                        totalPages = total,
-                        translatedCount = translatedCount,
-                        requiresConsent = requiresConsent,
-                        engineLabel = currentEngineLabel,
-                        cachedPages = cachedPages,
-                        fallbackPages = fallbackPages,
-                        failedPages = failedPages,
-                        chapterId = chapterId,
-                        chapterName = chapter.chapter.name,
-                        background = background,
-                    ),
+            for ((stepIndex, page) in orderedPages.withIndex()) {
+                if (!canTranslatePage()) break
+                val progress = initialProgress.copy(
+                    currentPage = stepIndex + 1,
+                    translatedCount = translatedCount,
+                    engineLabel = currentEngineLabel,
+                    cachedPages = cachedPages,
+                    fallbackPages = fallbackPages,
+                    failedPages = failedPages,
                 )
+                publishProgress(progress)
 
                 val stream = getPageStream(page, chapter.pageLoader)
                 if (stream == null) {
                     logcat(LogPriority.WARN) { "Batch translation: Page ${page.number} stream unavailable, skipping" }
+                    failedPages++
                     continue
                 }
 
@@ -2797,76 +2791,33 @@ class ReaderViewModel(
                         if (cached.second.isNotEmpty()) translatedCount++
                         continue
                     }
-                    val (key, blocks) = decodeBitmapUse(stream) { bitmap ->
-                        if (background) {
-                            while (isActive && hasActiveForegroundTranslation()) {
-                                kotlinx.coroutines.delay(150)
-                            }
-                            if (!isActive) return@decodeBitmapUse
-                            if (batchUsesCloud && shinkuPreferences.translationConsentRequired().get()) {
-                                notifyAutoTranslationNotice(MR.strings.shinku_pretranslate_cloud_requires_no_consent)
-                                abortedForConsent = true
-                                return@decodeBitmapUse
-                            }
-                        }
-                        val (key, blocks) = translateBitmap(
+                    if (!canTranslatePage()) break
+                    val translated = decodeBitmapUse(stream) { bitmap ->
+                        translateBitmap(
                             bitmap,
                             profile,
                             localOnly = !batchUsesCloud,
                             sourceIdentity = identity,
-                            storyContext = if (
-                                contextAwareBatch &&
-                                canBuildStoryContext(profile)
-                            ) {
+                            storyContext = if (contextAwareBatch && canBuildStoryContext(profile)) {
                                 buildTranslationContext(page, chapter, chapterId, profile)
                             } else {
                                 ""
                             },
                         )
-                        val fallbackThisPage = canFallbackToLocal && key == profile.localKey
-                        if (fallbackThisPage) {
-                            fallbackPages++
-                            currentEngineLabel = localized(MR.strings.shinku_translation_engine_short_fallback)
-                        } else if (canFallbackToLocal) {
-                            currentEngineLabel = initialEngineLabel
-                        }
-                        if (fallbackThisPage) {
-                            val baseProgress = if (background) {
-                                state.value.preTranslateProgress
-                            } else {
-                                state.value.batchTranslationProgress
-                            }
-                            publishProgress(
-                                baseProgress?.copy(
-                                    currentPage = processedCount,
-                                    totalPages = total,
-                                    translatedCount = translatedCount,
-                                    requiresConsent = requiresConsent,
-                                    engineLabel = currentEngineLabel,
-                                    cachedPages = cachedPages,
-                                    fallbackPages = fallbackPages,
-                                    failedPages = failedPages,
-                                    chapterId = chapterId,
-                                    chapterName = chapter.chapter.name,
-                                    background = background,
-                                ) ?: BatchTranslationProgress(
-                                    currentPage = processedCount,
-                                    totalPages = total,
-                                    translatedCount = translatedCount,
-                                    requiresConsent = requiresConsent,
-                                    engineLabel = currentEngineLabel,
-                                    cachedPages = cachedPages,
-                                    fallbackPages = fallbackPages,
-                                    failedPages = failedPages,
-                                    chapterId = chapterId,
-                                    chapterName = chapter.chapter.name,
-                                    background = background,
-                                ),
-                            )
-                        }
-                        Pair(key, blocks)
-                    } ?: return
+                    }
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    if (translated == null) {
+                        failedPages++
+                        continue
+                    }
+                    val (key, blocks) = translated
+                    if (canFallbackToLocal && key == profile.localKey) {
+                        fallbackPages++
+                        currentEngineLabel = localized(MR.strings.shinku_translation_engine_short_fallback)
+                        publishProgress(progress.copy(engineLabel = currentEngineLabel, fallbackPages = fallbackPages))
+                    } else {
+                        currentEngineLabel = initialEngineLabel
+                    }
                     if (blocks.isNotEmpty()) {
                         if (!background) {
                             page.showTranslationBlocks(
@@ -2910,7 +2861,6 @@ class ReaderViewModel(
                 retriggerCurrentPageLiveTranslation()
                 return@launchIO
             }
-            if (abortedForConsent) return@launchIO
             when {
                 failedPages > 0 -> eventChannel.send(
                     Event.ShowSnackbar(

@@ -206,7 +206,7 @@ internal class SmartCategorizerScreenModel(
                     it.copy(
                         isRunning = false,
                         batchProgress = null,
-                        errorMessage = e.message ?: "AI categorization failed",
+                        errorMessage = e.message.orEmpty(),
                     )
                 }
             }

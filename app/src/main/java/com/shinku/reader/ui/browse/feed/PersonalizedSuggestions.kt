@@ -1,7 +1,9 @@
 package com.shinku.reader.ui.browse.feed
 
 import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.ui.library.LibraryDuplicateScanner
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -16,11 +18,11 @@ enum class SuggestionType {
     TAG,
 }
 
-enum class FeedSortOrder(val prefValue: String, val label: String) {
-    RELEVANCE("relevance", "Personal Score"),
-    LIBRARY_TREND("library_trend", "Trend in Your Library"),
-    TITLE_ASC("title_asc", "Title (A–Z)"),
-    SEEDED_RANDOM("seeded_random", "Shuffle (Daily Seed)"),
+enum class FeedSortOrder(val prefValue: String, val label: StringResource) {
+    RELEVANCE("relevance", MR.strings.shinku_sort_personal),
+    LIBRARY_TREND("library_trend", MR.strings.shinku_sort_trend),
+    TITLE_ASC("title_asc", MR.strings.shinku_sort_title),
+    SEEDED_RANDOM("seeded_random", MR.strings.shinku_sort_shuffle),
     ;
 
     companion object {
@@ -38,12 +40,16 @@ data class RecommendationWeights(
     val halfLifeDays: Double = 30.0,
 )
 
+data class SuggestionReason(val stringRes: StringResource, val args: List<String>)
+
 data class SuggestionSection(
     val type: SuggestionType,
     val titles: ImmutableList<Manga>,
-    val reasons: Map<Long, String> = emptyMap(),
-    val summaryReason: String? = null,
-)
+    val reasons: Map<Long, SuggestionReason> = emptyMap(),
+) {
+    val summaryReason: SuggestionReason?
+        get() = titles.firstOrNull()?.let { reasons[it.id] }
+}
 
 private const val MILLIS_PER_DAY = 86_400_000.0
 
@@ -103,7 +109,7 @@ internal fun personalizedSections(
 
     val sections = linkedMapOf<SuggestionType, MutableList<Manga>>()
     val scores = hashMapOf<Long, Double>()
-    val reasons = hashMapOf<Long, String>()
+    val reasons = hashMapOf<Long, SuggestionReason>()
     val seen = hashSetOf<Long>()
 
     candidates.forEach { manga ->
@@ -136,7 +142,7 @@ internal fun personalizedSections(
                 Triple(
                     SuggestionType.FRANCHISE,
                     weights.franchise * decay,
-                    "Same franchise as ${franchiseAnchor.title}",
+                    SuggestionReason(MR.strings.shinku_reason_franchise, listOf(franchiseAnchor.title)),
                 )
             }
             similarityMatch != null -> {
@@ -144,9 +150,9 @@ internal fun personalizedSections(
                 val decay = anchorDecays[anchor.id] ?: 1.0
                 val shared = manga.genre.orEmpty().filter { it.lowercase() in anchorGenres }
                 val why = if (author != null && author.equals(anchor.author, ignoreCase = true)) {
-                    "Same author as ${anchor.title}"
+                    SuggestionReason(MR.strings.shinku_reason_author, listOf(anchor.title))
                 } else {
-                    "Shares ${shared.take(2).joinToString(", ")} with ${anchor.title}"
+                    SuggestionReason(MR.strings.shinku_reason_tags, listOf(shared.take(2).joinToString(", "), anchor.title))
                 }
                 Triple(
                     SuggestionType.SIMILARITY,
@@ -158,7 +164,7 @@ internal fun personalizedSections(
                 Triple(
                     SuggestionType.TAG,
                     weights.tag,
-                    "Matches your top tag: $matchedTag",
+                    SuggestionReason(MR.strings.shinku_reason_top_tag, listOf(matchedTag)),
                 )
             }
             sourceAnchor != null -> {
@@ -166,7 +172,7 @@ internal fun personalizedSections(
                 Triple(
                     SuggestionType.SOURCE,
                     weights.source * decay,
-                    "From a source you actively read (${sourceAnchor.title})",
+                    SuggestionReason(MR.strings.shinku_reason_source, listOf(sourceAnchor.title)),
                 )
             }
             else -> return@forEach
@@ -180,13 +186,10 @@ internal fun personalizedSections(
     return SuggestionType.entries.mapNotNull { type ->
         val raw = sections[type] ?: return@mapNotNull null
         val sorted = sortFeedTitles(raw, sortOrder, scores, seed).take(12).toImmutableList()
-        val sectionReasons = sorted.associate { it.id to (reasons[it.id] ?: "") }.filterValues { it.isNotEmpty() }
-        val summary = sorted.firstOrNull()?.let { reasons[it.id] }
         SuggestionSection(
             type = type,
             titles = sorted,
-            reasons = sectionReasons,
-            summaryReason = summary,
+            reasons = sorted.associate { it.id to reasons.getValue(it.id) },
         )
     }.toImmutableList()
 }
