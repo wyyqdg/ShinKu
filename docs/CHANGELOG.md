@@ -2,6 +2,8 @@
 
 ## 2.8.13 (2026-12-28)
 
+- **Chinese fork — reader translation.** The existing Show translations switch now controls live and pre-translated overlays together. Compatible pages are reused and missing dialogue is repaired without retranslating the whole page. The reader respects the selected custom provider, limits optional context to adjacent pages in the same chapter, and improves short Korean replies, watermark filtering, zoomed selections and split-page alignment.
+
 > **Merry Christmas & Happy Holidays!** Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience, feedback, and continued support!
 
 - **AI-Assisted Custom Categories (#100).** Upgraded **Smart Categorizer** (available under **Settings → ShinKu** and in the **Categories** toolbar) with a new **AI Custom** mode that sorts library titles into your own custom categories. Includes a consent preview before sending data, per-title approval checkboxes, Add/Replace apply modes, and one-tap Undo — alongside the existing local **Status** organizer.

@@ -7,6 +7,8 @@ import com.shinku.reader.domain.ai.forReaderContext
 import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.i18n.MR
 import eu.kanade.tachiyomi.network.NetworkHelper
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -15,13 +17,13 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
 private const val MAX_STORY_CONTEXT_CHARS = ReaderTranslationContextFormatter.MAX_CONTEXT_CHARS
-private const val MISSING_TRANSLATION_RETRY_CHUNK = 6
 
 class GeminiVibeSearch(
     private val networkHelper: NetworkHelper,
     private val shinkuPreferences: ShinKuPreferences = Injekt.get(),
     private val aiEngineRegistry: com.shinku.reader.domain.ai.AiEngineRegistry = Injekt.get(),
 ) {
+    private val translationRequests = Mutex()
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -243,8 +245,8 @@ class GeminiVibeSearch(
 
     internal fun readerTranslationProvider(apiKey: String, model: String): ReaderTranslationProvider? {
         val compatibleEngine = aiEngineRegistry.getActiveEngine() as? OpenAiCompatibleEngine
-        val compatibleConfig = compatibleEngine?.resolveConfig()?.takeIf { it.isAvailable }
-        if (compatibleEngine != null && compatibleConfig != null) {
+        if (compatibleEngine != null) {
+            val compatibleConfig = compatibleEngine.resolveConfig().takeIf { it.isAvailable } ?: return null
             val destination = compatibleConfig.readerDestination ?: return null
             return ReaderTranslationProvider(
                 cacheIdentity = "${compatibleConfig.provider}|${compatibleConfig.baseUrl}|${compatibleConfig.model}",
@@ -288,6 +290,7 @@ class GeminiVibeSearch(
         glossary: TranslationGlossary = TranslationGlossary(),
         storyContext: String = "",
         provider: ReaderTranslationProvider,
+        ensureCurrent: () -> Unit = {},
         authorize: AuthorizeAiContext,
     ): List<TranslationBlockOutput> {
         if (blocks.isEmpty()) return emptyList()
@@ -413,34 +416,26 @@ class GeminiVibeSearch(
                     mapOf(RemoteAiContext.TRANSLATION_INPUT to previewInput),
                 ),
             )
-            val resultText = sendApprovedAiContext(provider.destination, prompt, cachedAuthorize, provider.send)
-            return parseTranslationOutputs(resultText)
-        }
-
-        val validIds = blocks.map { it.id }.toSet()
-        val translations = linkedMapOf<Int, TranslationBlockOutput>()
-        requestTranslations(blocks).forEach { output ->
-            if (output.id in validIds && output.text.isNotBlank()) {
-                translations[output.id] = output
-            }
-        }
-        val missing = blocks.filter { it.id !in translations }
-        if (missing.isNotEmpty()) {
-            missing.chunked(MISSING_TRANSLATION_RETRY_CHUNK).forEach { chunk ->
-                val chunkIds = chunk.map { it.id }.toSet()
-                try {
-                    requestTranslations(chunk).forEach { output ->
-                        if (output.id in chunkIds && output.text.isNotBlank()) {
-                            translations[output.id] = output
-                        }
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (_: Exception) {
+            val resultText = sendApprovedAiContext(provider.destination, prompt, cachedAuthorize) { approved ->
+                translationRequests.withLock {
+                    ensureCurrent()
+                    provider.send(approved)
                 }
             }
+            return try {
+                parseTranslationOutputs(resultText)
+            } catch (_: IllegalStateException) {
+                emptyList()
+            }
         }
-        return blocks.mapNotNull { translations[it.id] }
+
+        return translateById(
+            inputs = blocks,
+            inputId = TranslationBlockInput::id,
+            outputId = TranslationBlockOutput::id,
+            valid = { input, output -> isUsableTranslation(input.text, output.text, targetLanguage, glossary, sourceLanguage) },
+            request = ::requestTranslations,
+        )
     }
 
     private fun parseTranslationOutputs(resultText: String): List<TranslationBlockOutput> {

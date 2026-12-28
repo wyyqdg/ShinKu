@@ -2,6 +2,7 @@ package com.shinku.reader.domain.ai
 
 import com.shinku.reader.exh.source.ShinKuPreferences
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -94,10 +95,7 @@ class OpenAiCompatibleEngine(
             provider == "custom" -> {
                 val customUrl = shinkuPreferences.openAiBaseUrl().get().trim()
                 val customModel = shinkuPreferences.customAiModel().get().trim()
-                    .takeUnless { it.isBlank() || it.equals("auto", ignoreCase = true) }
-                    ?: shinkuPreferences.openAiModel().get()
                 val customKey = shinkuPreferences.customAiApiKey().get().trim()
-                    .ifBlank { shinkuPreferences.openAiApiKey().get().trim() }
                 ResolvedConfig(
                     provider = "custom",
                     baseUrl = customUrl.removeSuffix("/"),
@@ -210,7 +208,7 @@ class OpenAiCompatibleEngine(
                 config.model,
                 "deepseek-chat",
             ).distinct()
-            else -> if (config.isCustom && config.model.equals("auto", ignoreCase = true)) {
+            else -> if (!readerContext && config.isCustom && config.model.equals("auto", ignoreCase = true)) {
                 listOf(config.model, "gpt-4o-mini").distinct()
             } else {
                 listOf(config.model)
@@ -219,7 +217,9 @@ class OpenAiCompatibleEngine(
         val client = if (readerContext) readerContextClient else networkHelper.client
 
         var lastError: Exception? = null
-        for (model in modelsToTry) {
+        val attempts = if (readerContext) listOf(config.model, config.model) else modelsToTry
+        for ((attempt, model) in attempts.withIndex()) {
+            if (readerContext && attempt > 0) kotlinx.coroutines.delay(400)
             try {
                 val bodyJson = """
                     {
@@ -247,10 +247,17 @@ class OpenAiCompatibleEngine(
                     reqBuilder.addHeader("X-Title", "ShinKu Reader")
                 }
 
-                client.newCall(reqBuilder.build()).execute().use { response ->
+                client.newCall(reqBuilder.build()).await().use { response ->
                     val responseBody = response.body.string()
                     if (!response.isSuccessful) {
-                        if (readerContext) return@withContext Result.failure(IllegalStateException("HTTP ${response.code}"))
+                        if (readerContext) {
+                            val failure = IllegalStateException("HTTP ${response.code}")
+                            if (attempt == 0 && response.code in setOf(408, 500, 502, 503, 504)) {
+                                lastError = failure
+                                return@use
+                            }
+                            return@withContext Result.failure(failure)
+                        }
                         val parsedMessage = parseErrorMessage(responseBody)
                         val detail = parsedMessage ?: responseBody
                         if (response.code in listOf(400, 404, 429, 500, 502, 503)) {
@@ -262,7 +269,14 @@ class OpenAiCompatibleEngine(
 
                     val result = json.parseToJsonElement(responseBody)
                     val text = result.jsonObject["choices"]?.jsonArray?.getOrNull(0)
-                        ?.jsonObject?.get("message")?.jsonObject?.get("content")?.jsonPrimitive?.content
+                        ?.jsonObject?.get("message")?.jsonObject?.get("content")?.let { content ->
+                            when (content) {
+                                is JsonArray -> content.mapNotNull { part ->
+                                    (part as? JsonObject)?.get("text")?.stringContent()
+                                }.joinToString("")
+                                else -> content.stringContent()
+                            }
+                        }
                     if (!text.isNullOrBlank()) {
                         return@withContext Result.success(text)
                     } else {

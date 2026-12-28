@@ -203,23 +203,15 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     /**
      * Returns the PagerPageHolder for the provided page
      */
-    internal fun getPageHolder(page: ReaderPage): PagerPageHolder? =
-        pager.children
-            .filterIsInstance<PagerPageHolder>()
-            .firstOrNull { holder ->
-                val first = holder.item.first as? ReaderPage
-                val second = holder.item.second as? ReaderPage
-                first?.samePage(page) == true || second?.samePage(page) == true
-            }
+    internal fun getPageHolder(page: ReaderPage): PagerPageHolder? {
+        val holders = pager.children.filterIsInstance<PagerPageHolder>()
+        return holders.firstOrNull { it.item.first === page || it.item.second === page }
+            ?: holders.firstOrNull { it.item.first.samePage(page) || it.item.second?.samePage(page) == true }
+    }
 
     override fun mapScreenRectToPage(screenRect: android.graphics.Rect): Viewer.PageMappedRect? {
         val page = currentPage as? ReaderPage ?: return null
-        val holder = getPageHolder(page) ?: return Viewer.PageMappedRect(page, screenRect)
-        val mappedRect = holder.mapScreenRectToSource(screenRect) ?: screenRect
-        val pageView = holder.pageView as? com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
-        val sWidth = pageView?.sWidth ?: 0
-        val sHeight = pageView?.sHeight ?: 0
-        return Viewer.PageMappedRect(page, mappedRect, sWidth, sHeight)
+        return getPageHolder(page)?.translationSelection(screenRect)
     }
 
     /**
@@ -375,15 +367,19 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     }
 
     override fun updateTranslation(page: ReaderPage) {
-        getPageHolder(page)?.updateTranslationOverlay(page)
+        getPageHolder(page)?.refreshTranslationOverlays()
+    }
+
+    override fun visibleTranslationPages(): List<ReaderPage> {
+        val item = adapter.joinedItems.getOrNull(pager.currentItem) ?: return emptyList()
+        return listOfNotNull(item.first as? ReaderPage, item.second as? ReaderPage)
     }
 
     override fun updateAllTranslations() {
         pager.children
             .filterIsInstance<PagerPageHolder>()
             .forEach { holder ->
-                (holder.item.first as? ReaderPage)?.let { holder.updateTranslationOverlay(it) }
-                (holder.item.second as? ReaderPage)?.let { holder.updateTranslationOverlay(it) }
+                holder.refreshTranslationOverlays()
             }
     }
 

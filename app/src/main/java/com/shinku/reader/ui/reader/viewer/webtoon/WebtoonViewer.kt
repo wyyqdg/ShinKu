@@ -84,6 +84,7 @@ class WebtoonViewer(
     /* [EXH] private */
     var currentPage: Any? = null
 
+    private var visibleTranslations = emptyList<ReaderPage>()
     private var lastReportedProgress = -1f
     private var lastProgressReportAt = 0L
 
@@ -329,6 +330,13 @@ class WebtoonViewer(
         }
     }
 
+    override fun visibleTranslationPages(): List<ReaderPage> {
+        val first = layoutManager.findFirstVisibleItemPosition()
+        val last = layoutManager.findLastVisibleItemPosition()
+        if (first < 0 || last < first) return emptyList()
+        return (first..last).mapNotNull { adapter.items.getOrNull(it) as? ReaderPage }
+    }
+
     override fun updateAllTranslations() {
         for (i in 0 until recycler.childCount) {
             val viewHolder = recycler.getChildViewHolder(recycler.getChildAt(i)) as? WebtoonPageHolder
@@ -337,24 +345,22 @@ class WebtoonViewer(
     }
 
     override fun mapScreenRectToPage(screenRect: android.graphics.Rect): Viewer.PageMappedRect? {
-        val recyclerLoc = IntArray(2)
-        recycler.getLocationOnScreen(recyclerLoc)
-        val rx = screenRect.exactCenterX() - recyclerLoc[0]
-        val ry = screenRect.exactCenterY() - recyclerLoc[1]
-        val child = recycler.findChildViewUnder(rx, ry)
-            ?: recycler.getChildAt(0) ?: return null
-        val holder = recycler.getChildViewHolder(child) as? WebtoonPageHolder ?: return null
-        val page = holder.page ?: return null
-        val mappedRect = holder.frame.mapScreenRectToSource(screenRect) ?: screenRect
-        val stripView = holder.frame.pageView as? WebtoonStripImageView
-        val sWidth = stripView?.sourceWidth ?: 0
-        val sHeight = stripView?.sourceHeight ?: 0
-        return Viewer.PageMappedRect(page, mappedRect, sWidth, sHeight)
+        for (index in 0 until recycler.childCount) {
+            val child = recycler.getChildAt(index)
+            val holder = recycler.getChildViewHolder(child) as? WebtoonPageHolder ?: continue
+            holder.frame.translationSelection(screenRect)?.let { return it }
+        }
+        return null
     }
 
     fun onScrolled(pos: Int? = null) {
         val position = pos ?: layoutManager.findLastEndVisibleItemPosition()
         val item = adapter.items.getOrNull(position)
+        val visible = visibleTranslationPages()
+        for (page in visible) {
+            if (visibleTranslations.none { it === page }) activity.viewModel.onTranslationPageVisible(page)
+        }
+        visibleTranslations = visible
         val allowPreload = checkAllowPreload(item as? ReaderPage)
         if (item != null && currentPage != item) {
             currentPage = item

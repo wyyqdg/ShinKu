@@ -37,6 +37,8 @@ interface Viewer {
      */
     fun currentChapterProgress(): Float? = null
 
+    fun visibleTranslationPages(): List<ReaderPage> = emptyList()
+
     /**
      * Tells this viewer to update translation overlay for the given [page].
      */
@@ -57,6 +59,7 @@ interface Viewer {
         val pageRect: android.graphics.Rect,
         val sourceWidth: Int = 0,
         val sourceHeight: Int = 0,
+        val turn: Int = 0,
     )
 
     /**

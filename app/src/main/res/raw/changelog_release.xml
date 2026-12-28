@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
     <changelogversion versionName="2.8.13" changeDate="December 28, 2026">
+        <changelogtext>[b]中文版阅读器翻译修复[/b]。“显示译文”统一控制实时翻译和预翻译。相同配置下复用已有译文，只补漏句。修正自定义供应商选择、同章上下文、韩语短句识别、水印过滤及缩放和分镜时的译文位置。</changelogtext>
         <changelogtext>[b]Merry Christmas &amp; Happy Holidays![/b] Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience and support!</changelogtext>
         <changelogtext>[b]AI-Assisted Custom Categories (#100)[/b]. Smart Categorizer (in Settings → ShinKu and Categories) now includes an AI Custom mode to sort titles into your own custom categories with consent preview, per-title approval checkboxes, Add/Replace modes, and one-tap Undo, alongside the local Status organizer.</changelogtext>
         <changelogtext>[b]Blue Light Filter (#99)[/b]. Added a dedicated Blue light filter toggle and intensity slider under Reader Settings → Color Filter for more comfortable night reading.</changelogtext>

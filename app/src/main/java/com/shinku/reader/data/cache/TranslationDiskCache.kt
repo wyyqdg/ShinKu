@@ -75,11 +75,24 @@ data class ChapterTranslationCache(
     val pages: Map<Int, List<SerializedTranslatedBlock>>,
 )
 
+@Serializable
+data class TranslationRevision(val number: Long = 0L, val supersededAreas: Long = -1L)
+
+internal data class CachedTranslationPage(
+    val blocks: List<TranslatedBlock>,
+    val complete: Boolean,
+    val preview: List<TranslatedBlock> = emptyList(),
+    val revision: TranslationRevision = TranslationRevision(),
+)
+
 internal class TranslationPageStore(private val directory: File) {
     @Serializable
     private data class PageRecord(
         val sourceIdentity: String,
         val blocks: List<SerializedTranslatedBlock>,
+        val complete: Boolean = false,
+        val preview: List<SerializedTranslatedBlock> = emptyList(),
+        val revision: TranslationRevision = TranslationRevision(),
     )
 
     private val json = Json {
@@ -138,21 +151,29 @@ internal class TranslationPageStore(private val directory: File) {
         }
     }
 
+    fun getPage(chapterId: Long, pageIndex: Int, targetLanguage: String, sourceIdentity: String? = null): List<TranslatedBlock>? =
+        getSnapshot(chapterId, pageIndex, targetLanguage, sourceIdentity)?.blocks
+
     @Synchronized
-    fun getPage(chapterId: Long, pageIndex: Int, targetLanguage: String, sourceIdentity: String? = null): List<TranslatedBlock>? {
+    fun getSnapshot(chapterId: Long, pageIndex: Int, targetLanguage: String, sourceIdentity: String?): CachedTranslationPage? {
         if (chapterId <= 0L) return null
         return try {
             migrateLegacy(chapterId, targetLanguage)
             val directory = pageDirectory(chapterId, targetLanguage)
-            val blocks = if (sourceIdentity == null) {
-                readPage(File(directory, "$pageIndex.json"))
-            } else {
-                val file = File(directory, "$pageIndex.content.json")
-                if (!file.exists()) return null
-                val record = json.decodeFromString<PageRecord>(file.readText())
-                record.blocks.takeIf { record.sourceIdentity == sourceIdentity }
+            if (sourceIdentity == null) {
+                val blocks = readPage(File(directory, "$pageIndex.json")) ?: return null
+                return CachedTranslationPage(blocks.map { it.toTranslatedBlock() }, complete = false)
             }
-            blocks?.map { it.toTranslatedBlock() }
+            val file = File(directory, "$pageIndex.content.json")
+            if (!file.exists()) return null
+            val record = json.decodeFromString<PageRecord>(file.readText())
+            if (record.sourceIdentity != sourceIdentity) return null
+            CachedTranslationPage(
+                record.blocks.map { it.toTranslatedBlock() },
+                record.complete,
+                record.preview.map { it.toTranslatedBlock() },
+                record.revision,
+            )
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Failed to read page translation" }
             null
@@ -179,6 +200,9 @@ internal class TranslationPageStore(private val directory: File) {
         targetLanguage: String,
         blocks: List<TranslatedBlock>,
         sourceIdentity: String? = null,
+        complete: Boolean = false,
+        preview: List<TranslatedBlock> = emptyList(),
+        revision: TranslationRevision = TranslationRevision(),
     ) {
         if (chapterId <= 0L) return
         try {
@@ -188,7 +212,8 @@ internal class TranslationPageStore(private val directory: File) {
             if (sourceIdentity == null) {
                 writePage(File(directory, "$pageIndex.json"), serialized)
             } else {
-                writeAtomically(File(directory, "$pageIndex.content.json"), json.encodeToString(PageRecord(sourceIdentity, serialized)))
+                val record = PageRecord(sourceIdentity, serialized, complete, preview.map(SerializedTranslatedBlock::from), revision)
+                writeAtomically(File(directory, "$pageIndex.content.json"), json.encodeToString(record))
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) {
@@ -201,8 +226,11 @@ internal class TranslationPageStore(private val directory: File) {
     fun removePage(chapterId: Long, pageIndex: Int, targetLanguage: String) {
         if (chapterId <= 0L) return
         migrateLegacy(chapterId, targetLanguage)
-        val page = File(pageDirectory(chapterId, targetLanguage), "$pageIndex.json")
-        check(!page.exists() || page.delete()) { "Could not invalidate saved translation" }
+        val directory = pageDirectory(chapterId, targetLanguage)
+        for (name in listOf("$pageIndex.json", "$pageIndex.content.json")) {
+            val page = File(directory, name)
+            check(!page.exists() || page.delete()) { "Could not invalidate saved translation" }
+        }
     }
 
     private fun pageDirectory(chapterId: Long, language: String) = File(getFile(chapterId, language).path + ".pages")
@@ -287,9 +315,19 @@ object TranslationDiskCache {
 
     fun getPage(chapterId: Long, pageIndex: Int, language: String, sourceIdentity: String? = null) =
         store.getPage(chapterId, pageIndex, language, sourceIdentity)
+    internal fun getSnapshot(chapterId: Long, pageIndex: Int, language: String, sourceIdentity: String?) =
+        store.getSnapshot(chapterId, pageIndex, language, sourceIdentity)
     fun getChapter(chapterId: Long, language: String) = store.getChapter(chapterId, language)
-    fun putPage(chapterId: Long, pageIndex: Int, language: String, blocks: List<TranslatedBlock>, sourceIdentity: String? = null) =
-        store.putPage(chapterId, pageIndex, language, blocks, sourceIdentity)
+    fun putPage(
+        chapterId: Long,
+        pageIndex: Int,
+        language: String,
+        blocks: List<TranslatedBlock>,
+        sourceIdentity: String? = null,
+        complete: Boolean = false,
+        preview: List<TranslatedBlock> = emptyList(),
+        revision: TranslationRevision = TranslationRevision(),
+    ) = store.putPage(chapterId, pageIndex, language, blocks, sourceIdentity, complete, preview, revision)
     fun saveChapter(chapterId: Long, language: String, pages: Map<Int, List<TranslatedBlock>>) = store.saveChapter(chapterId, language, pages)
     fun removePage(chapterId: Long, pageIndex: Int, language: String) = store.removePage(chapterId, pageIndex, language)
     fun hasChapterTranslation(chapterId: Long, language: String) = store.hasChapterTranslation(chapterId, language)

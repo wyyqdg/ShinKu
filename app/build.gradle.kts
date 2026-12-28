@@ -323,6 +323,7 @@ dependencies {
     implementation(libs.mlkit.text.recognition.japanese)
     implementation(libs.mlkit.text.recognition.korean)
     implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.language.id)
     implementation(libs.play.services.tasks)
     implementation(libs.coroutines.play.services)
     implementation(libs.mediapipe.tasks.text)

@@ -16,9 +16,12 @@ import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.util.formattedMessage
 import com.shinku.reader.ui.reader.model.InsertPage
 import com.shinku.reader.ui.reader.model.ReaderPage
+import com.shinku.reader.ui.reader.viewer.OverlayBox
 import com.shinku.reader.ui.reader.viewer.ReaderPageImageView
 import com.shinku.reader.ui.reader.viewer.ReaderProgressIndicator
 import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
+import com.shinku.reader.ui.reader.viewer.TranslationProjection
+import com.shinku.reader.ui.reader.viewer.TranslationProjectionPage
 import com.shinku.reader.ui.webview.WebViewActivity
 import com.shinku.reader.util.image.PanelDetector
 import com.shinku.reader.widget.ViewPagerAdapter
@@ -74,6 +77,7 @@ class PagerPageHolder(
      * Job for loading the page.
      */
     private var extraLoadJob: Job? = null
+    private var translationProjections = listOf(TranslationProjectionPage(page))
 
     init {
         this.currentPage = page
@@ -179,6 +183,7 @@ class PagerPageHolder(
 
         try {
             val (source, isAnimated, background) = withIOContext {
+                translationProjections = listOf(TranslationProjectionPage(page))
                 streamFn().buffered(16).use { source ->
                     // SY -->
                     if (extraPage != null) {
@@ -218,6 +223,7 @@ class PagerPageHolder(
                 if (!isAnimated) {
                     pageBackground = background
                 }
+                refreshTranslationOverlays()
                 removeErrorLayout()
             }
         } catch (e: Throwable) {
@@ -235,6 +241,21 @@ class PagerPageHolder(
 
         if (page is InsertPage && page.panelRect != null) {
             val rect = page.panelRect
+            translationProjections = listOf(
+                TranslationProjectionPage(
+                    page,
+                    TranslationProjection(
+                        source = OverlayBox.panel(
+                            rect.left,
+                            rect.top,
+                            rect.right,
+                            rect.bottom,
+                            page.panelSourceWidth.coerceAtLeast(1),
+                            page.panelSourceHeight.coerceAtLeast(1),
+                        ),
+                    ),
+                ),
+            )
             val key = ReaderTransformCache.buildKey(
                 chapterId = page.chapter.chapter.id,
                 pageIndex = page.index,
@@ -258,6 +279,7 @@ class PagerPageHolder(
         return try {
             val panels = PanelDetector().detect(bitmap, isRtl = viewer is R2LPagerViewer)
             if (panels.size <= 1) {
+                translationProjections = listOf(TranslationProjectionPage(page))
                 imageSource
             } else {
                 val newPages = panels.drop(1).mapIndexed { index, rect ->
@@ -266,10 +288,27 @@ class PagerPageHolder(
                         panelIndex = index + 1,
                         panelRect = rect,
                         panelCount = panels.size,
+                        panelSourceWidth = bitmap.width,
+                        panelSourceHeight = bitmap.height,
                     )
                 }
                 viewer.onPageSplitPanels(page, newPages)
                 val first = panels[0]
+                translationProjections = listOf(
+                    TranslationProjectionPage(
+                        page,
+                        TranslationProjection(
+                            source = OverlayBox.panel(
+                                first.left,
+                                first.top,
+                                first.right,
+                                first.bottom,
+                                bitmap.width,
+                                bitmap.height,
+                            ),
+                        ),
+                    ),
+                )
                 val key = ReaderTransformCache.buildKey(
                     chapterId = page.chapter.chapter.id,
                     pageIndex = page.index,
@@ -303,6 +342,12 @@ class PagerPageHolder(
         }
 
         if (page is InsertPage) {
+            translationProjections = listOf(
+                TranslationProjectionPage(
+                    page,
+                    TranslationProjection(source = OverlayBox.half(currentSplitSide() == ImageUtil.Side.RIGHT)),
+                ),
+            )
             return splitInHalf(imageSource)
         }
 
@@ -312,6 +357,12 @@ class PagerPageHolder(
         }
 
         onPageSplit(page)
+        translationProjections = listOf(
+            TranslationProjectionPage(
+                page,
+                TranslationProjection(source = OverlayBox.half(currentSplitSide() == ImageUtil.Side.RIGHT)),
+            ),
+        )
 
         return splitInHalf(imageSource)
     }
@@ -320,6 +371,9 @@ class PagerPageHolder(
         val isDoublePage = ImageUtil.isWideImage(imageSource)
         return if (isDoublePage) {
             val rotation = if (viewer.config.dualPageRotateToFitInvert) -90f else 90f
+            translationProjections = listOf(
+                TranslationProjectionPage(page, TranslationProjection(turn = if (rotation > 0) 1 else -1)),
+            )
             val key = ReaderTransformCache.buildKey(
                 chapterId = page.chapter.chapter.id,
                 pageIndex = page.index,
@@ -331,8 +385,32 @@ class PagerPageHolder(
             }
             viewer.transformCache.put(key, ImageUtil.rotateImage(imageSource, rotation))
         } else {
+            translationProjections = listOf(TranslationProjectionPage(page))
             imageSource
         }
+    }
+
+    private fun currentSplitSide(): ImageUtil.Side {
+        val right = (viewer is L2RPagerViewer) xor (page !is InsertPage) xor viewer.config.dualPageInvert
+        return if (right) ImageUtil.Side.RIGHT else ImageUtil.Side.LEFT
+    }
+
+    private fun imageBounds(source: BufferedSource): android.graphics.BitmapFactory.Options {
+        val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        source.peek().inputStream().use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+        return options
+    }
+
+    private fun setSpread(firstWidth: Int, firstHeight: Int, secondWidth: Int, secondHeight: Int, isLTR: Boolean) {
+        val second = extraPage ?: return
+        translationProjections = TranslationProjection.spread(
+            firstWidth,
+            firstHeight,
+            secondWidth,
+            secondHeight,
+            calculateCenterMargin(firstHeight, secondHeight),
+            isLTR,
+        ).mapIndexed { index, projection -> TranslationProjectionPage(if (index == 0) page else second, projection) }
     }
 
     private fun mergePages(imageSource: BufferedSource, imageSource2: BufferedSource?): BufferedSource {
@@ -358,12 +436,18 @@ class PagerPageHolder(
             chapterId = page.chapter.chapter.id,
             pageIndex = page.index,
             extraPageIndex = extraPage?.index,
-            transformTag = "merge:$isLTR:${viewer.config.centerMarginType}:${viewer.config.pageCanvasColor}",
+            transformTag = "merge:$isLTR:$height:${viewer.config.centerMarginType}:${viewer.config.pageCanvasColor}",
         )
-        viewer.transformCache.get(cacheKey)?.let {
-            imageSource.close()
-            imageSource2.close()
-            return it
+        viewer.transformCache.get(cacheKey)?.let { cached ->
+            val first = imageBounds(imageSource)
+            val second = imageBounds(imageSource2)
+            if (minOf(first.outWidth, first.outHeight, second.outWidth, second.outHeight) > 0) {
+                setSpread(first.outWidth, first.outHeight, second.outWidth, second.outHeight, isLTR)
+                imageSource.close()
+                imageSource2.close()
+                return cached
+            }
+            cached.close()
         }
 
         val imageBitmap = decodeImage(imageSource)
@@ -407,6 +491,7 @@ class PagerPageHolder(
         }
 
         val centerMargin = calculateCenterMargin(imageBitmap.height, imageBitmap2.height)
+        setSpread(imageBitmap.width, imageBitmap.height, imageBitmap2.width, imageBitmap2.height, isLTR)
 
         imageSource.close()
         imageSource2.close()
@@ -429,6 +514,16 @@ class PagerPageHolder(
             viewer.config.centerMarginType and PagerConfig.CenterMarginType.WIDE_PAGE_CENTER_MARGIN > 0 &&
             !viewer.config.imageCropBorders
         ) {
+            val bounds = imageBounds(imageSource)
+            if (bounds.outWidth > 1 && bounds.outHeight > 0) {
+                val gap = 96 / (height.coerceAtLeast(1) / bounds.outHeight).coerceAtLeast(1)
+                val halfWidth = bounds.outWidth / 2
+                translationProjections = TranslationProjection.spread(
+                    halfWidth, bounds.outHeight, bounds.outWidth - halfWidth, bounds.outHeight, gap, true,
+                ).mapIndexed { index, projection ->
+                    TranslationProjectionPage(page, projection.copy(source = OverlayBox.half(index == 1)))
+                }
+            }
             val key = ReaderTransformCache.buildKey(
                 chapterId = page.chapter.chapter.id,
                 pageIndex = page.index,
@@ -484,20 +579,7 @@ class PagerPageHolder(
     }
 
     private fun splitInHalf(imageSource: BufferedSource): BufferedSource {
-        var side = when {
-            viewer is L2RPagerViewer && page is InsertPage -> ImageUtil.Side.RIGHT
-            viewer !is L2RPagerViewer && page is InsertPage -> ImageUtil.Side.LEFT
-            viewer is L2RPagerViewer && page !is InsertPage -> ImageUtil.Side.LEFT
-            viewer !is L2RPagerViewer && page !is InsertPage -> ImageUtil.Side.RIGHT
-            else -> error("We should choose a side!")
-        }
-
-        if (viewer.config.dualPageInvert) {
-            side = when (side) {
-                ImageUtil.Side.RIGHT -> ImageUtil.Side.LEFT
-                ImageUtil.Side.LEFT -> ImageUtil.Side.RIGHT
-            }
-        }
+        val side = currentSplitSide()
 
         val sideMargin = if ((viewer.config.centerMarginType and PagerConfig.CenterMarginType.DOUBLE_PAGE_CENTER_MARGIN) >
             0 &&
@@ -538,6 +620,7 @@ class PagerPageHolder(
         super.onImageLoaded()
         progressIndicator?.hide()
         viewer.activity.viewModel.onPageReady(page)
+        extraPage?.let { viewer.activity.viewModel.onPageReady(it) }
     }
 
     /**
@@ -596,5 +679,9 @@ class PagerPageHolder(
     private fun removeErrorLayout() {
         errorLayout?.root?.isVisible = false
         errorLayout = null
+    }
+
+    fun refreshTranslationOverlays() {
+        updateTranslationOverlays(translationProjections)
     }
 }

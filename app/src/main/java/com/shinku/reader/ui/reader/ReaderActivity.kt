@@ -134,6 +134,7 @@ import com.shinku.reader.ui.reader.loader.HttpPageLoader
 import com.shinku.reader.ui.reader.model.ReaderChapter
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
+import com.shinku.reader.ui.reader.model.translationOwner
 import com.shinku.reader.ui.reader.setting.ReaderOrientation
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.setting.ReaderSettingsScreenModel
@@ -326,6 +327,12 @@ class ReaderActivity : BaseActivity() {
             .onEach(::setChapters)
             .launchIn(lifecycleScope)
 
+        viewModel.state
+            .map { it.viewer to it.translationRevision }
+            .distinctUntilChanged()
+            .onEach { (viewer, _) -> viewer?.updateAllTranslations() }
+            .launchIn(lifecycleScope)
+
         viewModel.eventFlow
             .onEach { event ->
                 when (event) {
@@ -361,16 +368,6 @@ class ReaderActivity : BaseActivity() {
                         (viewModel.state.value.viewer as? PagerViewer)?.setPanels(event.page, event.panels)
                     }
 
-                    is ReaderViewModel.Event.TranslationOverlayReady -> {
-                        val viewer = viewModel.state.value.viewer
-                        viewer?.updateTranslation(event.page)
-                        viewer?.updateAllTranslations()
-                    }
-
-                    is ReaderViewModel.Event.UpdateAllTranslations -> {
-                        viewModel.state.value.viewer?.updateAllTranslations()
-                    }
-
                     is ReaderViewModel.Event.ShowSnackbar -> {
                         lifecycleScope.launch {
                             val msg = stringResource(event.stringRes, *event.args.toTypedArray())
@@ -404,7 +401,7 @@ class ReaderActivity : BaseActivity() {
             }
         }
 
-        val isOverlayVisible = state.currentChapter?.pages?.any { it.showTranslation } == true
+        val isOverlayVisible = state.translationVisible
 
         Box(modifier = Modifier.fillMaxSize()) {
             ReaderCompletionBanner(
@@ -440,7 +437,7 @@ class ReaderActivity : BaseActivity() {
                     state = state,
                     onClickTranslate = {
                         hapticGenerator.shortPress()
-                        viewModel.toggleTranslation()
+                        viewModel.toggleTranslation(translateIfEmpty = true)
                     },
                     onLongClickTranslate = {
                         hapticGenerator.longPress()
@@ -530,19 +527,20 @@ class ReaderActivity : BaseActivity() {
                     translationContent = {
                         val targetLang = remember { shinkuPreferences.translationTargetLanguage().get() }
                         val chapterId = state.currentChapter?.chapter?.id ?: 0L
-                        val savedTranslations by androidx.compose.runtime.produceState(false to false, chapterId, targetLang) {
+                        val savedTranslations by androidx.compose.runtime.produceState(false to false, chapterId, targetLang, state.translationRevision) {
                             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                                 viewModel.hasCompatibleChapterTranslations(chapterId) to
                                     viewModel.hasOlderChapterTranslations(chapterId)
                             }
                         }
-                        val activePageBlocks = state.activePage?.translationBlocks?.size ?: 0
+                        val activePageBlocks = state.activePage?.translationOwner?.translationBlocks?.size ?: 0
                         com.shinku.reader.presentation.reader.dialog.TranslationOptionsContent(
                             totalPages = state.totalPages,
                             targetLanguage = targetLang,
                             hasCachedTranslations = savedTranslations.first || savedTranslations.second,
-                            isOverlayVisible = state.currentChapter?.pages?.any { it.showTranslation } == true,
+                            isOverlayVisible = state.translationVisible,
                             currentPageBlockCount = activePageBlocks,
+                            currentPageComplete = state.activePage?.translationOwner?.translationComplete == true,
                             onDismissRequest = onDismissRequest,
                             onToggleOverlay = { viewModel.toggleTranslation() },
                             onTranslateCurrentPage = { viewModel.onTranslation() },
@@ -609,7 +607,7 @@ class ReaderActivity : BaseActivity() {
                     onCharacterCodex = { viewModel.onCharacterCodex() },
                     onChapterRecap = { viewModel.onChapterRecap() },
                     onAreaOcr = {
-                        val overlaysVisible = state.currentChapter?.pages?.any { it.showTranslation } == true
+                        val overlaysVisible = state.viewer?.visibleTranslationPages().orEmpty().any { it.translationOwner.showTranslation }
                         val snapshot = if (overlaysVisible) {
                             null
                         } else {
@@ -658,19 +656,20 @@ class ReaderActivity : BaseActivity() {
             is ReaderViewModel.Dialog.TranslationOptions -> {
                 val targetLang = remember { shinkuPreferences.translationTargetLanguage().get() }
                 val chapterId = state.currentChapter?.chapter?.id ?: 0L
-                val savedTranslations by androidx.compose.runtime.produceState(false to false, chapterId, targetLang) {
+                val savedTranslations by androidx.compose.runtime.produceState(false to false, chapterId, targetLang, state.translationRevision) {
                     value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         viewModel.hasCompatibleChapterTranslations(chapterId) to
                             viewModel.hasOlderChapterTranslations(chapterId)
                     }
                 }
-                val activePageBlocks = state.activePage?.translationBlocks?.size ?: 0
+                val activePageBlocks = state.activePage?.translationOwner?.translationBlocks?.size ?: 0
                 com.shinku.reader.presentation.reader.dialog.TranslationOptionsDialog(
                     totalPages = state.totalPages,
                     targetLanguage = targetLang,
                     hasCachedTranslations = savedTranslations.first || savedTranslations.second,
-                    isOverlayVisible = state.currentChapter?.pages?.any { it.showTranslation } == true,
+                    isOverlayVisible = state.translationVisible,
                     currentPageBlockCount = activePageBlocks,
+                    currentPageComplete = state.activePage?.translationOwner?.translationComplete == true,
                     onDismissRequest = onDismissRequest,
                     onToggleOverlay = { viewModel.toggleTranslation() },
                     onTranslateCurrentPage = { viewModel.onTranslation() },
@@ -695,7 +694,7 @@ class ReaderActivity : BaseActivity() {
                 com.shinku.reader.presentation.reader.dialog.BubbleInspectorDialog(
                     pageNumber = (state.activePage?.number ?: state.currentPage).coerceAtLeast(1),
                     targetLanguage = targetLang,
-                    blocks = state.activePage?.translationBlocks.orEmpty(),
+                    blocks = state.activePage?.translationOwner?.translationBlocks.orEmpty(),
                     onDismissRequest = onDismissRequest,
                     onRetranslatePage = { viewModel.retranslateCurrentPage() },
                 )
@@ -703,92 +702,36 @@ class ReaderActivity : BaseActivity() {
 
             is ReaderViewModel.Dialog.AreaOcr -> {
                 val dialog = state.dialog as ReaderViewModel.Dialog.AreaOcr
+                fun translateSelection(crop: android.graphics.Rect, overlay: Boolean) {
+                    val mapped = if (dialog.viewport) {
+                        val location = IntArray(2)
+                        binding.viewerContainer.getLocationOnScreen(location)
+                        val absolute = android.graphics.Rect(crop).apply { offset(location[0], location[1]) }
+                        state.viewer?.mapScreenRectToPage(absolute) ?: run {
+                            toast(MR.strings.shinku_invalid_area_selected)
+                            return
+                        }
+                    } else {
+                        null
+                    }
+                    viewModel.translateArea(
+                        page = mapped?.page ?: dialog.page,
+                        bitmap = dialog.bitmap,
+                        cropRect = crop,
+                        pageCropRect = mapped?.pageRect ?: crop,
+                        sourceWidth = mapped?.sourceWidth ?: dialog.bitmap.width,
+                        sourceHeight = mapped?.sourceHeight ?: dialog.bitmap.height,
+                        asOverlay = overlay,
+                        viewport = dialog.viewport,
+                        turn = mapped?.turn ?: 0,
+                    )
+                }
                 com.shinku.reader.presentation.reader.dialog.AreaOcrCropOverlay(
                     bitmap = dialog.bitmap,
                     pageNumber = if (dialog.page.number > 0) dialog.page.number else state.currentPage.coerceAtLeast(1),
                     onDismissRequest = onDismissRequest,
-                    onConfirmOverlay = { screenCropRect ->
-                        val isViewportSnapshot = ::binding.isInitialized &&
-                            dialog.bitmap.width == binding.viewerContainer.width &&
-                            dialog.bitmap.height == binding.viewerContainer.height
-
-                        val targetPage: ReaderPage
-                        val pageCropRect: android.graphics.Rect
-                        val sWidth: Int
-                        val sHeight: Int
-
-                        if (isViewportSnapshot) {
-                            val containerLoc = IntArray(2)
-                            binding.viewerContainer.getLocationOnScreen(containerLoc)
-                            val absScreenRect = android.graphics.Rect(
-                                screenCropRect.left + containerLoc[0],
-                                screenCropRect.top + containerLoc[1],
-                                screenCropRect.right + containerLoc[0],
-                                screenCropRect.bottom + containerLoc[1],
-                            )
-                            val mapped = viewModel.state.value.viewer?.mapScreenRectToPage(absScreenRect)
-                            targetPage = mapped?.page ?: dialog.page
-                            pageCropRect = mapped?.pageRect ?: screenCropRect
-                            sWidth = mapped?.sourceWidth ?: 0
-                            sHeight = mapped?.sourceHeight ?: 0
-                        } else {
-                            targetPage = dialog.page
-                            pageCropRect = screenCropRect
-                            sWidth = dialog.bitmap.width
-                            sHeight = dialog.bitmap.height
-                        }
-
-                        viewModel.translateArea(
-                            page = targetPage,
-                            bitmap = dialog.bitmap,
-                            cropRect = screenCropRect,
-                            pageCropRect = pageCropRect,
-                            sourceWidth = sWidth,
-                            sourceHeight = sHeight,
-                            asOverlay = true,
-                        )
-                    },
-                    onConfirmInspect = { screenCropRect ->
-                        val isViewportSnapshot = ::binding.isInitialized &&
-                            dialog.bitmap.width == binding.viewerContainer.width &&
-                            dialog.bitmap.height == binding.viewerContainer.height
-
-                        val targetPage: ReaderPage
-                        val pageCropRect: android.graphics.Rect
-                        val sWidth: Int
-                        val sHeight: Int
-
-                        if (isViewportSnapshot) {
-                            val containerLoc = IntArray(2)
-                            binding.viewerContainer.getLocationOnScreen(containerLoc)
-                            val absScreenRect = android.graphics.Rect(
-                                screenCropRect.left + containerLoc[0],
-                                screenCropRect.top + containerLoc[1],
-                                screenCropRect.right + containerLoc[0],
-                                screenCropRect.bottom + containerLoc[1],
-                            )
-                            val mapped = viewModel.state.value.viewer?.mapScreenRectToPage(absScreenRect)
-                            targetPage = mapped?.page ?: dialog.page
-                            pageCropRect = mapped?.pageRect ?: screenCropRect
-                            sWidth = mapped?.sourceWidth ?: 0
-                            sHeight = mapped?.sourceHeight ?: 0
-                        } else {
-                            targetPage = dialog.page
-                            pageCropRect = screenCropRect
-                            sWidth = dialog.bitmap.width
-                            sHeight = dialog.bitmap.height
-                        }
-
-                        viewModel.translateArea(
-                            page = targetPage,
-                            bitmap = dialog.bitmap,
-                            cropRect = screenCropRect,
-                            pageCropRect = pageCropRect,
-                            sourceWidth = sWidth,
-                            sourceHeight = sHeight,
-                            asOverlay = false,
-                        )
-                    },
+                    onConfirmOverlay = { translateSelection(it, true) },
+                    onConfirmInspect = { translateSelection(it, false) },
                 )
             }
 
@@ -799,56 +742,8 @@ class ReaderActivity : BaseActivity() {
                     translatedText = dialog.translatedText,
                     targetLanguage = dialog.targetLanguage,
                     onDismissRequest = onDismissRequest,
-                    onSelectAnotherArea = {
-                        viewModel.openAreaOcrWithBitmap(dialog.page, dialog.bitmap)
-                    },
-                    onApplyOverlay = dialog.cropRect?.let { cropRect ->
-                        {
-                            val isViewportSnapshot = ::binding.isInitialized &&
-                                dialog.bitmap.width == binding.viewerContainer.width &&
-                                dialog.bitmap.height == binding.viewerContainer.height
-
-                            val targetPage: ReaderPage
-                            val pageCropRect: android.graphics.Rect
-                            val sWidth: Int
-                            val sHeight: Int
-
-                            if (isViewportSnapshot) {
-                                val containerLoc = IntArray(2)
-                                binding.viewerContainer.getLocationOnScreen(containerLoc)
-                                val absCropRect = android.graphics.Rect(
-                                    cropRect.left + containerLoc[0],
-                                    cropRect.top + containerLoc[1],
-                                    cropRect.right + containerLoc[0],
-                                    cropRect.bottom + containerLoc[1],
-                                )
-                                val mapped = viewModel.state.value.viewer?.mapScreenRectToPage(absCropRect)
-                                targetPage = mapped?.page ?: dialog.page
-                                pageCropRect = mapped?.pageRect ?: cropRect
-                                sWidth = mapped?.sourceWidth ?: 0
-                                sHeight = mapped?.sourceHeight ?: 0
-                            } else {
-                                targetPage = dialog.page
-                                pageCropRect = cropRect
-                                sWidth = dialog.bitmap.width
-                                sHeight = dialog.bitmap.height
-                            }
-
-                            viewModel.applyAreaTranslationAsOverlay(
-                                page = targetPage,
-                                bitmap = dialog.bitmap,
-                                cropRect = pageCropRect,
-                                originalText = dialog.originalText,
-                                translatedText = dialog.translatedText,
-                                targetLanguage = dialog.targetLanguage,
-                                cacheKey = dialog.cacheKey,
-                                sourceWidth = sWidth,
-                                sourceHeight = sHeight,
-                                sourceIdentity = dialog.sourceIdentity.takeIf { targetPage === dialog.page },
-                                overlayRect = dialog.overlayRect,
-                            )
-                        }
-                    },
+                    onSelectAnotherArea = { viewModel.openAreaOcrWithBitmap(dialog) },
+                    onApplyOverlay = { viewModel.applyAreaTranslationAsOverlay(dialog) },
                 )
             }
 
@@ -865,6 +760,7 @@ class ReaderActivity : BaseActivity() {
                     prompt = request.prompt,
                     onDecision = { viewModel.answerRemoteTranslation(request, it) },
                     title = stringResource(request.title),
+                    chapterName = request.chapterName,
                 )
             }
 

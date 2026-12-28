@@ -1,5 +1,8 @@
 package com.shinku.reader.ui.reader.model
 
+import com.shinku.reader.data.cache.CachedTranslationPage
+import com.shinku.reader.data.cache.TranslationDiskCache
+import com.shinku.reader.data.cache.TranslationRevision
 import eu.kanade.tachiyomi.source.model.Page
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -33,6 +36,7 @@ open class ReaderPage(
     var translationCacheKey: String? = null
     var translationSourceIdentity: String? = null
     var translationBlocks: List<TranslatedBlock>? = null
+    var translationComplete: Boolean = false
     var showTranslation: Boolean = false
     var suppressTranslationOverlay: Boolean = false
 }
@@ -48,24 +52,24 @@ data class TranslatedBlock(
     val textColor: Int,
 )
 
+val ReaderPage.translationOwner: ReaderPage
+    get() = (this as? InsertPage)?.parent ?: this
+
 fun ReaderPage.samePage(other: ReaderPage): Boolean =
-    this === other || (index == other.index && chapter.chapter.id == other.chapter.chapter.id)
+    this === other || (index == other.index && (chapter === other.chapter || (chapter.chapter.id != null && chapter.chapter.id == other.chapter.chapter.id)))
 
 object TranslationCache {
-    private val memCache = android.util.LruCache<String, List<TranslatedBlock>>(128)
+    private val memCache = android.util.LruCache<String, CachedTranslationPage>(128)
+
+    fun get(chapterId: Long, pageIndex: Int, targetLanguage: String, sourceIdentity: String? = null): List<TranslatedBlock>? =
+        getSnapshot(chapterId, pageIndex, targetLanguage, sourceIdentity)?.blocks
 
     @Synchronized
-    fun get(chapterId: Long, pageIndex: Int, targetLanguage: String, sourceIdentity: String? = null): List<TranslatedBlock>? {
+    internal fun getSnapshot(chapterId: Long, pageIndex: Int, targetLanguage: String, sourceIdentity: String?): CachedTranslationPage? {
         val key = cacheKey(chapterId, pageIndex, targetLanguage, sourceIdentity)
-        memCache.get(key)?.let { return it }
-
-        // Fallback to persistent disk cache
-        val diskBlocks = com.shinku.reader.data.cache.TranslationDiskCache.getPage(chapterId, pageIndex, targetLanguage, sourceIdentity)
-        if (diskBlocks != null) {
-            memCache.put(key, diskBlocks)
-            return diskBlocks
+        return memCache.get(key) ?: TranslationDiskCache.getSnapshot(chapterId, pageIndex, targetLanguage, sourceIdentity)?.also {
+            memCache.put(key, it)
         }
-        return null
     }
 
     suspend fun put(
@@ -74,14 +78,17 @@ object TranslationCache {
         targetLanguage: String,
         blocks: List<TranslatedBlock>,
         sourceIdentity: String? = null,
+        complete: Boolean = false,
+        preview: List<TranslatedBlock> = emptyList(),
+        revision: TranslationRevision = TranslationRevision(),
     ) {
         if (blocks.isEmpty()) return
         val context = currentCoroutineContext()
         synchronized(this) {
             context.ensureActive()
             val key = cacheKey(chapterId, pageIndex, targetLanguage, sourceIdentity)
-            memCache.put(key, blocks)
-            com.shinku.reader.data.cache.TranslationDiskCache.putPage(chapterId, pageIndex, targetLanguage, blocks, sourceIdentity)
+            memCache.put(key, CachedTranslationPage(blocks, complete, preview, revision))
+            TranslationDiskCache.putPage(chapterId, pageIndex, targetLanguage, blocks, sourceIdentity, complete, preview, revision)
         }
     }
 
@@ -94,14 +101,14 @@ object TranslationCache {
     fun removePage(chapterId: Long, pageIndex: Int, targetLanguage: String) {
         val key = "${chapterId}_${pageIndex}_$targetLanguage"
         com.shinku.reader.data.cache.TranslationDiskCache.removePage(chapterId, pageIndex, targetLanguage)
-        memCache.remove(key)
+        memCache.snapshot().keys.filter { it == key || it.startsWith("$key:") }.forEach(memCache::remove)
     }
 
     @Synchronized
     fun getChapter(chapterId: Long, targetLanguage: String): Map<Int, List<TranslatedBlock>>? {
         val diskChapter = com.shinku.reader.data.cache.TranslationDiskCache.getChapter(chapterId, targetLanguage)
         diskChapter?.forEach { (index, blocks) ->
-            memCache.put("${chapterId}_${index}_$targetLanguage", blocks)
+            memCache.put("${chapterId}_${index}_$targetLanguage", CachedTranslationPage(blocks, complete = false))
         }
         return diskChapter
     }
@@ -109,7 +116,7 @@ object TranslationCache {
     @Synchronized
     fun saveChapter(chapterId: Long, targetLanguage: String, pages: Map<Int, List<TranslatedBlock>>) {
         pages.forEach { (index, blocks) ->
-            memCache.put("${chapterId}_${index}_$targetLanguage", blocks)
+            memCache.put("${chapterId}_${index}_$targetLanguage", CachedTranslationPage(blocks, complete = false))
         }
         com.shinku.reader.data.cache.TranslationDiskCache.saveChapter(chapterId, targetLanguage, pages)
     }

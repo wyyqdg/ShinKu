@@ -278,6 +278,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val openAiModel by shinkuPreferences.openAiModel().collectAsState()
         val legacyCustomUrl by shinkuPreferences.openAiBaseUrl().collectAsState()
         val translationEngine by shinkuPreferences.translationEngine().collectAsState()
+        val askBeforeTranslation by shinkuPreferences.translationConsentRequired().collectAsState()
 
         val activeKey: String
         val activeModel: String
@@ -356,7 +357,9 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 AiCredentialState.MISSING_BASE_URL -> stringResource(MR.strings.shinku_ai_credential_missing_base_url)
                 AiCredentialState.OPTIONAL_LOCAL -> stringResource(MR.strings.shinku_ai_credential_local)
             },
-            modelSummary = if (rawSetupSnapshot.modelSummary.equals("Auto", ignoreCase = true)) {
+            modelSummary = if (isCustomProvider) {
+                activeModel.ifBlank { rawSetupSnapshot.modelSummary }
+            } else if (rawSetupSnapshot.modelSummary.equals("Auto", ignoreCase = true)) {
                 stringResource(MR.strings.shinku_ai_model_auto)
             } else {
                 rawSetupSnapshot.modelSummary
@@ -367,14 +370,14 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 stringResource(MR.strings.shinku_ai_discovery_inactive)
             },
             translationSummary = when (translationEngine) {
-                "mlkit" -> stringResource(MR.strings.shinku_ai_translation_mlkit)
-                "gemini_cloud" -> if (hasCloudCredentials) {
-                    stringResource(MR.strings.shinku_ai_translation_cloud_ready)
+                "mlkit", "aicore" -> stringResource(MR.strings.shinku_ai_translation_mlkit)
+                "cloud", "gemini_cloud" -> if (hasCloudCredentials) {
+                    stringResource(if (askBeforeTranslation) MR.strings.shinku_ai_translation_cloud_ready else MR.strings.shinku_ai_translation_cloud_direct)
                 } else {
                     stringResource(MR.strings.shinku_ai_translation_cloud_missing)
                 }
                 else -> if (hasCloudCredentials) {
-                    stringResource(MR.strings.shinku_ai_translation_auto_ready)
+                    stringResource(if (askBeforeTranslation) MR.strings.shinku_ai_translation_auto_ready else MR.strings.shinku_ai_translation_auto_direct)
                 } else {
                     stringResource(MR.strings.shinku_ai_translation_auto_no_key)
                 }

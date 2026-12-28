@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cafe.adriel.voyager.navigator.Navigator
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.domain.base.BasePreferences
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.repository.MangaRepository
@@ -21,6 +22,8 @@ import com.shinku.reader.domain.source.interactor.RemoteAiContext
 import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.components.SelectRemoteAiContextDialog
 import com.shinku.reader.presentation.reader.dialog.AreaOcrCropOverlay
 import com.shinku.reader.presentation.reader.dialog.AreaTranslationResultDialog
@@ -85,9 +88,9 @@ class ReaderTranslationAuditTest {
                 onDismissRequest = {},
             )
         }
-        await { has("Series glossary") && has("Remove") }
-        click("Remove")
-        click("Save")
+        await { has(activity.stringResource(MR.strings.reader_translation_glossary)) && has(activity.stringResource(MR.strings.action_remove)) }
+        click(activity.stringResource(MR.strings.action_remove))
+        click(activity.stringResource(MR.strings.action_save))
         assertEquals(TranslationGlossary(preserveHonorifics = true), saved.get())
     }
 
@@ -103,12 +106,36 @@ class ReaderTranslationAuditTest {
                 onDismissRequest = { cancelled.incrementAndGet() },
             )
         }
-        await { has("This request sends the text below to fixture.example.") && has(prompt) }
-        click("Cancel")
+        await { has(activity.stringResource(MR.strings.reader_remote_translation_destination, "fixture.example")) && has(prompt) }
+        click(activity.stringResource(MR.strings.action_cancel))
         assertEquals(1, cancelled.get())
         assertEquals(0, sent.get())
-        click("Send text")
+        click(activity.stringResource(MR.strings.reader_remote_translation_send))
         assertEquals(1, sent.get())
+    }
+
+    @Test fun chapterConsentExplainsItsScopeAndNeedsExplicitApproval() {
+        val approved = java.util.concurrent.atomic.AtomicReference<Set<RemoteAiContext>?>()
+        val prompt = RemoteAiPrompt("Translate dialogue", mapOf(RemoteAiContext.TRANSLATION_INPUT to "Example dialogue"))
+        val destination = "fixture.example"
+        val chapter = "Test chapter"
+        val scope = activity.stringResource(MR.strings.reader_remote_chapter_destination, chapter, destination)
+        val allow = activity.stringResource(MR.strings.reader_remote_chapter_input)
+        val send = activity.stringResource(MR.strings.reader_remote_chapter_send)
+        show {
+            SelectRemoteAiContextDialog(
+                destination = destination,
+                prompt = prompt,
+                title = activity.stringResource(MR.strings.reader_remote_chapter_title),
+                chapterName = chapter,
+                onDecision = approved::set,
+            )
+        }
+        await { has(scope) && has(send) && !target(send).isEnabled }
+        scrollTo(allow)
+        click(allow)
+        click(send)
+        await { approved.get() == setOf(RemoteAiContext.TRANSLATION_INPUT) }
     }
 
     @Test fun optionalContextStartsDeselectedAndOnlyApprovedSectionsAppearInThePreview() {
@@ -125,12 +152,12 @@ class ReaderTranslationAuditTest {
                 onDecision = approved::set,
             )
         }
-        await { has("Send text") && !target("Send text").isEnabled && has("Include favorite genres") }
+        await { has(activity.stringResource(MR.strings.reader_remote_translation_send)) && !target(activity.stringResource(MR.strings.reader_remote_translation_send)).isEnabled && has(activity.stringResource(MR.strings.remote_ai_context_genres)) }
         assertTrue(nodes().none { it.text?.contains("History fixture") == true || it.text?.contains("Genre fixture") == true })
-        click("Include favorite genres")
+        click(activity.stringResource(MR.strings.remote_ai_context_genres))
         await { nodes().any { it.text?.contains("Genre fixture") == true } }
         assertTrue(nodes().none { it.text?.contains("History fixture") == true })
-        click("Send text")
+        click(activity.stringResource(MR.strings.reader_remote_translation_send))
         await { approved.get() == setOf(RemoteAiContext.GENRE_PREFERENCES) }
     }
 
@@ -156,19 +183,19 @@ class ReaderTranslationAuditTest {
             preferences.aiEngineProvider().set("cloud")
             preferences.geminiApiKey().set("fixture")
             show { Navigator(MangaScreen(manga.id)) }
-            click("More options")
-            click("Edit info")
-            click("Fix with AI")
-            await { has("Send series details to AI?") && has("Send text") }
-            assertTrue(!target("Send text").isEnabled)
-            click("Include series details")
-            await { target("Send text").isEnabled }
-            click("Cancel")
-            await { has("Fix with AI") && has("Save") && !has("Send series details to AI?") }
+            click(activity.stringResource(MR.strings.action_menu_overflow_description))
+            click(activity.stringResource(SYMR.strings.action_edit_info))
+            click(activity.stringResource(SYMR.strings.action_ai_fix))
+            await { has(activity.stringResource(MR.strings.remote_ai_metadata_title)) && has(activity.stringResource(MR.strings.reader_remote_translation_send)) }
+            assertTrue(!target(activity.stringResource(MR.strings.reader_remote_translation_send)).isEnabled)
+            click(activity.stringResource(MR.strings.remote_ai_context_series))
+            await { target(activity.stringResource(MR.strings.reader_remote_translation_send)).isEnabled }
+            click(activity.stringResource(MR.strings.action_cancel))
+            await { has(activity.stringResource(SYMR.strings.action_ai_fix)) && has(activity.stringResource(MR.strings.action_save)) && !has(activity.stringResource(MR.strings.remote_ai_metadata_title)) }
         } finally {
             show {}
             instrumentation.waitForIdleSync()
-            await { !has("More options") && !has("Fix with AI") }
+            await { !has(activity.stringResource(MR.strings.action_menu_overflow_description)) && !has(activity.stringResource(SYMR.strings.action_ai_fix)) }
             preferences.aiEngineProvider().set(previousProvider)
             preferences.geminiApiKey().set(previousKey)
             runBlocking { repository.deleteManga(manga.id) }
@@ -187,9 +214,10 @@ class ReaderTranslationAuditTest {
                 onCancel = { cancelled.incrementAndGet() },
             )
         }
-        await { has("Cancel") }
-        assertTrue(!has("Run in background"))
-        click("Cancel")
+        val cancel = activity.stringResource(MR.strings.action_cancel)
+        await { has(cancel) }
+        assertTrue(!has(activity.stringResource(MR.strings.shinku_run_in_background)))
+        click(cancel)
         assertEquals(1, cancelled.get())
     }
 
@@ -198,14 +226,14 @@ class ReaderTranslationAuditTest {
         val reselected = AtomicInteger()
         val closed = AtomicInteger()
         show { AreaTranslationResultDialog("Original fixture dialogue. ".repeat(50), "Translated fixture dialogue. ".repeat(50), "A deliberately long language name for wrapping", { closed.incrementAndGet() }, { reselected.incrementAndGet() }, { applied.incrementAndGet() }) }
-        await { has("Overlay") && has("Reselect") }
-        await { has("Copy translation") }
+        await { has(activity.stringResource(MR.strings.shinku_overlay_button)) && has(activity.stringResource(MR.strings.shinku_reselect_area)) }
+        await { has(activity.stringResource(MR.strings.shinku_copy_translation)) }
         screenshot("reader-result-long")
-        scrollTo("Copy original text", "Overlay")
+        scrollTo(activity.stringResource(MR.strings.shinku_copy_original_text), activity.stringResource(MR.strings.shinku_overlay_button))
         screenshot("reader-result-original")
-        click("Reselect")
-        click("Overlay")
-        click("Close")
+        click(activity.stringResource(MR.strings.shinku_reselect_area))
+        click(activity.stringResource(MR.strings.shinku_overlay_button))
+        click(activity.stringResource(MR.strings.action_close))
         assertEquals(1, reselected.get())
         assertEquals(1, applied.get())
         assertEquals(1, closed.get())
@@ -215,15 +243,30 @@ class ReaderTranslationAuditTest {
         val cancelled = AtomicInteger()
         val background = AtomicInteger()
         val overlay = mutableStateOf(true)
-        show { BatchTranslationProgressDialog(123456, 999999, 123450, "A deliberately long language name for wrapping", overlay.value, { overlay.value = !overlay.value }, { background.incrementAndGet() }, { cancelled.incrementAndGet() }) }
-        await { has("Run in background") }
+        val runInBackground = activity.stringResource(MR.strings.shinku_run_in_background)
+        val showText = activity.stringResource(MR.strings.reader_show_translation_overlays)
+        show {
+            BatchTranslationProgressDialog(
+                currentPage = 123456,
+                totalPages = 999999,
+                translatedCount = 123450,
+                targetLanguage = "A deliberately long language name for wrapping",
+                isOverlayVisible = overlay.value,
+                onToggleOverlay = { overlay.value = !overlay.value },
+                onRunInBackground = { background.incrementAndGet() },
+                onCancel = { cancelled.incrementAndGet() },
+            )
+        }
+        await { has(runInBackground) }
         screenshot("reader-batch-progress")
-        scrollTo("Show translated text")
-        click("Show translated text")
+        scrollTo(showText)
+        click(showText)
         await { !overlay.value }
         screenshot("reader-batch-overlay")
-        click("Run in background")
-        click("Cancel")
+        click(showText)
+        await { overlay.value }
+        click(runInBackground)
+        click(activity.stringResource(MR.strings.action_cancel))
         assertEquals(1, background.get())
         assertEquals(1, cancelled.get())
     }
@@ -234,12 +277,12 @@ class ReaderTranslationAuditTest {
         var inspected: Rect? = null
         val closed = AtomicInteger()
         show { AreaOcrCropOverlay(snapshot, 7, { closed.incrementAndGet() }, { translated = it }, { inspected = it }) }
-        await { has("Translate") && has("Details") }
+        await { has(activity.stringResource(MR.strings.shinku_translate_button)) && has(activity.stringResource(MR.strings.library_open_details)) }
         screenshot("reader-crop-tools")
-        click("Reset Selection")
-        click("Details")
-        click("Translate")
-        click("Cancel")
+        click(activity.stringResource(MR.strings.shinku_reset_selection))
+        click(activity.stringResource(MR.strings.library_open_details))
+        click(activity.stringResource(MR.strings.shinku_translate_button))
+        click(activity.stringResource(MR.strings.action_cancel))
         await { translated != null && inspected != null }
         assertEquals(inspected, translated)
         assertTrue(checkNotNull(translated).let { it.left >= 0 && it.top >= 0 && it.right <= 800 && it.bottom <= 1200 && it.width() > 0 && it.height() > 0 })
@@ -253,14 +296,49 @@ class ReaderTranslationAuditTest {
         val chapter = AtomicInteger()
         val closed = AtomicInteger()
         show { TranslationOptionsDialog(999999, "A deliberately long language name for wrapping", false, onDismissRequest = { closed.incrementAndGet() }, onTranslateCurrentPage = { page.incrementAndGet() }, onTranslateEntireChapter = { chapter.incrementAndGet() }, onChangeLanguages = {}, onClearTranslations = {}) }
-        await { has("Translate Current Page") }
+        val currentPage = activity.stringResource(MR.strings.shinku_translate_current_page)
+        val entireChapter = activity.stringResource(MR.strings.shinku_pre_translate_chapter)
+        await { has(currentPage) }
         screenshot("reader-translation-options")
-        click("Translate Current Page")
-        scrollTo("Pre-Translate Entire Chapter")
-        click("Pre-Translate Entire Chapter")
+        click(currentPage)
+        scrollTo(entireChapter)
+        click(entireChapter)
         assertEquals(1, page.get())
         assertEquals(1, chapter.get())
         assertEquals(2, closed.get())
+    }
+
+    @Test
+    fun incompletePageOffersRepairInsteadOfFullRefresh() {
+        val repair = AtomicInteger()
+        val refresh = AtomicInteger()
+        val visible = mutableStateOf(true)
+        show {
+            TranslationOptionsDialog(
+                8,
+                "Chinese (Simplified)",
+                true,
+                currentPageBlockCount = 1,
+                currentPageComplete = false,
+                isOverlayVisible = visible.value,
+                onToggleOverlay = { visible.value = !visible.value },
+                onDismissRequest = {},
+                onTranslateCurrentPage = { repair.incrementAndGet() },
+                onRetranslateCurrentPage = { refresh.incrementAndGet() },
+                onTranslateEntireChapter = {},
+                onChangeLanguages = {},
+                onClearTranslations = {},
+            )
+        }
+        val toggle = activity.stringResource(MR.strings.reader_show_translation_overlays)
+        val repairText = activity.stringResource(MR.strings.shinku_translate_missing)
+        await { has(toggle) }
+        click(toggle)
+        await { !visible.value }
+        scrollTo(repairText)
+        click(repairText)
+        assertEquals(1, repair.get())
+        assertEquals(0, refresh.get())
     }
 
     @Test fun languageChangesRemainDraftUntilConfirmed() {
@@ -275,24 +353,24 @@ class ReaderTranslationAuditTest {
                 androidx.compose.material3.Text("Closed fixture")
             }
         }
-        await { has("Swap Languages") }
+        await { has(activity.stringResource(MR.strings.shinku_swap_languages)) }
         screenshot("reader-language-pair")
-        val targetName = "Chinese Traditional (\u7e41\u9ad4\u4e2d\u6587)"
+        val targetName = activity.stringResource(MR.strings.lang_chinese_traditional)
         scrollTo(targetName)
         screenshot("reader-language-target")
         click(targetName)
-        await { has("English") }
+        await { has(activity.stringResource(MR.strings.lang_english)) }
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         assertTrue(open.value)
-        scrollTo("Swap Languages")
-        click("Swap Languages")
-        click(context.getString(com.shinku.reader.R.string.action_cancel))
+        scrollTo(activity.stringResource(MR.strings.shinku_swap_languages))
+        click(activity.stringResource(MR.strings.shinku_swap_languages))
+        click(activity.stringResource(MR.strings.action_cancel))
         await { has("Closed fixture") }
         assertEquals(null, confirmed)
         instrumentation.runOnMainSync { open.value = true }
-        scrollTo("Swap Languages")
-        click("Swap Languages")
-        click(context.getString(com.shinku.reader.R.string.action_ok))
+        scrollTo(activity.stringResource(MR.strings.shinku_swap_languages))
+        click(activity.stringResource(MR.strings.shinku_swap_languages))
+        click(activity.stringResource(MR.strings.action_ok))
         await { has("Closed fixture") }
         assertEquals("Chinese" to "Japanese", confirmed)
     }
@@ -306,14 +384,14 @@ class ReaderTranslationAuditTest {
                 androidx.compose.material3.Text("Closed fixture")
             }
         }
-        await { has("Analyzing Page Content") }
+        await { has(activity.stringResource(MR.strings.shinku_analyzing_page_title)) }
         screenshot("reader-ai-processing")
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         await { has("Closed fixture") }
         show { com.shinku.reader.presentation.reader.dialog.ReaderAiInsightDialog("Translation Error", "Fixture provider error details. ".repeat(100), { open.value = true }) }
         await { has("Translation Error") }
         screenshot("reader-ai-error")
-        click(context.getString(com.shinku.reader.R.string.action_ok))
+        click(activity.stringResource(MR.strings.action_ok))
         await { open.value }
     }
     private fun nodes(): List<AccessibilityNodeInfo> {

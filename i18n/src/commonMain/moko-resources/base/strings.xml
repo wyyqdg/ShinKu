@@ -395,7 +395,7 @@
 
     <string name="pref_category_immersion_reader">Immersion &amp; Reader</string>
     <string name="pref_live_translation">Live Translation / OCR</string>
-    <string name="pref_live_translation_summary">Translate text overlays using OCR and Gemini AI</string>
+    <string name="pref_live_translation_summary">Show saved translations and translate missing dialogue as you read.</string>
 
                 <string name="pref_vibe_search">Vibe Search</string>
                 <string name="pref_vibe_search_summary">Use Gemini AI to find manga based on your description (requires API key)</string>
@@ -1565,8 +1565,8 @@
     <string name="shinku_translation_target_language_summary">Select the language to translate manga pages into</string>
     <string name="shinku_translation_engine">Translation Engine</string>
     <string name="shinku_translation_engine_summary">Cloud translation uses your configured AI provider; consent follows the setting below</string>
-    <string name="shinku_translation_engine_auto">Automatic (on-device while reading; cloud for translation when available, with local fallback)</string>
-    <string name="shinku_translation_engine_cloud">Cloud AI (Gemini / OpenRouter / DeepSeek / Groq)</string>
+    <string name="shinku_translation_engine_auto">Automatic (use the selected provider when allowed; fall back to on-device translation)</string>
+    <string name="shinku_translation_engine_cloud">Cloud only (selected AI provider, including custom providers)</string>
     <string name="shinku_translation_engine_mlkit">Standard ML Kit (on-device)</string>
     <string name="shinku_clear_translation_cache">Clear Translation Cache</string>
     <string name="shinku_clear_translation_cache_summary">Purge cached overlay files to free up storage</string>
@@ -2246,7 +2246,11 @@
     <string name="shinku_diag_worker_fallback">worker</string>
     <string name="shinku_diag_repo_fallback">Repository</string>
     <string name="shinku_translation_consent_required_title">Ask before cloud translation</string>
-    <string name="shinku_translation_consent_required_summary">On: show the consent dialog before each cloud translation. Off: send translation text directly without asking.</string>
+    <string name="shinku_translation_consent_required_summary">Ask once per page, selection, or chapter before sending text to the cloud. Turn off to send without asking.</string>
+    <string name="reader_remote_chapter_title">Allow cloud translation for this chapter?</string>
+    <string name="reader_remote_chapter_destination">For “%1$s”, %2$s will receive OCR text, matching glossary terms and, if enabled, adjacent page context. Only the first request is previewed. Cancel the task to stop further requests.</string>
+    <string name="reader_remote_chapter_input">Allow translation input for this chapter</string>
+    <string name="reader_remote_chapter_send">Allow this chapter</string>
     <string name="shinku_ai_preview_translate_to">Translate the following OCR text blocks to %1$s.</string>
     <string name="shinku_ai_preview_translate_from_to">Translate the following OCR text blocks from %1$s to %2$s.</string>
     <string name="shinku_ai_preview_glossary_terms">Use these preferred translations for matching terms: %1$s.</string>
@@ -2296,7 +2300,7 @@
     <string name="shinku_area_ocr_error">Area OCR Error</string>
     <string name="shinku_area_ocr_error_message">Could not load the page for OCR. Try again.</string>
     <string name="shinku_translation_placed_over_area">Translation placed over selected area</string>
-    <string name="shinku_invalid_area_selected">Invalid area selected</string>
+    <string name="shinku_invalid_area_selected">Select an area within a single page</string>
     <string name="shinku_area_translation_no_text">No text detected in selected area.</string>
     <string name="shinku_area_translation_failed_message">Failed to translate the selected area. Check your AI settings and try again.</string>
     <string name="shinku_unknown_series">Unknown Series</string>
@@ -2362,9 +2366,9 @@
     <string name="shinku_ai_discovery_ready">Cloud ready (asks before sending)</string>
     <string name="shinku_ai_discovery_inactive">Inactive — plain reading still works</string>
     <string name="shinku_ai_translation_mlkit">On-device ML Kit (offline)</string>
-    <string name="shinku_ai_translation_cloud_ready">Cloud AI (asks before sending)</string>
-    <string name="shinku_ai_translation_cloud_missing">Cloud selected, credentials missing — falls back to on-device</string>
-    <string name="shinku_ai_translation_auto_ready">On-device while reading; cloud with approval</string>
+    <string name="shinku_ai_translation_cloud_ready">Cloud only: use saved translations while reading; approve new translations manually.</string>
+    <string name="shinku_ai_translation_cloud_missing">Cloud only: configure the selected provider before translating.</string>
+    <string name="shinku_ai_translation_auto_ready">Automatic: on-device while reading, selected provider after manual approval.</string>
     <string name="shinku_ai_translation_auto_no_key">On-device only (add key for optional cloud)</string>
     <string name="shinku_ai_missing_base_url_for_test">Enter a valid custom API Base URL before testing.</string>
     <string name="shinku_ai_missing_key_for_test">Enter an API key for %1$s before testing.</string>
@@ -2382,9 +2386,9 @@
     <string name="shinku_pre_translate_next_chapter_threshold">Trigger progress</string>
     <string name="shinku_pre_translate_next_chapter_threshold_summary">Start translating the next chapter at %1$s of the current chapter</string>
     <string name="shinku_context_retranslate_title">Re-translate with context</string>
-    <string name="shinku_context_retranslate_subtitle">Use nearby pages and the previous chapter for more coherent dialogue</string>
+    <string name="shinku_context_retranslate_subtitle">Refer to the preceding and following pages of this chapter</string>
     <string name="shinku_context_translation_title">Context-aware translation</string>
-<string name="shinku_context_translation_summary">Off: upstream behavior without extra context. On: use source-language OCR from nearby pages and the previous chapter, with translations only as terminology hints.</string>
+    <string name="shinku_context_translation_summary">Cloud translation only. Include OCR text from the previous and next pages in this chapter. Existing translations are terminology hints.</string>
     <string name="shinku_ai_preview_story_context">Story context (reference only):\n%1$s</string>
     <string name="shinku_translation_engine_short_cloud">%1$s cloud</string>
     <string name="shinku_translation_engine_short_local">On-device ML Kit</string>
@@ -2419,7 +2423,12 @@
     <string name="shinku_custom_provider_models_search">Search models</string>
     <string name="shinku_custom_provider_models_no_match">No matching models.</string>
 <string name="shinku_custom_provider_no_providers">No custom providers yet. Choose “Add custom provider” in the provider list above.</string>
-    <string name="shinku_pretranslate_cloud_requires_no_consent">Next-chapter pre-translation is skipped while cloud consent is required. Turn off “Ask before cloud translation” to pre-translate automatically.</string>
+    <string name="shinku_pretranslate_cloud_requires_no_consent">Cloud-only pre-translation needs prior permission. Approve a chapter manually or turn off “Ask before cloud translation”.</string>
+    <string name="shinku_ai_translation_auto_direct">Selected provider while reading; on-device fallback if unavailable.</string>
+    <string name="shinku_ai_translation_cloud_direct">Cloud only: use the selected provider while reading.</string>
+    <string name="shinku_translation_partial">Some dialogue could not be translated. Saved the rest; retry to fill in the gaps.</string>
+    <string name="shinku_translate_missing">Translate missing dialogue</string>
+    <string name="shinku_translate_missing_summary">Keep translated text and retry only missing bubbles</string>
     <string name="shinku_pre_translate_progress_pill">Pre-translating next chapter %1$d/%2$d · %3$s</string>
     <string name="shinku_pre_translate_progress_title">Pre-translating next chapter</string>
     <string name="shinku_next_chapter_pretranslate_cancelled">Next-chapter pre-translation cancelled</string>

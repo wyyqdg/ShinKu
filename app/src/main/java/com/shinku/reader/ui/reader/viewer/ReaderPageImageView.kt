@@ -3,6 +3,7 @@ package com.shinku.reader.ui.reader.viewer
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.Rect
@@ -52,6 +53,8 @@ import com.shinku.reader.data.coil.webtoonStrips
 import com.shinku.reader.domain.base.BasePreferences
 import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.ui.reader.model.ReaderPage
+import com.shinku.reader.ui.reader.model.TranslatedBlock
+import com.shinku.reader.ui.reader.model.translationOwner
 import com.shinku.reader.ui.reader.viewer.webtoon.WebtoonStripImageView
 import com.shinku.reader.ui.reader.viewer.webtoon.WebtoonSubsamplingImageView
 import com.shinku.reader.util.system.animatorDurationScale
@@ -86,10 +89,21 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     fun mapScreenPointToSource(screenX: Float, screenY: Float): PointF? {
         val view = pageView ?: return null
-        val loc = IntArray(2)
-        view.getLocationOnScreen(loc)
-        val localX = screenX - loc[0]
-        val localY = screenY - loc[1]
+        val origin = IntArray(2)
+        view.getLocationOnScreen(origin)
+        val transform = Matrix()
+        var ancestor: View? = view
+        while (ancestor != null) {
+            transform.postConcat(ancestor.matrix)
+            ancestor = ancestor.parent as? View
+        }
+        val inverseView = Matrix()
+        if (!transform.invert(inverseView)) return null
+        val relative = floatArrayOf(screenX - origin[0], screenY - origin[1])
+        inverseView.mapVectors(relative)
+        val localX = relative[0]
+        val localY = relative[1]
+        if (localX !in 0f..view.width.toFloat() || localY !in 0f..view.height.toFloat()) return null
 
         return when (view) {
             is SubsamplingScaleImageView -> {
@@ -108,9 +122,11 @@ open class ReaderPageImageView @JvmOverloads constructor(
                 val dWidth = drawable.intrinsicWidth
                 val dHeight = drawable.intrinsicHeight
                 if (dWidth <= 0 || dHeight <= 0 || view.width <= 0 || view.height <= 0) return null
-                val scaleX = view.width.toFloat() / dWidth.toFloat()
-                val scaleY = view.height.toFloat() / dHeight.toFloat()
-                PointF(localX / scaleX, localY / scaleY)
+                val inverse = android.graphics.Matrix()
+                if (!view.imageMatrix.invert(inverse)) return null
+                val point = floatArrayOf(localX - view.paddingLeft, localY - view.paddingTop)
+                inverse.mapPoints(point)
+                PointF(point[0], point[1])
             }
             else -> null
         }
@@ -120,11 +136,38 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val topLeft = mapScreenPointToSource(screenRect.left.toFloat(), screenRect.top.toFloat()) ?: return null
         val bottomRight = mapScreenPointToSource(screenRect.right.toFloat(), screenRect.bottom.toFloat()) ?: return null
         return android.graphics.Rect(
-            minOf(topLeft.x, bottomRight.x).toInt().coerceAtLeast(0),
-            minOf(topLeft.y, bottomRight.y).toInt().coerceAtLeast(0),
+            minOf(topLeft.x, bottomRight.x).toInt(),
+            minOf(topLeft.y, bottomRight.y).toInt(),
             maxOf(topLeft.x, bottomRight.x).toInt(),
             maxOf(topLeft.y, bottomRight.y).toInt(),
         )
+    }
+
+    internal fun translationSelection(screenRect: android.graphics.Rect): Viewer.PageMappedRect? {
+        val view = pageView ?: return null
+        val mapped = mapScreenRectToSource(screenRect) ?: return null
+        val (imageWidth, imageHeight) = when (view) {
+            is SubsamplingScaleImageView -> view.sWidth to view.sHeight
+            is WebtoonStripImageView -> view.sourceWidth to view.sourceHeight
+            is android.widget.ImageView -> (view.drawable?.intrinsicWidth ?: 0) to (view.drawable?.intrinsicHeight ?: 0)
+            else -> return null
+        }
+        if (imageWidth <= 0 || imageHeight <= 0) return null
+        val selection = OverlayBox(
+            mapped.left.toFloat() / imageWidth, mapped.top.toFloat() / imageHeight,
+            mapped.right.toFloat() / imageWidth, mapped.bottom.toFloat() / imageHeight,
+        )
+        val entry = projections.singleOrNull { it.projection.destination.contains(selection) } ?: return null
+        val projection = entry.projection
+        val original = projection.original(selection) ?: return null
+        val rotated = projection.turn != 0
+        val sourceWidth = if (rotated) imageHeight else (imageWidth * projection.destination.width / projection.source.width).toInt()
+        val sourceHeight = if (rotated) imageWidth else (imageHeight * projection.destination.height / projection.source.height).toInt()
+        val rect = android.graphics.Rect(
+            (original.left * sourceWidth).toInt(), (original.top * sourceHeight).toInt(),
+            (original.right * sourceWidth).toInt(), (original.bottom * sourceHeight).toInt(),
+        )
+        return Viewer.PageMappedRect(entry.page, rect, sourceWidth, sourceHeight, projection.turn)
     }
 
     private var stripRequest: Disposable? = null
@@ -134,10 +177,14 @@ open class ReaderPageImageView @JvmOverloads constructor(
     var currentPage: ReaderPage? = null
         set(value) {
             field = value
-            translationOverlay?.page = value
+            projections = emptyList()
+            translationOverlay?.pages = emptyList()
+            translationOverlay?.page = null
+            translationOverlay?.visibility = GONE
         }
 
     private var translationOverlay: TranslationOverlay? = null
+    private var projections = emptyList<TranslationProjectionPage>()
 
     private var panels: List<RectF> = emptyList()
     private var currentPanelIndex: Int = -1
@@ -158,23 +205,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         onImageLoaded?.invoke()
         background = pageBackground
 
-        val isLiveTranslation = Injekt.get<ShinKuPreferences>().liveTranslation().get()
-        val page = currentPage?.let { (it as? com.shinku.reader.ui.reader.model.InsertPage)?.parent ?: it }
-        if (page != null) {
-            val language = Injekt.get<ShinKuPreferences>().translationTargetLanguage().get()
-            if (page.translationLanguage != language) {
-                page.translationBlocks = null
-                page.showTranslation = false
-            }
-            val isChapterShowing = page.chapter.pages?.any { it.showTranslation } == true
-            val shouldShow = !page.suppressTranslationOverlay && (isLiveTranslation || isChapterShowing)
-            if (page.translationBlocks != null && shouldShow) {
-                page.showTranslation = true
-            }
-        }
-        if (page?.showTranslation == true) {
-            updateTranslationOverlay()
-        }
+        updateTranslationOverlay()
     }
 
     @CallSuper
@@ -692,18 +723,28 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     fun updateTranslationOverlay(targetPage: ReaderPage? = null) {
         val shownPage = targetPage ?: this.currentPage ?: return
-        val pageToUse = (shownPage as? com.shinku.reader.ui.reader.model.InsertPage)?.parent ?: shownPage
-        if (pageToUse.translationLanguage != Injekt.get<ShinKuPreferences>().translationTargetLanguage().get()) {
-            pageToUse.translationBlocks = null
-            pageToUse.showTranslation = false
+        updateTranslationOverlays(projections.ifEmpty { listOf(TranslationProjectionPage(shownPage)) })
+    }
+
+    internal fun updateTranslationOverlays(pages: List<TranslationProjectionPage>) {
+        val normalized = pages.map { it.copy(page = it.page.translationOwner) }.distinct()
+        projections = normalized
+        val primary = normalized.firstOrNull()?.page ?: return
+        val language = Injekt.get<ShinKuPreferences>().translationTargetLanguage().get()
+        val enabled = normalized.filter {
+            it.page.translationLanguage == language && it.page.showTranslation && !it.page.suppressTranslationOverlay
         }
-        ensureTranslationOverlay(pageToUse)
-        translationOverlay?.page = pageToUse
+        if (enabled.isEmpty()) {
+            translationOverlay?.visibility = GONE
+            return
+        }
+        ensureTranslationOverlay(primary)
+        translationOverlay?.page = primary
         translationOverlay?.pageView = this.pageView
+        translationOverlay?.pages = enabled
         translationOverlay?.elevation = 20f
         translationOverlay?.bringToFront()
-        translationOverlay?.visibility =
-            if (pageToUse.showTranslation && !pageToUse.suppressTranslationOverlay) VISIBLE else GONE
+        translationOverlay?.visibility = VISIBLE
         translationOverlay?.invalidate()
         postInvalidate()
     }
@@ -711,6 +752,44 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
 class TranslationOverlay(context: Context) : View(context) {
     var page: ReaderPage? = null
+    internal var pages: List<TranslationProjectionPage> = emptyList()
+        set(value) {
+            field = value
+            projected = projectBlocks(value)
+        }
+    private data class ProjectedBlock(val owner: ReaderPage, val block: TranslatedBlock, val text: OverlayBox, val mask: OverlayBox)
+
+    private var projected = emptyList<ProjectedBlock>()
+
+    private fun projectBlocks(entries: List<TranslationProjectionPage>): List<ProjectedBlock> = entries.flatMap { entry ->
+        val blocks = entry.page.translationBlocks.orEmpty().mapNotNull { block ->
+            if (block.translatedText.isBlank()) return@mapNotNull null
+            val width = block.sourceWidth.takeIf { it > 0 } ?: when (val view = pageView) {
+                is com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView -> view.sWidth
+                is com.shinku.reader.ui.reader.viewer.webtoon.WebtoonStripImageView -> view.sourceWidth
+                is android.widget.ImageView -> view.drawable?.intrinsicWidth
+                else -> null
+            }?.takeIf { it > 0 } ?: return@mapNotNull null
+            val height = block.sourceHeight.takeIf { it > 0 } ?: when (val view = pageView) {
+                is com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView -> view.sHeight
+                is com.shinku.reader.ui.reader.viewer.webtoon.WebtoonStripImageView -> view.sourceHeight
+                is android.widget.ImageView -> view.drawable?.intrinsicHeight
+                else -> null
+            }?.takeIf { it > 0 } ?: return@mapNotNull null
+            fun normalize(rect: android.graphics.Rect) = OverlayBox(
+                rect.left.toFloat() / width,
+                rect.top.toFloat() / height,
+                rect.right.toFloat() / width,
+                rect.bottom.toFloat() / height,
+            )
+            val raw = normalize(block.boundingBox ?: block.bubbleRect ?: return@mapNotNull null)
+            val text = entry.projection.projectText(raw) ?: return@mapNotNull null
+            val mask = block.bubbleRect?.let { entry.projection.project(normalize(it)) } ?: text
+            ProjectedBlock(entry.page, block, text, mask)
+        }
+        val fitted = fitTranslationMasks(blocks.map { it.text }, blocks.map { it.mask })
+        blocks.mapIndexed { index, block -> block.copy(mask = fitted[index]) }
+    }
     var pageView: View? = null
     private val mappedImageBounds = RectF()
 
@@ -734,7 +813,6 @@ class TranslationOverlay(context: Context) : View(context) {
         android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
     }
 
-    private val drawnBounds = ArrayList<RectF>(24)
     private val sTopLeft = PointF()
     private val vTopLeft = PointF()
     private val sBottomRight = PointF()
@@ -836,16 +914,17 @@ class TranslationOverlay(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val page = page ?: return
-        if (!page.showTranslation || page.suppressTranslationOverlay) return
-        val blocks = page.translationBlocks ?: return
+        val primary = page ?: return
+        val blocks = if (pages.isNotEmpty()) {
+            projected
+        } else {
+            if (!primary.showTranslation || primary.suppressTranslationOverlay) return
+            projectBlocks(listOf(TranslationProjectionPage(primary)))
+        }
         val view = pageView ?: return
-
-        drawnBounds.clear()
-
-        for (block in blocks) {
-            val box = block.bubbleRect ?: block.boundingBox ?: continue
-            if (block.translatedText.isBlank()) continue
+        for ((owner, block, _, projectedBox) in blocks) {
+            if (!owner.showTranslation || owner.suppressTranslationOverlay) continue
+            if (projectedBox.width <= 0f || projectedBox.height <= 0f) continue
 
             val left: Float
             val top: Float
@@ -855,10 +934,8 @@ class TranslationOverlay(context: Context) : View(context) {
             when (view) {
                 is com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView -> {
                     if (!view.isReady) continue
-                    val scaleX = if (block.sourceWidth > 0 && view.sWidth > 0) view.sWidth.toFloat() / block.sourceWidth.toFloat() else 1f
-                    val scaleY = if (block.sourceHeight > 0 && view.sHeight > 0) view.sHeight.toFloat() / block.sourceHeight.toFloat() else 1f
-                    sTopLeft.set(box.left.toFloat() * scaleX, box.top.toFloat() * scaleY)
-                    sBottomRight.set(box.right.toFloat() * scaleX, box.bottom.toFloat() * scaleY)
+                    sTopLeft.set(projectedBox.left * view.sWidth, projectedBox.top * view.sHeight)
+                    sBottomRight.set(projectedBox.right * view.sWidth, projectedBox.bottom * view.sHeight)
                     val p1 = view.sourceToViewCoord(sTopLeft, vTopLeft)
                     val p2 = view.sourceToViewCoord(sBottomRight, vBottomRight)
                     if (p1 == null || p2 == null) continue
@@ -869,30 +946,24 @@ class TranslationOverlay(context: Context) : View(context) {
                 }
                 is com.shinku.reader.ui.reader.viewer.webtoon.WebtoonStripImageView -> {
                     val imgWidth = view.sourceWidth
-                    if (imgWidth <= 0) continue
-                    val scaleX = if (block.sourceWidth > 0) {
-                        view.width.toFloat() / block.sourceWidth.toFloat()
-                    } else {
-                        view.width.toFloat() / imgWidth.toFloat()
-                    }
-                    val scaleY = if (block.sourceHeight > 0 && view.height > 0) {
-                        view.height.toFloat() / block.sourceHeight.toFloat()
-                    } else {
-                        scaleX
-                    }
-                    left = box.left * scaleX
-                    top = box.top * scaleY
-                    right = box.right * scaleX
-                    bottom = box.bottom * scaleY
+                    val imgHeight = view.sourceHeight
+                    if (imgWidth <= 0 || imgHeight <= 0) continue
+                    left = projectedBox.left * view.width
+                    top = projectedBox.top * view.height
+                    right = projectedBox.right * view.width
+                    bottom = projectedBox.bottom * view.height
                 }
                 is android.widget.ImageView -> {
                     val drawable = view.drawable ?: continue
                     val dWidth = drawable.intrinsicWidth
                     val dHeight = drawable.intrinsicHeight
                     if (dWidth <= 0 || dHeight <= 0) continue
-                    val scaleX = if (block.sourceWidth > 0) dWidth.toFloat() / block.sourceWidth else 1f
-                    val scaleY = if (block.sourceHeight > 0) dHeight.toFloat() / block.sourceHeight else 1f
-                    mappedImageBounds.set(box.left * scaleX, box.top * scaleY, box.right * scaleX, box.bottom * scaleY)
+                    mappedImageBounds.set(
+                        projectedBox.left * dWidth,
+                        projectedBox.top * dHeight,
+                        projectedBox.right * dWidth,
+                        projectedBox.bottom * dHeight,
+                    )
                     view.imageMatrix.mapRect(mappedImageBounds)
                     mappedImageBounds.offset(view.paddingLeft.toFloat(), view.paddingTop.toFloat())
                     left = mappedImageBounds.left
@@ -910,28 +981,7 @@ class TranslationOverlay(context: Context) : View(context) {
 
             val width = (actualRight - actualLeft).toInt()
             val height = (actualBottom - actualTop).toInt()
-            if (width <= 6 || height <= 6) continue
-
-            // Non-Maximum Suppression / Occlusion Suppression: avoid rendering colliding overlays
-            val currentArea = (actualRight - actualLeft) * (actualBottom - actualTop)
-            var collides = false
-            for (drawn in drawnBounds) {
-                val iLeft = maxOf(drawn.left, actualLeft)
-                val iTop = maxOf(drawn.top, actualTop)
-                val iRight = minOf(drawn.right, actualRight)
-                val iBottom = minOf(drawn.bottom, actualBottom)
-                if (iLeft < iRight && iTop < iBottom) {
-                    val iArea = (iRight - iLeft) * (iBottom - iTop)
-                    val drawnArea = (drawn.right - drawn.left) * (drawn.bottom - drawn.top)
-                    val minArea = minOf(currentArea, drawnArea)
-                    if (minArea > 0 && iArea / minArea > 0.85f) {
-                        collides = true
-                        break
-                    }
-                }
-            }
-            if (collides) continue
-            drawnBounds.add(RectF(actualLeft, actualTop, actualRight, actualBottom))
+            if (width <= 8 || height <= 8 || actualBottom < 0 || actualTop > canvas.height || actualRight < 0 || actualLeft > canvas.width) continue
 
             // 1. Draw soft-cornered speech-balloon mask so corners blend naturally inside oval comic bubbles
             maskPaint.color = block.bgColor
@@ -950,8 +1000,6 @@ class TranslationOverlay(context: Context) : View(context) {
             canvas.drawRoundRect(actualLeft, actualTop, actualRight, actualBottom, cornerRadius, cornerRadius, maskBorderPaint)
 
             // 2. Typeset cached layout with crisp scanlation halo + foreground text (0 frame allocations)
-            // The minimum text padding uses 4px on each side; smaller masks have no text area.
-            if (width <= 8 || height <= 8) continue
             val cached = getOrBuildBubbleLayout(
                 text = block.translatedText,
                 width = width,
@@ -963,9 +1011,11 @@ class TranslationOverlay(context: Context) : View(context) {
             canvas.save()
             canvas.clipRect(actualLeft, actualTop, actualRight, actualBottom)
             val textHeight = cached.fillLayout.height
-            val textLeft = actualLeft + (width - cached.contentWidth) / 2f
-            val dy = actualTop + (height - textHeight) / 2f
+            val scale = minOf(1f, height.toFloat() / textHeight.coerceAtLeast(1))
+            val textLeft = actualLeft + (width - cached.contentWidth * scale) / 2f
+            val dy = actualTop + (height - textHeight * scale) / 2f
             canvas.translate(textLeft, dy)
+            canvas.scale(scale, scale)
             cached.strokeLayout.draw(canvas)
             cached.fillLayout.draw(canvas)
             canvas.restore()

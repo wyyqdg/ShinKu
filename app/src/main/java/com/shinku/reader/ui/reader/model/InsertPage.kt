@@ -7,6 +7,8 @@ class InsertPage(
     val panelIndex: Int = 0,
     val panelRect: RectF? = null,
     val panelCount: Int = 0,
+    val panelSourceWidth: Int = 0,
+    val panelSourceHeight: Int = 0,
 ) : ReaderPage(parent.index, parent.url, parent.imageUrl) {
 
     override var chapter: ReaderChapter = parent.chapter

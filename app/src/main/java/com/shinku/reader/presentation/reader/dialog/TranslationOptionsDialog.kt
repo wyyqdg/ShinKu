@@ -58,6 +58,7 @@ fun TranslationOptionsDialog(
     hasCachedTranslations: Boolean,
     isOverlayVisible: Boolean = false,
     currentPageBlockCount: Int = 0,
+    currentPageComplete: Boolean = true,
     onDismissRequest: () -> Unit,
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
@@ -108,6 +109,7 @@ fun TranslationOptionsDialog(
                 hasCachedTranslations = hasCachedTranslations,
                 isOverlayVisible = isOverlayVisible,
                 currentPageBlockCount = currentPageBlockCount,
+                currentPageComplete = currentPageComplete,
                 onDismissRequest = onDismissRequest,
                 onToggleOverlay = onToggleOverlay,
                 onTranslateCurrentPage = onTranslateCurrentPage,
@@ -137,6 +139,7 @@ fun TranslationOptionsContent(
     hasCachedTranslations: Boolean,
     isOverlayVisible: Boolean = false,
     currentPageBlockCount: Int = 0,
+    currentPageComplete: Boolean = true,
     onDismissRequest: () -> Unit,
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
@@ -171,26 +174,24 @@ fun TranslationOptionsContent(
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (hasCachedTranslations || isOverlayVisible) {
-            Surface(
-                shape = SanctuaryShapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = SanctuaryBrushes.subtleBorder(),
+        Surface(
+            shape = SanctuaryShapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = SanctuaryBrushes.subtleBorder(),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .toggleable(value = isOverlayVisible, role = Role.Switch, onValueChange = { onToggleOverlay() })
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .toggleable(value = isOverlayVisible, role = Role.Switch, onValueChange = { onToggleOverlay() })
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        stringResource(MR.strings.reader_show_translation_overlays),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Switch(checked = isOverlayVisible, onCheckedChange = null)
-                }
+                Text(
+                    stringResource(MR.strings.reader_show_translation_overlays),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Switch(checked = isOverlayVisible, onCheckedChange = null)
             }
         }
 
@@ -208,12 +209,12 @@ fun TranslationOptionsContent(
 
             OptionRow(
                 icon = Icons.Outlined.Refresh,
-                title = stringResource(MR.strings.reader_inspect_retry),
-                subtitle = stringResource(MR.strings.shinku_retranslate_page_subtitle),
+                title = stringResource(if (currentPageComplete) MR.strings.reader_inspect_retry else MR.strings.shinku_translate_missing),
+                subtitle = stringResource(if (currentPageComplete) MR.strings.shinku_retranslate_page_subtitle else MR.strings.shinku_translate_missing_summary),
                 iconTint = MaterialTheme.colorScheme.tertiary,
                 onClick = {
                     onDismissRequest()
-                    onRetranslateCurrentPage()
+                    if (currentPageComplete) onRetranslateCurrentPage() else onTranslateCurrentPage()
                 },
             )
         } else {

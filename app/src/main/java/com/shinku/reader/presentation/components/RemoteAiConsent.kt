@@ -67,6 +67,7 @@ internal fun SelectRemoteAiContextDialog(
     destination: String,
     prompt: RemoteAiPrompt,
     title: String,
+    chapterName: String? = null,
     onDecision: (Set<RemoteAiContext>?) -> Unit,
 ) {
     var selected by remember(prompt) { mutableStateOf(emptySet<RemoteAiContext>()) }
@@ -77,6 +78,7 @@ internal fun SelectRemoteAiContextDialog(
         onDismissRequest = { onDecision(null) },
         title = title,
         canConfirm = prompt.canSend(selected),
+        chapterName = chapterName,
         contextControls = {
             prompt.categories.forEach { category ->
                 val checked = category in selected
@@ -91,7 +93,11 @@ internal fun SelectRemoteAiContextDialog(
                         stringResource(
                             when (category) {
                                 RemoteAiContext.PAGE_TEXT -> MR.strings.remote_ai_context_page
-                                RemoteAiContext.TRANSLATION_INPUT -> MR.strings.remote_ai_context_translation
+                                RemoteAiContext.TRANSLATION_INPUT -> if (chapterName == null) {
+                                    MR.strings.remote_ai_context_translation
+                                } else {
+                                    MR.strings.reader_remote_chapter_input
+                                }
                                 RemoteAiContext.SERIES_DETAILS -> MR.strings.remote_ai_context_series
                                 RemoteAiContext.READING_HISTORY -> MR.strings.remote_ai_context_history
                                 RemoteAiContext.GENRE_PREFERENCES -> MR.strings.remote_ai_context_genres

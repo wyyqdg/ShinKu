@@ -22,8 +22,15 @@ data class TranslationGlossary(
     )
 }
 
-internal fun translationCacheKey(sourceLanguage: String, targetLanguage: String, provider: String, glossary: TranslationGlossary): String {
-    val identity = Json.encodeToString(listOf("reader-v4", sourceLanguage, targetLanguage, provider, Json.encodeToString(glossary)))
+internal fun translationCacheKey(
+    sourceLanguage: String,
+    targetLanguage: String,
+    provider: String,
+    glossary: TranslationGlossary,
+    useContext: Boolean = false,
+): String {
+    val version = if (useContext) "reader-context-v1" else "reader-v4"
+    val identity = Json.encodeToString(listOf(version, sourceLanguage, targetLanguage, provider, Json.encodeToString(glossary)))
     val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
     return "reader" + digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
@@ -95,6 +102,10 @@ internal suspend fun TranslationGlossary.translateLocally(
     }
     val translated = if (inputs.isEmpty()) emptyMap() else translate(inputs).associate { it.id to it.text }
     return blocks.zip(parts) { block, blockParts ->
-        TranslationBlockOutput(block.id, blockParts.joinToString("") { translated[it.translationId] ?: it.literal })
-    }
+        if (blockParts.any { it.translationId != null && it.translationId !in translated }) {
+            null
+        } else {
+            TranslationBlockOutput(block.id, blockParts.joinToString("") { translated[it.translationId] ?: it.literal })
+        }
+    }.filterNotNull()
 }

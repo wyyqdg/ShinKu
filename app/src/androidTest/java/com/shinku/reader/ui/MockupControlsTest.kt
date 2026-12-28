@@ -23,8 +23,8 @@ import com.shinku.reader.core.common.i18n.pluralStringResource
 import com.shinku.reader.core.common.preference.TriState
 import com.shinku.reader.data.download.model.Download
 import com.shinku.reader.domain.base.BasePreferences
-import com.shinku.reader.domain.chapter.model.Chapter
 import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.chapter.model.Chapter
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.asMangaCover
@@ -44,9 +44,9 @@ import com.shinku.reader.presentation.reader.dialog.TranslationOptionsContent
 import com.shinku.reader.presentation.reader.settings.ReaderSettingsDialog
 import com.shinku.reader.presentation.theme.TachiyomiTheme
 import com.shinku.reader.presentation.updates.UpdateScreen
-import com.shinku.reader.ui.browse.migration.sources.MigrateSourceScreenModel
 import com.shinku.reader.ui.browse.extension.ExtensionUiModel
 import com.shinku.reader.ui.browse.extension.ExtensionsScreenModel
+import com.shinku.reader.ui.browse.migration.sources.MigrateSourceScreenModel
 import com.shinku.reader.ui.browse.source.globalsearch.SearchScreenModel
 import com.shinku.reader.ui.library.LibrarySettingsScreenModel
 import com.shinku.reader.ui.main.MainActivity
@@ -302,6 +302,7 @@ class MockupControlsTest {
                     onMetadataViewerClicked = {},
                     onEditInfoClicked = {},
                     onRecommendClicked = {},
+                    onSuggestionClicked = {},
                     onVibeClicked = {},
                     onMergedSettingsClicked = {},
                     onMergeClicked = {},
@@ -1549,7 +1550,7 @@ class MockupControlsTest {
         fun target(): AccessibilityNodeInfo? {
             val candidates = nodes().filter { node ->
                 val nodeText = node.text?.toString()
-                node.isVisibleToUser && (nodeText == text || allowMergedText && nodeText?.contains(text) == true)
+                node.isVisibleToUser && (nodeText == text || (allowMergedText && nodeText?.contains(text) == true))
             }
                 .mapNotNull {
                     var candidate = it

@@ -39,15 +39,40 @@ class TranslationPageStoreTest {
     }
 
     @Test
+    fun `only a checked and complete OCR pass can stop a later translation`() {
+        val store = TranslationPageStore(directory)
+        store.putPage(42, 1, "zh", blocks("partial"), "image")
+        val legacy = TranslationPageStore(directory).getSnapshot(42, 1, "zh", "image")!!
+        assertFalse(legacy.complete)
+        assertEquals("partial", legacy.blocks.single().translatedText)
+        store.putPage(42, 1, "zh", blocks("done"), "image", complete = true)
+        val checked = TranslationPageStore(directory).getSnapshot(42, 1, "zh", "image")!!
+        assertTrue(checked.complete)
+        assertEquals("done", checked.blocks.single().translatedText)
+        assertNull(store.getSnapshot(42, 1, "zh", "other image"))
+        val revision = TranslationRevision(21, 19)
+        store.putPage(42, 1, "zh", blocks("incomplete refresh"), "image", complete = false, preview = blocks("last known"), revision = revision)
+        val incomplete = TranslationPageStore(directory).getSnapshot(42, 1, "zh", "image")!!
+        assertFalse(incomplete.complete)
+        assertEquals("last known", incomplete.preview.single().translatedText)
+        assertEquals(revision, incomplete.revision)
+        assertEquals("incomplete refresh", incomplete.blocks.single().translatedText)
+    }
+
+    @Test
     fun `saved pages survive restart and invalidation removes only the selected language page`() {
         val store = TranslationPageStore(directory)
         store.putPage(1, 0, "en", blocks("English"))
+        store.putPage(1, 0, "en", blocks("English with identity"), sourceIdentity = "image-a")
+        store.putPage(1, 0, "enareas", blocks("manual area"), sourceIdentity = "image-a")
         store.putPage(1, 0, "fr", blocks("French"))
         store.putPage(1, 1, "en", blocks("next"))
         assertEquals("English", TranslationPageStore(directory).getPage(1, 0, "en")?.single()?.translatedText)
         store.removePage(1, 0, "en")
         val restarted = TranslationPageStore(directory)
         assertNull(restarted.getPage(1, 0, "en"))
+        assertNull(restarted.getPage(1, 0, "en", "image-a"))
+        assertEquals("manual area", restarted.getPage(1, 0, "enareas", "image-a")?.single()?.translatedText)
         assertEquals("French", restarted.getPage(1, 0, "fr")?.single()?.translatedText)
         assertEquals("next", restarted.getPage(1, 1, "en")?.single()?.translatedText)
     }

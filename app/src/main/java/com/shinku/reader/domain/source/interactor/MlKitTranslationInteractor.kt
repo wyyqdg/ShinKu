@@ -1,6 +1,8 @@
 package com.shinku.reader.domain.source.interactor
 
 import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.languageid.LanguageIdentification
+import com.google.mlkit.nl.languageid.LanguageIdentificationOptions
 import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.Translator
@@ -14,6 +16,27 @@ import java.util.concurrent.ConcurrentHashMap
 class MlKitTranslationInteractor {
 
     private val translatorCache = ConcurrentHashMap<String, Translator>()
+    private val identifier = lazy {
+        LanguageIdentification.getClient(LanguageIdentificationOptions.Builder().setConfidenceThreshold(0.5f).build())
+    }
+
+    fun close() {
+        if (identifier.isInitialized()) identifier.value.close()
+        translatorCache.values.forEach { it.close() }
+        translatorCache.clear()
+    }
+
+    internal suspend fun identifySource(text: String, configuredSource: String?): String {
+        val script = detectBlockLanguage(text, configuredSource ?: TranslateLanguage.JAPANESE, configuredSource)
+        if (configuredSource != null || script != TranslateLanguage.ENGLISH) return script
+        return try {
+            identifier.value.identifyLanguage(text).await().takeIf(::isLatinScriptLanguage) ?: script
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            script
+        }
+    }
 
     suspend fun translateBlocks(
         blocks: List<GeminiVibeSearch.TranslationBlockInput>,
@@ -37,49 +60,40 @@ class MlKitTranslationInteractor {
         } else {
             languageNameToCode(sourceLanguageName)
         }
-        val detectedSource = detectLanguageFromText(
-            combinedText,
-            fallback = configuredSource ?: TranslateLanguage.JAPANESE,
-        )
-        val sourceLangCode = when {
-            configuredSource == null -> detectedSource
-            isScriptMismatch(configuredSource, combinedText) -> detectedSource
-            else -> configuredSource
-        }
+        val sourceLangCode = identifySource(combinedText, configuredSource)
 
         val blockSources = blocks.map { block ->
-            detectBlockLanguage(
-                text = block.text,
-                pageSource = sourceLangCode,
-                configuredSource = configuredSource,
-            )
+            val source = detectBlockLanguage(block.text, sourceLangCode, configuredSource)
+            if (configuredSource == null && source == targetLangCode && isLatinScriptLanguage(source) &&
+                block.text != combinedText && block.text.count(Char::isLetter) >= 10
+            ) {
+                identifySource(block.text, null)
+            } else {
+                source
+            }
         }
 
         val translators = mutableMapOf<String, Translator>()
-        for (blockSource in blockSources.filter { it != targetLangCode }.distinct()) {
-            val cacheKey = "$blockSource->$targetLangCode"
-            val translator = translatorCache.computeIfAbsent(cacheKey) {
-                val options = TranslatorOptions.Builder()
-                    .setSourceLanguage(blockSource)
-                    .setTargetLanguage(targetLangCode)
-                    .build()
-                Translation.getClient(options)
-            }
-            try {
-                onModelDownloadStarting()
-                val conditions = DownloadConditions.Builder().build()
-                translator.downloadModelIfNeeded(conditions).await()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                throw Exception("Failed to download on-device translation model: ${e.localizedMessage ?: e.message}")
-            }
-            translators[blockSource] = translator
-        }
-
-        var attemptedCount = 0
-        var failureCount = 0
         var lastError: Exception? = null
+        for (blockSource in blockSources.filter { it != targetLangCode }.distinct()) {
+            try {
+                val cacheKey = "$blockSource->$targetLangCode"
+                val translator = translatorCache.computeIfAbsent(cacheKey) {
+                    val options = TranslatorOptions.Builder()
+                        .setSourceLanguage(blockSource)
+                        .setTargetLanguage(targetLangCode)
+                        .build()
+                    Translation.getClient(options)
+                }
+                onModelDownloadStarting()
+                translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+                translators[blockSource] = translator
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                lastError = failure
+            }
+        }
         val outputs = ArrayList<GeminiVibeSearch.TranslationBlockOutput>(blocks.size)
         for ((index, block) in blocks.withIndex()) {
             val blockSource = blockSources[index]
@@ -87,13 +101,13 @@ class MlKitTranslationInteractor {
                 outputs.add(GeminiVibeSearch.TranslationBlockOutput(block.id, block.text))
                 continue
             }
-            attemptedCount++
-            val translator = translators.getValue(blockSource)
+            val translator = translators[blockSource] ?: continue
             var translatedText: String? = null
             for (attempt in 0 until 2) {
                 try {
                     val translated = translator.translate(block.text).await()
-                    if (translated.isNotBlank()) {
+                    if (translated.trim().equals(block.text.trim(), ignoreCase = true) && block.text.count(Char::isLetter) >= 6) continue
+                    if (isUsableTranslation(block.text, translated, targetLanguageName)) {
                         translatedText = translated.trim()
                         break
                     }
@@ -105,67 +119,36 @@ class MlKitTranslationInteractor {
             }
             if (translatedText != null) {
                 outputs.add(GeminiVibeSearch.TranslationBlockOutput(block.id, translatedText))
-            } else {
-                failureCount++
-                outputs.add(GeminiVibeSearch.TranslationBlockOutput(block.id, block.text))
             }
         }
 
-        if (attemptedCount > 0 && failureCount == attemptedCount && lastError != null) {
-            throw Exception("On-device translation failed: ${lastError?.localizedMessage ?: lastError?.message}")
+        if (outputs.isEmpty() && lastError != null) {
+            throw Exception("On-device translation failed", lastError)
         }
 
         outputs
     }
 
-    private fun detectBlockLanguage(
-        text: String,
-        pageSource: String,
-        configuredSource: String?,
-    ): String {
-        var hangul = 0
-        var kana = 0
-        var han = 0
-        var latin = 0
-        for (char in text) {
-            val code = char.code
-            when {
-                code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F -> hangul++
-                code in 0x3040..0x30FF -> kana++
-                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> han++
-                char.isLetter() -> latin++
-            }
-        }
-        val cjk = hangul + kana + han
-        if (latin >= 2 && latin > cjk) {
-            return if (configuredSource != null && isLatinScriptLanguage(configuredSource)) {
-                configuredSource
-            } else {
-                TranslateLanguage.ENGLISH
-            }
-        }
-        if (hangul > 0 && hangul >= latin) return TranslateLanguage.KOREAN
-        if (kana > 0) return TranslateLanguage.JAPANESE
-        if (han > 0) {
-            if (configuredSource != null && isCjkLanguage(configuredSource)) {
-                return configuredSource
-            }
-            return when (pageSource) {
-                TranslateLanguage.JAPANESE,
-                TranslateLanguage.CHINESE,
-                TranslateLanguage.KOREAN,
-                -> pageSource
+    internal fun detectBlockLanguage(text: String, pageSource: String, configuredSource: String?): String {
+        val scripts = text.asSequence().filter(Char::isLetter).groupingBy { Character.UnicodeScript.of(it.code) }.eachCount()
+        val primary = scripts.maxByOrNull { it.value }?.key ?: return pageSource
+        return when (primary) {
+            Character.UnicodeScript.CYRILLIC -> TranslateLanguage.RUSSIAN
+            Character.UnicodeScript.THAI -> TranslateLanguage.THAI
+            Character.UnicodeScript.ARABIC -> TranslateLanguage.ARABIC
+            Character.UnicodeScript.HANGUL -> TranslateLanguage.KOREAN
+            Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA -> TranslateLanguage.JAPANESE
+            Character.UnicodeScript.HAN -> when {
+                Character.UnicodeScript.HIRAGANA in scripts || Character.UnicodeScript.KATAKANA in scripts -> TranslateLanguage.JAPANESE
+                Character.UnicodeScript.HANGUL in scripts -> TranslateLanguage.KOREAN
+                configuredSource != null && isCjkLanguage(configuredSource) -> configuredSource
+                isCjkLanguage(pageSource) -> pageSource
                 else -> TranslateLanguage.CHINESE
             }
+            Character.UnicodeScript.LATIN -> configuredSource?.takeIf(::isLatinScriptLanguage)
+                ?: pageSource.takeIf(::isLatinScriptLanguage) ?: TranslateLanguage.ENGLISH
+            else -> configuredSource ?: pageSource
         }
-        if (latin > 0) {
-            return if (configuredSource != null && isLatinScriptLanguage(configuredSource)) {
-                configuredSource
-            } else {
-                TranslateLanguage.ENGLISH
-            }
-        }
-        return pageSource
     }
 
     private fun isCjkLanguage(code: String): Boolean =
@@ -184,55 +167,6 @@ class MlKitTranslationInteractor {
         TranslateLanguage.VIETNAMESE,
         TranslateLanguage.TAGALOG,
     )
-
-    private fun detectLanguageFromText(text: String, fallback: String): String {
-        var hangul = 0
-        var kana = 0
-        var han = 0
-        var latin = 0
-        for (char in text) {
-            val code = char.code
-            when {
-                code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F -> hangul++
-                code in 0x3040..0x30FF -> kana++
-                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> han++
-                char.isLetter() -> latin++
-            }
-        }
-        return when {
-            latin >= 2 && latin >= hangul + kana + han -> TranslateLanguage.ENGLISH
-            hangul > 0 && hangul >= han && hangul >= latin -> TranslateLanguage.KOREAN
-            kana > 0 && kana + han >= latin -> TranslateLanguage.JAPANESE
-            han > 0 && han >= latin -> TranslateLanguage.CHINESE
-            latin > 0 -> TranslateLanguage.ENGLISH
-            hangul > 0 -> TranslateLanguage.KOREAN
-            kana > 0 -> TranslateLanguage.JAPANESE
-            han > 0 -> TranslateLanguage.CHINESE
-            else -> fallback
-        }
-    }
-
-    private fun isScriptMismatch(configured: String, text: String): Boolean {
-        var cjk = 0
-        var latin = 0
-        for (char in text) {
-            val code = char.code
-            when {
-                code in 0xAC00..0xD7AF || code in 0x1100..0x11FF || code in 0x3130..0x318F -> cjk++
-                code in 0x3040..0x30FF -> cjk++
-                code in 0x4E00..0x9FFF || code in 0x3400..0x4DBF -> cjk++
-                char.isLetter() -> latin++
-            }
-        }
-        val configuredCjk = configured == TranslateLanguage.JAPANESE ||
-            configured == TranslateLanguage.CHINESE ||
-            configured == TranslateLanguage.KOREAN
-        return when {
-            latin >= 2 && cjk == 0 -> configuredCjk
-            cjk >= 2 && latin == 0 -> !configuredCjk
-            else -> false
-        }
-    }
 
     private fun languageNameToCode(name: String): String {
         val normalized = name.lowercase().trim()

@@ -23,6 +23,8 @@ import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.viewer.ReaderPageImageView
 import com.shinku.reader.ui.reader.viewer.ReaderProgressIndicator
 import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
+import com.shinku.reader.ui.reader.viewer.TranslationProjection
+import com.shinku.reader.ui.reader.viewer.TranslationProjectionPage
 import com.shinku.reader.ui.webview.WebViewActivity
 import com.shinku.reader.util.system.dpToPx
 import eu.kanade.tachiyomi.network.HttpException
@@ -81,6 +83,7 @@ class WebtoonPageHolder(
      * Job for loading the page.
      */
     private var loadJob: Job? = null
+    private var translationProjections = emptyList<TranslationProjectionPage>()
 
     init {
         refreshLayoutParams()
@@ -98,6 +101,7 @@ class WebtoonPageHolder(
      */
     fun bind(page: ReaderPage) {
         this.page = page
+        translationProjections = emptyList()
         frame.currentPage = page
         loadJob?.cancel()
         loadJob = scope.launch { loadPageAndProcessStatus() }
@@ -105,7 +109,7 @@ class WebtoonPageHolder(
     }
 
     fun updateTranslationOverlay(page: com.shinku.reader.ui.reader.model.ReaderPage? = null) {
-        frame.updateTranslationOverlay(page ?: this.page)
+        if (page == null || page === this.page) frame.updateTranslationOverlay(this.page)
     }
 
     private fun refreshLayoutParams() {
@@ -128,6 +132,9 @@ class WebtoonPageHolder(
         loadJob = null
 
         removeErrorLayout()
+        frame.currentPage = null
+        page = null
+        translationProjections = emptyList()
         frame.recycle()
         progressIndicator.setProgress(0)
         progressContainer.isVisible = true
@@ -197,15 +204,22 @@ class WebtoonPageHolder(
     private suspend fun setImage() {
         progressIndicator.setProgress(0)
 
-        val streamFn = page?.stream ?: return
+        val boundPage = page ?: return
+        val streamFn = boundPage.stream ?: return
 
         try {
+            var mappings = listOf(TranslationProjection())
             val (source, isAnimated) = withIOContext {
-                val source = streamFn().use { process(Buffer().readFrom(it)) }
+                val source = streamFn().use { process(Buffer().readFrom(it), boundPage) { mappings = it } }
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
                 Pair(source, isAnimated)
             }
             withUIContext {
+                if (page !== boundPage) {
+                    source.close()
+                    return@withUIContext
+                }
+                translationProjections = mappings.map { TranslationProjectionPage(boundPage, it) }
                 frame.setImage(
                     source,
                     isAnimated,
@@ -217,6 +231,7 @@ class WebtoonPageHolder(
                             (viewer.config.continuousCropBorders && !viewer.isContinuous),
                     ),
                 )
+                frame.updateTranslationOverlays(translationProjections)
                 removeErrorLayout()
             }
         } catch (e: Throwable) {
@@ -227,18 +242,23 @@ class WebtoonPageHolder(
         }
     }
 
-    private fun process(imageSource: BufferedSource): BufferedSource {
+    private fun process(
+        imageSource: BufferedSource,
+        boundPage: ReaderPage,
+        onMapping: (List<TranslationProjection>) -> Unit,
+    ): BufferedSource {
         if (viewer.config.dualPageRotateToFit) {
-            return rotateDualPage(imageSource)
+            return rotateDualPage(imageSource, boundPage, onMapping)
         }
 
         if (viewer.config.dualPageSplit) {
             val isDoublePage = ImageUtil.isWideImage(imageSource)
             if (isDoublePage) {
                 val upperSide = if (viewer.config.dualPageInvert) ImageUtil.Side.LEFT else ImageUtil.Side.RIGHT
+                onMapping(TranslationProjection.stacked(upperSide == ImageUtil.Side.RIGHT))
                 val key = ReaderTransformCache.buildKey(
-                    chapterId = page?.chapter?.chapter?.id,
-                    pageIndex = page?.index ?: -1,
+                    chapterId = boundPage.chapter.chapter.id,
+                    pageIndex = boundPage.index,
                     transformTag = "splitMerge:$upperSide",
                 )
                 viewer.transformCache.get(key)?.let {
@@ -252,13 +272,18 @@ class WebtoonPageHolder(
         return imageSource
     }
 
-    private fun rotateDualPage(imageSource: BufferedSource): BufferedSource {
+    private fun rotateDualPage(
+        imageSource: BufferedSource,
+        boundPage: ReaderPage,
+        onMapping: (List<TranslationProjection>) -> Unit,
+    ): BufferedSource {
         val isDoublePage = ImageUtil.isWideImage(imageSource)
         return if (isDoublePage) {
             val rotation = if (viewer.config.dualPageRotateToFitInvert) -90f else 90f
+            onMapping(listOf(TranslationProjection(turn = if (rotation > 0) 1 else -1)))
             val key = ReaderTransformCache.buildKey(
-                chapterId = page?.chapter?.chapter?.id,
-                pageIndex = page?.index ?: -1,
+                chapterId = boundPage.chapter.chapter.id,
+                pageIndex = boundPage.index,
                 transformTag = "rotate:$rotation",
             )
             viewer.transformCache.get(key)?.let {

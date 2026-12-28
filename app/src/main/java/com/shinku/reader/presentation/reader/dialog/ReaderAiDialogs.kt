@@ -61,6 +61,7 @@ fun ReaderRemoteTranslationDialog(
     onDismissRequest: () -> Unit,
     title: String = stringResource(MR.strings.reader_remote_translation_title),
     canConfirm: Boolean = true,
+    chapterName: String? = null,
     contextControls: @Composable () -> Unit = {},
 ) {
     AlertDialog(
@@ -71,13 +72,19 @@ fun ReaderRemoteTranslationDialog(
                 modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(MR.strings.reader_remote_translation_destination, destination))
+                if (chapterName == null) {
+                    Text(stringResource(MR.strings.reader_remote_translation_destination, destination))
+                } else {
+                    Text(stringResource(MR.strings.reader_remote_chapter_destination, chapterName, destination))
+                }
                 contextControls()
                 Text(prompt, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = canConfirm) { Text(stringResource(MR.strings.reader_remote_translation_send)) }
+            TextButton(onClick = onConfirm, enabled = canConfirm) {
+                Text(stringResource(if (chapterName == null) MR.strings.reader_remote_translation_send else MR.strings.reader_remote_chapter_send))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(MR.strings.action_cancel)) }

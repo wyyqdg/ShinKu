@@ -77,6 +77,8 @@ class TranslationGlossaryTest {
     fun `glossary and provider variants do not overwrite legacy or other saved translations`() {
         val local = translationCacheKey("Japanese", "English", "mlkit", glossary)
         val remote = translationCacheKey("Japanese", "English", "hostA|model1", glossary)
+        assertEquals(remote, translationCacheKey("Japanese", "English", "hostA|model1", glossary, useContext = false))
+        assertNotEquals(remote, translationCacheKey("Japanese", "English", "hostA|model1", glossary, useContext = true))
         val otherModel = translationCacheKey("Japanese", "English", "hostA|model2", glossary)
         val otherProvider = translationCacheKey("Japanese", "English", "hostB|model1", glossary)
         val otherLanguage = translationCacheKey("Korean", "English", "hostA|model1", glossary)
