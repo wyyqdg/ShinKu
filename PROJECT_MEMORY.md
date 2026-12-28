@@ -1,6 +1,19 @@
 # ShinKu project memory
 
-Last updated: 2026-12-21. Latest stable release: `2.8.11` (`162`). Latest preview release: `2.8.10-preview.1` (`160`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-23. Latest stable release: `2.8.12` (`163`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
+
+## Preview 2.8.13-preview.1 published — December 23
+
+- Published [ShinKu 2.8.13-preview.1](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.13-preview.1) (`versionCode = 164`) as a GitHub pre-release from `92d710e4d3` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`); stable `docs/version.json` remains `2.8.12` (`163`).
+- Shipped `#98` inline Suggestions carousel (`MangaSuggestionsSection.kt` + `MangaScreenModel.loadInlineSuggestions`), `#87` Zoom Start "Off" + **Split panels into pages** (`InsertPage` panel subpages + dense `step=1` `PanelDetector` + 4% overlap padding), `#75` reader transform-path `inSampleSize` decoding + JPEG q90 + bitmap recycling + memory-bounded `ReaderTransformCache`, `#95` `ChapterPdfExporter` (Android `PdfDocument` + SAF + title page + cancel cleanup), and `#89`/`#90` honest Discover content filters (`FeedContentFilter`, Safe-Mode presets, Media Type, "No Data", AI-declared tags, live preview) + recency-weighted local recommendations with `"Why"` explanations and computable `FeedSortOrder`.
+- Verified `compileDevReleaseKotlin`, 27/27 targeted JVM unit tests (`ImageUtilSampleSizeTest`, `ReaderTransformCacheTest`, `SplitPanelsLogicTest`, `PanelDetectorTest`, `ChapterPdfExporterTest`, `FeedContentFilterTest`, `PersonalizedSuggestionsTest`), `assembleDevRelease`, and live device checks on `CPH2691` (`#98` Suggestions, `#87` Zoom Start "Off" & *Isekai Yakkyoku* split panels, `#75` meminfo).
+- Closed `#98`, `#75`, `#95`, `#89`, and `#90` with preview release links; commented on `#87` (kept open for reporter preview feedback); closed `#96` (duplicate of `#88`), `#94`, `#92`, `#97`, `#91`, and `#93` as not planned; `#88`, `#72`, and `#61` remain open.
+
+## Stable 2.8.12 published — December 22
+
+- Published [ShinKu 2.8.12](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.12) (`versionCode = 163`) from `1c22fc4e5b` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`).
+- Bundled full-app stability & reliability fixes across 5 batches: Guided View RTL/LTR stepping & row-clustered sorting + `onImageLoadError` recursion crash + `ReaderViewModel.getPageStream` hang + bitmap/decoder recycling + Webtoon overlay scaling + `HttpPageLoader` download deduplication + `ArchivePageLoader` close-race/subfolder collision fixes; Google Drive overwrite guard + `SyncManager` first-sync/non-manga/error fixes + WebDAV gzip decoding; `BackupCreator` deduplication/safe auto-backup pruning + `BackupRestorer` thread safety; `Downloader` chunking fixes + `DownloadCache` invalidation/lock-free read safety; Stats SQLite `getChaptersByIds` chunking + DST streaks + off-main-thread Stats/Source Health; Merged Manga Continue Reading + Smart Category FK guard + Feed tab re-tap fix; per-provider AI credentials/models + `auto` fallback; `ExtensionLoader` `signingInfo` NPE + `ExtensionManager` `ConcurrentHashMap`; AniList/Bangumi tracker fixes; `UpdatesScreenModel` selection sync; `DeadSourceScannerJob` notification cleanup + reactive `FailedUpdatesMigrationScreen` / `DeadSourceScannerScreen`; and `HistoryScreenModel` tracker-binding guard.
+- Verified `compileDevReleaseKotlin`, full JVM test suite (`:domain:testDebugUnitTest`, `:data:testDebugUnitTest`, `:core:common:testDebugUnitTest`, `:app:testDevDebugUnitTest` 206/206 active), ratcheted `spotlessCheck`, and `assembleDevRelease`. Replied on `#87` (kept open for user feedback alongside `#61`, `#72`, and `#75`).
 
 ## Stable 2.8.11 published — December 21
 

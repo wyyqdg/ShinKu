@@ -2,6 +2,8 @@ package com.shinku.reader.ui.reader.viewer.pager
 
 import android.view.View
 import android.view.ViewGroup
+import com.shinku.reader.core.common.util.lang.launchUI
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.ui.reader.model.ChapterTransition
 import com.shinku.reader.ui.reader.model.InsertPage
 import com.shinku.reader.ui.reader.model.ReaderChapter
@@ -12,8 +14,6 @@ import com.shinku.reader.ui.reader.viewer.calculateChapterGap
 import com.shinku.reader.util.system.createReaderThemeContext
 import com.shinku.reader.widget.ViewPagerAdapter
 import kotlinx.coroutines.delay
-import com.shinku.reader.core.common.util.lang.launchUI
-import com.shinku.reader.core.common.util.system.logcat
 
 /**
  * Pager adapter used by this [viewer] to where [ViewerChapters] updates are posted.
@@ -96,7 +96,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             // Insert preprocessed pages into current page list. Pages of the adjacent chapters are split too, and
             // placed by their index, so only this chapter's belong here.
             preprocessed.filter { it.chapter.chapter.id == chapters.currChapter.chapter.id }
-                .sortedByDescending { it.index }
+                .sortedWith(compareByDescending<InsertPage> { it.index }.thenByDescending { it.panelIndex })
                 .forEach { page ->
                     if (lastPage.index == page.index) {
                         insertPageLastPage = page
@@ -222,6 +222,50 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         joinedItems.add(placeAtIndex, newPage to null)
 
         notifyDataSetChanged()
+    }
+
+    fun onPageSplitPanels(currentPage: Any?, newPages: List<InsertPage>) {
+        if (currentPage !is ReaderPage || newPages.isEmpty()) return
+
+        if (currentPage.chapter.chapter.id != currentChapter?.chapter?.id) {
+            val missing = newPages.filter { candidate ->
+                preprocessed.none {
+                    it.chapter.chapter.id == candidate.chapter.chapter.id &&
+                        it.index == candidate.index &&
+                        it.panelIndex == candidate.panelIndex
+                }
+            }
+            if (missing.isNotEmpty()) {
+                preprocessed = preprocessed + missing
+            }
+            return
+        }
+
+        val currentIndex = joinedItems.indexOfFirst { it.first === currentPage }
+        if (currentIndex == -1) return
+
+        if (joinedItems.any { (it.first as? InsertPage)?.parent === currentPage }) {
+            return
+        }
+
+        if (viewer is L2RPagerViewer || viewer is VerticalPagerViewer) {
+            joinedItems.addAll(currentIndex + 1, newPages.map { it to null })
+        } else {
+            joinedItems.addAll(currentIndex, newPages.reversed().map { it to null })
+        }
+
+        notifyDataSetChanged()
+    }
+
+    fun getPanelProgress(page: ReaderPage): Pair<Int, Int>? {
+        if (page is InsertPage && page.panelCount > 1) {
+            return (page.panelIndex + 1) to page.panelCount
+        }
+        val firstSplit = joinedItems.firstOrNull {
+            val item = it.first
+            item is InsertPage && item.parent === page && item.panelCount > 1
+        }?.first as? InsertPage
+        return firstSplit?.let { 1 to it.panelCount }
     }
 
     fun cleanupPageSplit() {

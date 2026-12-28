@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.update
 import uy.kohesive.injekt.Injekt
@@ -107,6 +108,7 @@ class SourceHealthScreenModel(
         combine(extensionFlow, diagnosticFlow) { ext, diag ->
             buildState(ext, diag)
         }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .launchIn(screenModelScope)
     }
 

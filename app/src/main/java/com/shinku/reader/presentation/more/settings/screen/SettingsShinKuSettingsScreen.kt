@@ -58,6 +58,7 @@ import com.shinku.reader.presentation.more.stats.badgeDisplayName
 import com.shinku.reader.ui.browse.migration.dead.DeadSourceScannerScreen
 import com.shinku.reader.ui.browse.migration.failed.FailedUpdatesMigrationScreen
 import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
+import com.shinku.reader.ui.category.SmartCategorizerScreen
 import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
 import com.shinku.reader.ui.notification.WebhookSettingsScreen
 import com.shinku.reader.ui.reader.setting.ReaderBottomButton
@@ -162,7 +163,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_smart_categorizer),
                     subtitle = stringResource(MR.strings.pref_smart_categorizer_summary),
-                    onClick = { SmartCategorizerJob.startNow(context) },
+                    onClick = { navigator.push(SmartCategorizerScreen()) },
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.dead_source_scanner_title),
@@ -591,6 +592,15 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                             testDetail = testDetail,
                             onTestConnection = {
                                 if (testState == AiTestState.TESTING) return@AiConnectionStatusCard
+                                val hasAutoOpenAiFallback =
+                                    aiEngineProvider == "auto" &&
+                                        activeKey.isBlank() &&
+                                        (
+                                            shinkuPreferences.openRouterApiKey().get().isNotBlank() ||
+                                                shinkuPreferences.openAiApiKey().get().isNotBlank() ||
+                                                shinkuPreferences.deepSeekApiKey().get().isNotBlank() ||
+                                                shinkuPreferences.groqApiKey().get().isNotBlank()
+                                            )
                                 when (setupSnapshot.credentialState) {
                                     AiCredentialState.MISSING_BASE_URL -> {
                                         val msg = context.stringResource(MR.strings.shinku_ai_missing_base_url_for_test)
@@ -600,14 +610,16 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                         return@AiConnectionStatusCard
                                     }
                                     AiCredentialState.MISSING_KEY -> {
-                                        val msg = context.stringResource(
-                                            MR.strings.shinku_ai_missing_key_for_test,
-                                            setupSnapshot.providerLabel,
-                                        )
-                                        testState = AiTestState.FAILED
-                                        testDetail = msg
-                                        context.toast(msg)
-                                        return@AiConnectionStatusCard
+                                        if (!hasAutoOpenAiFallback) {
+                                            val msg = context.stringResource(
+                                                MR.strings.shinku_ai_missing_key_for_test,
+                                                setupSnapshot.providerLabel,
+                                            )
+                                            testState = AiTestState.FAILED
+                                            testDetail = msg
+                                            context.toast(msg)
+                                            return@AiConnectionStatusCard
+                                        }
                                     }
                                     AiCredentialState.CONFIGURED, AiCredentialState.OPTIONAL_LOCAL -> Unit
                                 }
@@ -617,7 +629,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                 scope.launch {
                                     try {
                                         val startTime = System.currentTimeMillis()
-                                        if (isOpenAiCompatibleProvider) {
+                                        if (isOpenAiCompatibleProvider || hasAutoOpenAiFallback) {
                                             val result = withIOContext {
                                                 val engine = aiEngineRegistry.getActiveEngine()
                                                 engine.generateText("Respond with 'OK'")
@@ -1021,6 +1033,23 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     preference = readerPreferences.guidedView(),
                     title = stringResource(MR.strings.shinku_guided_view),
                     subtitle = stringResource(MR.strings.shinku_guided_view_summary),
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            readerPreferences.splitPanels().set(false)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.splitPanels(),
+                    title = stringResource(MR.strings.shinku_split_panels),
+                    subtitle = stringResource(MR.strings.shinku_split_panels_summary),
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            readerPreferences.guidedView().set(false)
+                        }
+                        true
+                    },
                 ),
             ),
         )

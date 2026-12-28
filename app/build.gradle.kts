@@ -34,8 +34,8 @@ android {
 
         setProperty("archivesBaseName", "ShinKu")
 
-        versionCode = 162
-        versionName = "2.8.11"
+        versionCode = 165
+        versionName = "2.8.13"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")

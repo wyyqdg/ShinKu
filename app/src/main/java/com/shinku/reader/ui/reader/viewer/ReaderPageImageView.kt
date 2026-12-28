@@ -193,6 +193,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     open fun onPageSelected(forward: Boolean) {
+        currentPanelIndex = -1
         with(pageView as? SubsamplingScaleImageView) {
             if (this == null) return
             if (isReady) {
@@ -207,7 +208,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                         }
 
                         override fun onImageLoadError(e: Exception) {
-                            onImageLoadError(e)
+                            this@ReaderPageImageView.onImageLoadError(e)
                         }
                     },
                 )
@@ -219,6 +220,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val config = config
         if (config != null &&
             config.landscapeZoom &&
+            config.zoomStartPosition != ZoomStartPosition.OFF &&
             config.minimumScaleType == SCALE_TYPE_CENTER_INSIDE &&
             sWidth > sHeight &&
             scale == minScale
@@ -228,6 +230,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                     ZoomStartPosition.LEFT -> if (forward) PointF(0F, 0F) else PointF(sWidth.toFloat(), 0F)
                     ZoomStartPosition.RIGHT -> if (forward) PointF(sWidth.toFloat(), 0F) else PointF(0F, 0F)
                     ZoomStartPosition.CENTER -> center
+                    ZoomStartPosition.OFF -> return@postDelayed
                 }
 
                 val targetScale = height.toFloat() / sHeight.toFloat()
@@ -311,11 +314,12 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     private fun animateToPanel(panel: RectF) {
         val view = pageView as? SubsamplingScaleImageView ?: return
+        if (width <= 0 || height <= 0 || panel.width() <= 0f || panel.height() <= 0f) return
 
         // Calculate scale to fit panel
         val scaleX = width.toFloat() / panel.width()
         val scaleY = height.toFloat() / panel.height()
-        val targetScale = minOf(scaleX, scaleY, view.maxScale)
+        val targetScale = minOf(scaleX, scaleY, view.maxScale).coerceAtLeast(view.minScale)
 
         val targetCenter = PointF(panel.centerX(), panel.centerY())
 
@@ -435,7 +439,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             ZoomStartPosition.LEFT -> setScaleAndCenter(scale, PointF(0F, 0F))
             ZoomStartPosition.RIGHT -> setScaleAndCenter(scale, PointF(sWidth.toFloat(), 0F))
             ZoomStartPosition.CENTER -> setScaleAndCenter(scale, center)
-            null -> {}
+            ZoomStartPosition.OFF, null -> {}
         }
     }
 
@@ -654,6 +658,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         LEFT,
         CENTER,
         RIGHT,
+        OFF,
     }
 
     private fun ensureTranslationOverlay(targetPage: ReaderPage? = null) {
@@ -865,11 +870,20 @@ class TranslationOverlay(context: Context) : View(context) {
                 is com.shinku.reader.ui.reader.viewer.webtoon.WebtoonStripImageView -> {
                     val imgWidth = view.sourceWidth
                     if (imgWidth <= 0) continue
-                    val scale = view.width.toFloat() / imgWidth.toFloat()
-                    left = box.left * scale
-                    top = box.top * scale
-                    right = box.right * scale
-                    bottom = box.bottom * scale
+                    val scaleX = if (block.sourceWidth > 0) {
+                        view.width.toFloat() / block.sourceWidth.toFloat()
+                    } else {
+                        view.width.toFloat() / imgWidth.toFloat()
+                    }
+                    val scaleY = if (block.sourceHeight > 0 && view.height > 0) {
+                        view.height.toFloat() / block.sourceHeight.toFloat()
+                    } else {
+                        scaleX
+                    }
+                    left = box.left * scaleX
+                    top = box.top * scaleY
+                    right = box.right * scaleX
+                    bottom = box.bottom * scaleY
                 }
                 is android.widget.ImageView -> {
                     val drawable = view.drawable ?: continue

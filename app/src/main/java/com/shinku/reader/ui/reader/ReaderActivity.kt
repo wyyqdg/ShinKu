@@ -421,6 +421,8 @@ class ReaderActivity : BaseActivity() {
                 ReaderPageIndicator(
                     currentPage = state.currentPage,
                     totalPages = state.totalPages,
+                    panelIndex = state.currentPanelIndex,
+                    panelCount = state.currentPanelCount,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding(),
@@ -1114,6 +1116,8 @@ class ReaderActivity : BaseActivity() {
     private fun ContentOverlay(state: ReaderViewModel.State) {
         val flashOnPageChange by readerPreferences.flashOnPageChange().collectAsState()
 
+        val blueLightFilterEnabled by readerPreferences.blueLightFilter().collectAsState()
+        val blueLightIntensity by readerPreferences.blueLightFilterIntensity().collectAsState()
         val colorOverlayEnabled by readerPreferences.colorFilter().collectAsState()
         val colorOverlay by readerPreferences.colorFilterValue().collectAsState()
         val colorOverlayMode by readerPreferences.colorFilterMode().collectAsState()
@@ -1132,6 +1136,7 @@ class ReaderActivity : BaseActivity() {
             brightness = state.brightnessOverlayValue,
             color = colorOverlay.takeIf { colorOverlayEnabled },
             colorBlendMode = colorOverlayBlendMode,
+            blueLightIntensity = if (blueLightFilterEnabled) blueLightIntensity else 0,
         )
 
         if (flashOnPageChange) {
@@ -1633,7 +1638,7 @@ class ReaderActivity : BaseActivity() {
      * bottom menu and delegates the change to the presenter.
      */
     @SuppressLint("SetTextI18n")
-    fun onPageSelected(page: ReaderPage, hasExtraPage: Boolean = false) {
+    fun onPageSelected(page: ReaderPage, hasExtraPage: Boolean = false, panelProgress: Pair<Int, Int>? = null) {
         // SY -->
         val currentPageText = if (hasExtraPage) {
             val invertDoublePage = (viewModel.state.value.viewer as? PagerViewer)?.config?.invertDoublePages ?: false
@@ -1644,6 +1649,8 @@ class ReaderActivity : BaseActivity() {
             } else {
                 "${page.number + 1}-${page.number}"
             }
+        } else if (panelProgress != null) {
+            "${page.number} (${panelProgress.first}/${panelProgress.second})"
         } else {
             "${page.number}"
         }
@@ -1652,6 +1659,7 @@ class ReaderActivity : BaseActivity() {
             currentPageText,
             hasExtraPage,
             viewModel.state.value.viewer?.currentChapterProgress(),
+            panelProgress,
         )
         // SY <--
     }

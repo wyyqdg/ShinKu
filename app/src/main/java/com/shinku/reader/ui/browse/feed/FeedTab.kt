@@ -15,6 +15,10 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.core.stack.StackEvent
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.domain.source.interactor.GetRemoteManga
+import com.shinku.reader.domain.source.service.FeedLimits
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.browse.FeedScreen
 import com.shinku.reader.presentation.browse.components.FeedAddDialog
 import com.shinku.reader.presentation.browse.components.FeedAddSearchDialog
@@ -24,21 +28,17 @@ import com.shinku.reader.presentation.browse.components.FeedDeleteConfirmDialog
 import com.shinku.reader.presentation.browse.components.FeedEditCategoryDialog
 import com.shinku.reader.presentation.browse.components.FeedFilterDialog
 import com.shinku.reader.presentation.browse.components.FeedManageCategoriesDialog
+import com.shinku.reader.presentation.category.components.ChangeCategoryDialog
 import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.components.TabContent
-import com.shinku.reader.presentation.category.components.ChangeCategoryDialog
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.ui.browse.source.browse.BrowseSourceScreen
 import com.shinku.reader.ui.browse.source.globalsearch.GlobalSearchScreen
-import com.shinku.reader.ui.manga.MangaScreen
 import com.shinku.reader.ui.category.CategoryScreen
+import com.shinku.reader.ui.manga.MangaScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import com.shinku.reader.domain.source.interactor.GetRemoteManga
-import com.shinku.reader.domain.source.service.FeedLimits
-import com.shinku.reader.i18n.MR
-import com.shinku.reader.i18n.sy.SYMR
-import com.shinku.reader.presentation.core.i18n.stringResource
 
 @Composable
 fun Screen.feedTab(): TabContent {
@@ -162,13 +162,20 @@ fun Screen.feedTab(): TabContent {
                             currentSourceFilter = screenModel.shinkuPreferences.feedSourceFilter().get(),
                             currentLanguageFilter = screenModel.shinkuPreferences.feedLanguageFilter().get(),
                             currentShowSourceFeeds = screenModel.shinkuPreferences.feedShowSourceFeeds().get(),
+                            currentContentFilter = screenModel.currentContentFilter(),
+                            loadedTitles = state.loadedTitles(),
                             customFeeds = state.items,
                             enabledLanguages = screenModel.sourcePreferences.enabledLanguages().get(),
                             onDismiss = screenModel::dismissDialog,
-                            onApply = { sourceFilter, languageFilter, showSourceFeeds ->
+                            onApply = { sourceFilter, languageFilter, showSourceFeeds, contentFilter ->
                                 screenModel.shinkuPreferences.feedSourceFilter().set(sourceFilter)
                                 screenModel.shinkuPreferences.feedLanguageFilter().set(languageFilter)
                                 screenModel.shinkuPreferences.feedShowSourceFeeds().set(showSourceFeeds)
+                                screenModel.shinkuPreferences.feedSafeMode().set(contentFilter.safeMode.prefValue)
+                                screenModel.shinkuPreferences.feedMediaTypeFilter().set(contentFilter.mediaType.prefValue)
+                                screenModel.shinkuPreferences.feedIncludeNoData().set(contentFilter.includeNoData)
+                                screenModel.shinkuPreferences.feedHideAiDeclared().set(contentFilter.hideAiDeclared)
+                                screenModel.shinkuPreferences.feedSortOrder().set(contentFilter.sortOrder.prefValue)
                                 screenModel.dismissDialog()
                                 screenModel.init(force = true)
                             },

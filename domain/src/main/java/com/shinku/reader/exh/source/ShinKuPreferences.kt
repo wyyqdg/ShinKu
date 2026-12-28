@@ -216,6 +216,10 @@ class ShinKuPreferences(
         return listOfNotNull(legacyCustomAiProvider())
     }
 
+    fun customAiApiKey() = preferenceStore.getString("pref_custom_ai_api_key", "")
+
+    fun customAiModel() = preferenceStore.getString("pref_custom_ai_model", "auto")
+
     fun translationEngine() = preferenceStore.getString("pref_translation_engine", "auto")
 
     fun translationConsentRequired() = preferenceStore.getBoolean("pref_translation_consent_required", true)
@@ -242,6 +246,18 @@ class ShinKuPreferences(
     )
 
     fun feedShowSourceFeeds() = preferenceStore.getBoolean("pref_feed_show_source_feeds", true)
+
+    fun feedSafeMode() = preferenceStore.getString("pref_feed_safe_mode", "off")
+
+    fun feedMediaTypeFilter() = preferenceStore.getString("pref_feed_media_type", "all")
+
+    fun feedIncludeNoData() = preferenceStore.getBoolean("pref_feed_include_no_data", true)
+
+    fun feedHideAiDeclared() = preferenceStore.getBoolean("pref_feed_hide_ai_declared", false)
+
+    fun feedSortOrder() = preferenceStore.getString("pref_feed_sort_order", "relevance")
+
+    fun feedRecHalfLifeDays() = preferenceStore.getInt("pref_feed_rec_half_life_days", 30)
 
     fun showHeroJumpBack() = preferenceStore.getBoolean("pref_show_hero_jump_back", true)
 
@@ -310,6 +326,7 @@ class ShinKuPreferences(
                 deepSeekApiKey().get().isNotBlank() ||
                 groqApiKey().get().isNotBlank() ||
                 openAiApiKey().get().isNotBlank() ||
+                customAiApiKey().get().isNotBlank() ||
                 customAiProviders().get().any { it.baseUrl.isNotBlank() }
         }
     }

@@ -1,5 +1,32 @@
 # ShinKu Changelog
 
+## 2.8.13 (2026-12-28)
+
+> **Merry Christmas & Happy Holidays!** Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience, feedback, and continued support!
+
+- **AI-Assisted Custom Categories (#100).** Upgraded **Smart Categorizer** (available under **Settings → ShinKu** and in the **Categories** toolbar) with a new **AI Custom** mode that sorts library titles into your own custom categories. Includes a consent preview before sending data, per-title approval checkboxes, Add/Replace apply modes, and one-tap Undo — alongside the existing local **Status** organizer.
+- **Blue Light Filter (#99).** Added a dedicated **Blue light filter** toggle with an adjustable intensity slider under **Reader Settings → Color Filter** for more comfortable night reading.
+- **Split Panels Reader Mode & Zoom Start "Off" (#87).** Added **Zoom start position → Off** and **Split panels into pages** in Pager reader settings, along with a `page / total · panel/N` subpage indicator, tighter crop margins to prevent neighboring panels from bleeding in, and improved detection for side-by-side panels bridged by speech bubbles.
+- **Inline Suggestions, PDF Export & Discover Filters (#98, #95, #89, #90).** Promotes everything from `2.8.13-preview.1` to stable: an inline **Suggestions** carousel on Manga Details, **Export PDF** for downloaded chapters via Android's file picker (SAF), and clearer Discover content filters with explainable local recommendations.
+- **Komga Tracker, Repository Errors & Reader Performance (#102, #101, #75).** Fixed Komga tracker series matching and read-progress sync, replaced misleading "Invalid extension store URL" errors with a clear message when a repository's `repo.json` is unreachable or missing, and lowered reader memory usage for split/merged pages.
+- **General Reliability & Upstream Fixes.** Fixed predictive back animations on ColorOS 17 / Android 17 devices, matched WebView device hints to custom desktop/tablet user agents, reduced unnecessary spinner redraws, switched reading-time and app-lock timers to monotonic clocks so device clock changes cannot skew them, cleared removed reading dates on MyAnimeList refreshes, and improved local EPUB date parsing.
+
+## 2.8.13-preview.1 (2026-12-23)
+
+- **Inline Suggestions on Manga Details (#98).** Added a horizontal **Suggestions** carousel and **See Recommendations** button directly on the Manga Details screen, powered by source-native, AniList, and MyAnimeList recommenders without requiring AI configuration.
+- **Split Panels reader mode & Zoom Start "Off" (#87).** Added an **Off** option to **Zoom start position** and a **Split panels into pages** toggle in Pager reader settings that crops bordered panels into scrollable subpages using dense pixel-array detection without unwanted zooming.
+- **Reader page transform optimizations (#75).** Added bounded `inSampleSize` decoding, standardized JPEG q90 re-encoding, ensured merged and transformed bitmaps are recycled, and added a memory-bounded `ReaderTransformCache` across Pager and Webtoon viewers.
+- **Export chapter to PDF (#95).** Added **Export PDF** for downloaded chapters using Android `PdfDocument` and Storage Access Framework (SAF), featuring a title page, single-bitmap memory bounds, cancellable progress with partial-file cleanup, and a non-backup notice.
+- **Honest Discover content filters & explainable local recommendations (#89, #90).** Added Safe-Mode presets, declared Media Type filters, explicit "No Data" handling, AI-declared tag filtering with live coverage previews, recency-weighted local recommendation scoring with `"Why"` section subtitles, and computable local sort orders.
+
+## 2.8.12 (2026-12-22)
+
+- **Guided View and reader stability.** Fixed Right-to-Left and Left-to-Right panel stepping and reading-order sorting, first/last-page panel navigation, `navigateToPan` conflicts, cached-page panel resets, TimSort panel-comparator crashes, `onImageLoadError` recursion crashes, `HttpPageLoader` duplicate page downloads, and `ArchivePageLoader` close races and subfolder collisions.
+- **Translation and OCR reliability.** Fixed permanent hangs on uncached online pages in `getPageStream`, recycled `ImageDecoder` and full-resolution bitmaps across all OCR and translation flows, and aligned Webtoon translation overlays on downsampled strips.
+- **Cloud sync and backups.** Guarded Google Drive sync against overwriting remote backups on read/decode errors, fixed `SyncManager` first-sync remote restore, non-manga-only syncs, and failure notifications, added WebDAV gzipped backup decoding, deduplicated merged manga in `BackupCreator`, delayed old auto-backup pruning until validation passes, and made `BackupRestorer` progress and error logging thread-safe.
+- **Downloads and updates.** Fixed chunked downloader source headers, HTTP 206 validation, off-by-one byte handling, stream cleanup, and `.tmp` cleanup before single-threaded fallback; fixed `DownloadCache.invalidateCache()` rescan suppression and lock-free read safety; and synchronized `UpdatesScreenModel` selection state.
+- **Stats, library, AI, trackers, and extensions.** Chunked large chapter-ID queries to prevent SQLite crashes in Reading Journey/Stats, fixed DST reading streaks, moved Stats and Source Health aggregation off the main thread, fixed Merged Manga Continue Reading and Smart Category category-edit rollbacks, fixed Feed category re-tap wipes, split per-provider AI credentials and models with `auto` fallback, fixed `ExtensionLoader` `signingInfo` NPE and `ExtensionManager` icon map thread safety, fixed AniList and Bangumi tracker interceptors, made Failed Updates and Dead Source Migration screens reactive, and fixed History tracker binding before category confirmation.
+
 ## 2.8.11 (2026-12-21)
 
 - **Reader decode and memory optimizations (#75).** Consolidated `TachiyomiImageDecoder` header checks into a single peek, added a single-strip AVIF/JXL fast path with safe bitmap cleanup, bound `ArchivePageLoader` coroutines to loader lifecycle without duplicate byte copies, and capped preload depth on low-RAM devices.

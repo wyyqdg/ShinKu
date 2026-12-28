@@ -20,6 +20,7 @@ import com.shinku.reader.ui.reader.model.ReaderItem
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
 import com.shinku.reader.ui.reader.model.samePage
+import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import kotlinx.coroutines.MainScope
@@ -36,6 +37,8 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     val downloadManager: DownloadManager by injectLazy()
 
     val scope = MainScope()
+
+    val transformCache = ReaderTransformCache()
 
     /**
      * View pager used by this viewer. It's abstract to implement L2R, R2L and vertical pagers on
@@ -143,6 +146,12 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             }
         }
 
+        config.splitPanelsChangedListener = { enabled ->
+            if (!enabled) {
+                cleanupPageSplit()
+            }
+        }
+
         config.reloadChapterListener = {
             activity.reloadChapters(it)
         }
@@ -160,6 +169,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        transformCache.clear()
         pager.clearOnPageChangeListeners()
         pager.adapter = null
     }
@@ -268,7 +278,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     private fun onReaderPageSelected(page: ReaderPage, allowPreload: Boolean, forward: Boolean, hasExtraPage: Boolean) {
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
-        activity.onPageSelected(page, hasExtraPage)
+        activity.onPageSelected(page, hasExtraPage, adapter.getPanelProgress(page))
 
         // Notify holder of page change
         getPageHolder(page)?.onPageSelected(forward)
@@ -377,10 +387,21 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             }
     }
 
+    protected fun tryMoveNextPanel(): Boolean {
+        val holder = (currentPage as? ReaderPage)?.let(::getPageHolder) ?: return false
+        return activity.viewModel.readerPreferences.guidedView().get() && holder.moveToNextPanel()
+    }
+
+    protected fun tryMovePreviousPanel(): Boolean {
+        val holder = (currentPage as? ReaderPage)?.let(::getPageHolder) ?: return false
+        return activity.viewModel.readerPreferences.guidedView().get() && holder.moveToPreviousPanel()
+    }
+
     /**
      * Moves to the next page.
      */
     open fun moveToNext() {
+        if (tryMoveNextPanel()) return
         moveRight()
     }
 
@@ -388,6 +409,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      * Moves to the previous page.
      */
     open fun moveToPrevious() {
+        if (tryMovePreviousPanel()) return
         moveLeft()
     }
 
@@ -397,14 +419,10 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     protected open fun moveRight() {
         if (pager.currentItem != adapter.count - 1) {
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
-            if (holder != null) {
-                if (activity.viewModel.readerPreferences.guidedView().get() && holder.moveToNextPanel()) {
-                    return
-                }
-                if (config.navigateToPan && holder.canPanRight()) {
-                    holder.panRight()
-                    return
-                }
+            val isGuidedView = activity.viewModel.readerPreferences.guidedView().get()
+            if (holder != null && !isGuidedView && config.navigateToPan && holder.canPanRight()) {
+                holder.panRight()
+                return
             }
             pager.setCurrentItem(pager.currentItem + 1, config.usePageTransitions)
         }
@@ -416,14 +434,10 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     protected open fun moveLeft() {
         if (pager.currentItem != 0) {
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
-            if (holder != null) {
-                if (activity.viewModel.readerPreferences.guidedView().get() && holder.moveToPreviousPanel()) {
-                    return
-                }
-                if (config.navigateToPan && holder.canPanLeft()) {
-                    holder.panLeft()
-                    return
-                }
+            val isGuidedView = activity.viewModel.readerPreferences.guidedView().get()
+            if (holder != null && !isGuidedView && config.navigateToPan && holder.canPanLeft()) {
+                holder.panLeft()
+                return
             }
             pager.setCurrentItem(pager.currentItem - 1, config.usePageTransitions)
         }
@@ -521,6 +535,19 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         activity.runOnUiThread {
             // Need to insert on UI thread else images will go blank
             adapter.onPageSplit(currentPage, newPage)
+        }
+    }
+
+    fun onPageSplitPanels(currentPage: ReaderPage, newPages: List<InsertPage>) {
+        activity.runOnUiThread {
+            adapter.onPageSplitPanels(currentPage, newPages)
+            if (adapter.joinedItems.getOrNull(pager.currentItem)?.first === currentPage) {
+                activity.onPageSelected(
+                    currentPage,
+                    hasExtraPage = false,
+                    panelProgress = adapter.getPanelProgress(currentPage),
+                )
+            }
         }
     }
 

@@ -2,12 +2,12 @@ package com.shinku.reader.ui.reader.setting
 
 import android.os.Build
 import androidx.compose.ui.graphics.BlendMode
-import dev.icerock.moko.resources.StringResource
-import com.shinku.reader.ui.reader.viewer.pager.PagerConfig
 import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.core.common.preference.getEnum
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.ui.reader.viewer.pager.PagerConfig
+import dev.icerock.moko.resources.StringResource
 
 class ReaderPreferences(
     private val preferenceStore: PreferenceStore,
@@ -74,6 +74,8 @@ class ReaderPreferences(
 
     fun guidedView() = preferenceStore.getBoolean("guided_view", false)
 
+    fun splitPanels() = preferenceStore.getBoolean("split_panels", false)
+
     fun cropBordersWebtoon() = preferenceStore.getBoolean("crop_borders_webtoon", false)
 
     fun webtoonSidePadding() = preferenceStore.getInt("webtoon_side_padding", WEBTOON_PADDING_MIN)
@@ -117,6 +119,10 @@ class ReaderPreferences(
     fun customBrightness() = preferenceStore.getBoolean("pref_custom_brightness_key", false)
 
     fun customBrightnessValue() = preferenceStore.getInt("custom_brightness_value", 0)
+
+    fun blueLightFilter() = preferenceStore.getBoolean("pref_blue_light_filter", false)
+
+    fun blueLightFilterIntensity() = preferenceStore.getInt("pref_blue_light_filter_intensity", 35)
 
     fun colorFilter() = preferenceStore.getBoolean("pref_color_filter_key", false)
 
@@ -254,6 +260,7 @@ class ReaderPreferences(
             MR.strings.zoom_start_left,
             MR.strings.zoom_start_right,
             MR.strings.zoom_start_center,
+            MR.strings.off,
         )
 
         val ColorFilterMode = buildList {

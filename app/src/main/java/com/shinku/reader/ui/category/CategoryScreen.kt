@@ -1,31 +1,31 @@
 package com.shinku.reader.ui.category
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.util.fastMap
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.category.CategoryScreen
 import com.shinku.reader.presentation.category.components.CategoryCreateDialog
 import com.shinku.reader.presentation.category.components.CategoryDeleteDialog
 import com.shinku.reader.presentation.category.components.CategoryRenameDialog
-import com.shinku.reader.presentation.util.Screen
-import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.i18n.stringResource
+import com.shinku.reader.presentation.core.screens.LoadingScreen
+import com.shinku.reader.presentation.util.Screen
 import com.shinku.reader.util.system.toast
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collectLatest
-import com.shinku.reader.presentation.core.screens.LoadingScreen
 
 class CategoryScreen : Screen() {
 
@@ -52,6 +52,7 @@ class CategoryScreen : Screen() {
             onChangeOrder = screenModel::changeOrder,
             navigateUp = navigator::pop,
             onClickSetParent = { screenModel.showDialog(CategoryDialog.SetParent(it)) },
+            onClickSmartCategorizer = { navigator.push(SmartCategorizerScreen()) },
         )
 
         when (val dialog = successState.dialog) {

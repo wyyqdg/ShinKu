@@ -93,13 +93,16 @@ class OpenAiCompatibleEngine(
             }
             provider == "custom" -> {
                 val customUrl = shinkuPreferences.openAiBaseUrl().get().trim()
-                    .ifBlank { ShinKuPreferences.DEFAULT_OPENAI_BASE_URL }
-                val modelPref = shinkuPreferences.openAiModel().get()
+                val customModel = shinkuPreferences.customAiModel().get().trim()
+                    .takeUnless { it.isBlank() || it.equals("auto", ignoreCase = true) }
+                    ?: shinkuPreferences.openAiModel().get()
+                val customKey = shinkuPreferences.customAiApiKey().get().trim()
+                    .ifBlank { shinkuPreferences.openAiApiKey().get().trim() }
                 ResolvedConfig(
                     provider = "custom",
                     baseUrl = customUrl.removeSuffix("/"),
-                    apiKey = shinkuPreferences.openAiApiKey().get().trim(),
-                    model = modelPref.trim().ifBlank { resolveModel(modelPref, "custom") },
+                    apiKey = customKey,
+                    model = customModel.trim().ifBlank { resolveModel(customModel, "custom") },
                     isOpenRouter = customUrl.contains("openrouter.ai", ignoreCase = true),
                 )
             }
@@ -116,15 +119,61 @@ class OpenAiCompatibleEngine(
                 )
             }
             else -> {
-                // Default fallback to OpenRouter config
-                val modelPref = shinkuPreferences.openRouterModel().get()
-                ResolvedConfig(
-                    provider = "openrouter",
-                    baseUrl = "https://openrouter.ai/api/v1",
-                    apiKey = shinkuPreferences.openRouterApiKey().get().trim(),
-                    model = resolveModel(modelPref, "openrouter"),
-                    isOpenRouter = true,
-                )
+                // Automatic mode: OpenRouter -> OpenAI -> DeepSeek -> Groq
+                val openRouterKey = shinkuPreferences.openRouterApiKey().get().trim()
+                val openAiKey = shinkuPreferences.openAiApiKey().get().trim()
+                val deepSeekKey = shinkuPreferences.deepSeekApiKey().get().trim()
+                val groqKey = shinkuPreferences.groqApiKey().get().trim()
+                when {
+                    openRouterKey.isNotBlank() -> ResolvedConfig(
+                        provider = "openrouter",
+                        baseUrl = "https://openrouter.ai/api/v1",
+                        apiKey = openRouterKey,
+                        model = resolveModel(shinkuPreferences.openRouterModel().get(), "openrouter"),
+                        isOpenRouter = true,
+                    )
+                    openAiKey.isNotBlank() -> ResolvedConfig(
+                        provider = "openai",
+                        baseUrl = "https://api.openai.com/v1",
+                        apiKey = openAiKey,
+                        model = resolveModel(shinkuPreferences.openAiModel().get(), "openai"),
+                        isOpenRouter = false,
+                    )
+                    deepSeekKey.isNotBlank() -> ResolvedConfig(
+                        provider = "deepseek",
+                        baseUrl = "https://api.deepseek.com/v1",
+                        apiKey = deepSeekKey,
+                        model = resolveModel(shinkuPreferences.deepSeekModel().get(), "deepseek"),
+                        isOpenRouter = false,
+                    )
+                    groqKey.isNotBlank() -> ResolvedConfig(
+                        provider = "groq",
+                        baseUrl = "https://api.groq.com/openai/v1",
+                        apiKey = groqKey,
+                        model = resolveModel(shinkuPreferences.groqModel().get(), "groq"),
+                        isOpenRouter = false,
+                    )
+                    else -> shinkuPreferences.customAiProviders().get()
+                        .firstOrNull { it.baseUrl.isNotBlank() }
+                        ?.let { profile ->
+                            ResolvedConfig(
+                                provider = profile.providerKey,
+                                baseUrl = profile.baseUrl.trim().removeSuffix("/"),
+                                apiKey = profile.apiKey.trim(),
+                                model = profile.model.trim().ifBlank {
+                                    resolveModel(profile.model, "custom")
+                                },
+                                isOpenRouter = profile.baseUrl.contains("openrouter.ai", ignoreCase = true),
+                            )
+                        }
+                        ?: ResolvedConfig(
+                            provider = "openrouter",
+                            baseUrl = "https://openrouter.ai/api/v1",
+                            apiKey = "",
+                            model = resolveModel(shinkuPreferences.openRouterModel().get(), "openrouter"),
+                            isOpenRouter = true,
+                        )
+                }
             }
         }
     }

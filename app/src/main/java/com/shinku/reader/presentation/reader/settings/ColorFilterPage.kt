@@ -10,8 +10,6 @@ import androidx.core.graphics.alpha
 import androidx.core.graphics.blue
 import androidx.core.graphics.green
 import androidx.core.graphics.red
-import com.shinku.reader.ui.reader.setting.ReaderPreferences.Companion.ColorFilterMode
-import com.shinku.reader.ui.reader.setting.ReaderSettingsScreenModel
 import com.shinku.reader.core.common.preference.getAndSet
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.CheckboxItem
@@ -19,6 +17,8 @@ import com.shinku.reader.presentation.core.components.SettingsChipRow
 import com.shinku.reader.presentation.core.components.SliderItem
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.util.collectAsState
+import com.shinku.reader.ui.reader.setting.ReaderPreferences.Companion.ColorFilterMode
+import com.shinku.reader.ui.reader.setting.ReaderSettingsScreenModel
 
 @Composable
 internal fun ColumnScope.ColorFilterPage(screenModel: ReaderSettingsScreenModel) {
@@ -42,6 +42,23 @@ internal fun ColumnScope.ColorFilterPage(screenModel: ReaderSettingsScreenModel)
             steps = 0,
             label = stringResource(MR.strings.pref_custom_brightness),
             onChange = { screenModel.preferences.customBrightnessValue().set(it) },
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+    }
+
+    val blueLightFilter by screenModel.preferences.blueLightFilter().collectAsState()
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_blue_light_filter),
+        pref = screenModel.preferences.blueLightFilter(),
+    )
+    if (blueLightFilter) {
+        val blueLightIntensity by screenModel.preferences.blueLightFilterIntensity().collectAsState()
+        SliderItem(
+            value = blueLightIntensity,
+            valueRange = 10..80,
+            steps = 0,
+            label = stringResource(MR.strings.pref_blue_light_filter_intensity),
+            onChange = { screenModel.preferences.blueLightFilterIntensity().set(it) },
             pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         )
     }
