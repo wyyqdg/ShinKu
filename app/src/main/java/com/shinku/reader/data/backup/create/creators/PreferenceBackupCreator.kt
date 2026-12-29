@@ -1,5 +1,7 @@
 package com.shinku.reader.data.backup.create.creators
 
+import com.shinku.reader.core.common.preference.Preference
+import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.data.backup.models.BackupPreference
 import com.shinku.reader.data.backup.models.BackupSourcePreferences
 import com.shinku.reader.data.backup.models.BooleanPreferenceValue
@@ -8,12 +10,11 @@ import com.shinku.reader.data.backup.models.IntPreferenceValue
 import com.shinku.reader.data.backup.models.LongPreferenceValue
 import com.shinku.reader.data.backup.models.StringPreferenceValue
 import com.shinku.reader.data.backup.models.StringSetPreferenceValue
+import com.shinku.reader.domain.source.service.SourceManager
+import com.shinku.reader.exh.source.ShinKuPreferences
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.preferenceKey
 import eu.kanade.tachiyomi.source.sourcePreferences
-import com.shinku.reader.core.common.preference.Preference
-import com.shinku.reader.core.common.preference.PreferenceStore
-import com.shinku.reader.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -68,7 +69,8 @@ class PreferenceBackupCreator(
 
     companion object {
         fun isCredential(key: String): Boolean {
-            return key.contains("api_key", ignoreCase = true) ||
+            return key == ShinKuPreferences.CUSTOM_PROVIDERS_KEY ||
+                key.contains("api_key", ignoreCase = true) ||
                 key.contains("apikey", ignoreCase = true) ||
                 key.contains("secret", ignoreCase = true) ||
                 key.contains("password", ignoreCase = true) ||

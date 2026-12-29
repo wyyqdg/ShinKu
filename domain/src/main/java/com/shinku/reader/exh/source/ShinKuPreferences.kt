@@ -146,7 +146,7 @@ class ShinKuPreferences(
         val legacyUrl = openAiBaseUrl().get().trim()
         val legacyKey = openAiApiKey().get().trim()
         val legacyModel = openAiModel().get().trim()
-        val hasLegacyCustomUrl = legacyUrl.isNotBlank() && legacyUrl != DEFAULT_OPENAI_BASE_URL
+        val hasLegacyCustomUrl = legacyUrl.isNotBlank() && legacyUrl.trimEnd('/') != DEFAULT_OPENAI_BASE_URL
         if (!customSelected && !hasLegacyCustomUrl) return null
         return CustomAiProvider(
             id = LEGACY_CUSTOM_PROVIDER_ID,
@@ -169,7 +169,7 @@ class ShinKuPreferences(
         val legacy = legacyCustomAiProvider()
 
         if (!hasIndependentProfiles && customAiProviders().get().isEmpty() && legacy != null) {
-            val customOwnsLegacyKey = isCustomProviderKey(selected)
+            val customOwnsLegacyKey = selected !in setOf("openai", "groq", "deepseek")
             val profile = if (customOwnsLegacyKey) {
                 legacy.copy(
                     apiKey = legacyKey,
@@ -181,7 +181,7 @@ class ShinKuPreferences(
             customAiProviders().set(listOf(profile))
             openAiBaseUrl().delete()
             if (customOwnsLegacyKey) {
-                aiEngineProvider().set(profile.providerKey)
+                if (isCustomProviderKey(selected)) aiEngineProvider().set(profile.providerKey)
                 clearLegacyOpenAiCredentials()
             }
         }
@@ -364,7 +364,7 @@ class ShinKuPreferences(
         provider == "custom" || provider.startsWith(CustomAiProvider.PROVIDER_PREFIX)
 
     companion object {
-        private const val CUSTOM_PROVIDERS_KEY = "pref_custom_ai_providers"
+        const val CUSTOM_PROVIDERS_KEY = "pref_custom_ai_providers"
         private const val LEGACY_CUSTOM_PROVIDER_ID = "legacy"
         const val DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
     }

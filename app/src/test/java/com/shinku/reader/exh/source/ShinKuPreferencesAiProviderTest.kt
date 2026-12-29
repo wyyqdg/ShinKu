@@ -2,16 +2,47 @@ package com.shinku.reader.exh.source
 
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.data.backup.create.creators.PreferenceBackupCreator
 import com.shinku.reader.domain.ai.CustomAiProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ShinKuPreferencesAiProviderTest {
+
+    @Test
+    fun `backup and restore exclude serialized custom provider credentials`() {
+        val preferences = ShinKuPreferences(MutablePreferenceStore())
+        assertTrue(PreferenceBackupCreator.isCredential(preferences.customAiProviders().key()))
+        assertFalse(PreferenceBackupCreator.isCredential(preferences.translationTargetLanguage().key()))
+    }
+
+    @Test
+    fun `legacy automatic selection never sends a custom credential to OpenAI`() {
+        for (provider in listOf("auto", "cloud", "gemini", "openrouter")) {
+            val preferences = ShinKuPreferences(MutablePreferenceStore())
+            preferences.aiEngineProvider().set(provider)
+            preferences.openAiBaseUrl().set("https://custom.example/v1")
+            preferences.openAiApiKey().set("legacy-custom-key")
+            preferences.openAiModel().set("legacy-model")
+
+            preferences.migrateLegacyAiProviderSettings()
+            preferences.migrateLegacyAiProviderSettings()
+
+            val profile = preferences.customAiProviders().get().single()
+            assertEquals("legacy-custom-key", profile.apiKey)
+            assertEquals("legacy-model", profile.model)
+            assertEquals("https://custom.example/v1", profile.baseUrl)
+            assertEquals(provider, preferences.aiEngineProvider().get())
+            assertTrue(preferences.openAiApiKey().get().isEmpty())
+            assertEquals("auto", preferences.openAiModel().get())
+        }
+    }
 
     @Test
     fun `provider credentials and models are stored separately`() {
