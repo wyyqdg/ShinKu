@@ -163,8 +163,11 @@ class ExtensionsScreenModel(
         if (!extension.canBatchInstall() || batchJob?.isActive == true) return
         mutableState.update {
             val packageName = extension.installPackageName
-            val selected = if (packageName in it.selected) it.selected - packageName
-            else it.selected + (packageName to extension)
+            val selected = if (packageName in it.selected) {
+                it.selected - packageName
+            } else {
+                it.selected + (packageName to extension)
+            }
             it.copy(isSelecting = true, selected = selected, batchSummary = null)
         }
     }
