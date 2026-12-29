@@ -2,10 +2,10 @@ package com.shinku.reader.data.updater
 
 import android.content.Context
 import com.shinku.reader.BuildConfig
-import com.shinku.reader.util.system.isPreviewBuildType
-import com.shinku.reader.exh.syDebugVersion
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.domain.release.interactor.GetApplicationRelease
+import com.shinku.reader.exh.syDebugVersion
+import com.shinku.reader.util.system.isPreviewBuildType
 import uy.kohesive.injekt.injectLazy
 
 class AppUpdateChecker {
@@ -44,12 +44,4 @@ class AppUpdateChecker {
     }
 }
 
-val GITHUB_REPO: String by lazy {
-    // SY -->
-    if (isPreviewBuildType) {
-        "Harrys-HQ/ShinKu"
-    } else {
-        "Harrys-HQ/ShinKu"
-    }
-    // SY <--
-}
+const val GITHUB_REPO = "wyyqdg/ShinKu"
