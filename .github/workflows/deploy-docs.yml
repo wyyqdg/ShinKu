@@ -48,6 +48,7 @@ jobs:
         run: |
           cd docs
           npm run build
+          cp version.json .vitepress/dist/version.json
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

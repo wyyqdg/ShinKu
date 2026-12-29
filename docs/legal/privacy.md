@@ -29,7 +29,7 @@ ShinKu only connects to external servers when explicitly requested by you:
 2. **AI Translation & Vibe Search (Optional):**
    If you configure Google Gemini API for live page translation or Vibe Search, textual queries or image panels are sent directly from your device to the Google Gemini endpoint using your own personal API key. ShinKu maintainers have no access to these requests.
 3. **App Updates:**
-   When checking for updates, ShinKu queries GitHub's public API (`https://api.github.com/repos/Harrys-HQ/ShinKu/releases`) to compare the latest version tag. No personal identifiers are transmitted.
+   When checking for updates, this fork queries GitHub's public API (`https://api.github.com/repos/wyyqdg/ShinKu/releases`) to compare the latest version tag. No personal identifiers are transmitted.
 
 ---
 

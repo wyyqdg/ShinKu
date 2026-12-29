@@ -11,7 +11,7 @@ hero:
   actions:
     - theme: brand
       text: 📥 Download Latest APK
-      link: https://github.com/Harrys-HQ/ShinKu/releases/latest
+      link: https://github.com/wyyqdg/ShinKu/releases/latest
     - theme: alt
       text: 📖 User Guides
       link: /guides/getting-started

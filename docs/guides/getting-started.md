@@ -8,7 +8,7 @@ Welcome to **ShinKu**! This guide walks you through downloading, installing, and
 
 ShinKu is distributed as a direct, standalone APK asset.
 
-1. Go to the [Official GitHub Releases](https://github.com/Harrys-HQ/ShinKu/releases/latest).
+1. Go to the [Chinese fork GitHub Releases](https://github.com/wyyqdg/ShinKu/releases/latest).
 2. Download the latest `devRelease` APK file (e.g., `ShinKu-dev-release-vX.X.X.apk`).
 3. Open your device's **Downloads** folder and tap the downloaded APK.
 4. If prompted with *"Install unknown apps"*, allow your browser or file manager permission to install the APK.

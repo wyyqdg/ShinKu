@@ -35,7 +35,7 @@ export default defineConfig({
       { text: 'Support Us', link: '/about/donate' },
       {
         text: 'Download',
-        link: 'https://github.com/Harrys-HQ/ShinKu/releases'
+        link: 'https://github.com/wyyqdg/ShinKu/releases/latest'
       }
     ],
 
