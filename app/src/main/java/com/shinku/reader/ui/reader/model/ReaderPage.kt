@@ -44,7 +44,17 @@ open class ReaderPage(
 }
 
 enum class PageTranslationStatus {
-    IDLE, WORKING, CACHED, CLOUD, LOCAL, FALLBACK, PARTIAL, NO_TEXT, NEEDS_CONSENT, NOT_CONFIGURED, FAILED,
+    IDLE,
+    WORKING,
+    CACHED,
+    CLOUD,
+    LOCAL,
+    FALLBACK,
+    PARTIAL,
+    NO_TEXT,
+    NEEDS_CONSENT,
+    NOT_CONFIGURED,
+    FAILED,
 }
 
 data class TranslatedBlock(

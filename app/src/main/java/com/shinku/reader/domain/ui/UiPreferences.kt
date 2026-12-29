@@ -1,13 +1,13 @@
 package com.shinku.reader.domain.ui
 
 import android.os.Build
+import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.core.common.preference.getEnum
 import com.shinku.reader.domain.ui.model.AppTheme
 import com.shinku.reader.domain.ui.model.TabletUiMode
 import com.shinku.reader.domain.ui.model.ThemeMode
 import com.shinku.reader.util.system.DeviceUtil
 import com.shinku.reader.util.system.isDynamicColorAvailable
-import com.shinku.reader.core.common.preference.PreferenceStore
-import com.shinku.reader.core.common.preference.getEnum
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale

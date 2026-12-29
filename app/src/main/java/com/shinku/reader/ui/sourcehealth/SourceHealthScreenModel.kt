@@ -184,8 +184,9 @@ class SourceHealthScreenModel(
                         installedExt.versionName,
                     )
                 installedExt != null -> ExtensionDimensionStatus.LOADED to "${installedExt.name} v${installedExt.versionName}"
-                failedExt != null -> ExtensionDimensionStatus.LOAD_FAILED to
-                    (failedExt.detail?.takeIf { it.isNotBlank() } ?: application.extensionLoadFailureReasonLabel(failedExt.reason))
+                failedExt != null ->
+                    ExtensionDimensionStatus.LOAD_FAILED to
+                        (failedExt.detail?.takeIf { it.isNotBlank() } ?: application.extensionLoadFailureReasonLabel(failedExt.reason))
                 untrustedExt != null ->
                     ExtensionDimensionStatus.UNTRUSTED to application.stringResource(MR.strings.shinku_ext_awaiting_trust)
                 availableExt != null && !isInstalled ->

@@ -298,7 +298,7 @@ class ExtensionsScreenModel(
     data class BatchSummary(val completed: Int, val failed: Int, val cancelled: Int)
 }
 
-internal fun Extension.canBatchInstall(): Boolean = this is Extension.Available || this is Extension.Installed && hasUpdate
+internal fun Extension.canBatchInstall(): Boolean = this is Extension.Available || (this is Extension.Installed && hasUpdate)
 
 typealias ItemGroups = MutableMap<ExtensionUiModel.Header, List<ExtensionUiModel.Item>>
 

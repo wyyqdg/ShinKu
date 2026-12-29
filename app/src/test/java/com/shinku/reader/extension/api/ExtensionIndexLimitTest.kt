@@ -108,10 +108,13 @@ class ExtensionIndexLimitTest {
         assertTrue(empty.extensionEntries { error("No URL") }.isEmpty())
         val item = ExtensionIndexDto.Extension(packageName = "extension.test")
         val indirect = metadata.copy(extensionListUrl = " list.pb ")
-        assertEquals(listOf(item), indirect.extensionEntries { path ->
-            assertEquals("list.pb", path)
-            listOf(item)
-        })
+        assertEquals(
+            listOf(item),
+            indirect.extensionEntries { path ->
+                assertEquals("list.pb", path)
+                listOf(item)
+            },
+        )
         val direct = indirect.copy(extensionList = ExtensionIndexDto.ExtensionList(listOf(item)))
         assertEquals(listOf(item), direct.extensionEntries { error("Do not request a second copy") })
     }

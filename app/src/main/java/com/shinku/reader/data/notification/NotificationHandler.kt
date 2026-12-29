@@ -5,9 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
+import com.shinku.reader.core.common.Constants
 import com.shinku.reader.extension.util.ExtensionInstaller
 import com.shinku.reader.ui.main.MainActivity
-import com.shinku.reader.core.common.Constants
 
 /**
  * Class that manages [PendingIntent] of activity's

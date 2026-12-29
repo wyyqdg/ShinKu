@@ -54,12 +54,12 @@ class StatsScreenModel(
     // SY -->
     private val _allRead = MutableStateFlow(false)
     val allRead = _allRead.asStateFlow()
-    private val _refreshTrigger = MutableStateFlow(0)
+    private val refreshTrigger = MutableStateFlow(0)
     // SY <--
 
     init {
         // SY -->
-        val statsRequests = combine(_allRead, _refreshTrigger) { allRead, _ -> allRead }
+        val statsRequests = combine(_allRead, refreshTrigger) { allRead, _ -> allRead }
         statsRequests.onEach { allRead ->
             if (mutableState.value !is StatsScreenState.Success) {
                 mutableState.update { StatsScreenState.Loading }
@@ -232,7 +232,7 @@ class StatsScreenModel(
         shinkuPreferences.lastDailyCheckInDate().set(
             com.shinku.reader.domain.history.interactor.GetReadingStats.todayDateKey(),
         )
-        _refreshTrigger.update { it + 1 }
+        refreshTrigger.update { it + 1 }
     }
 
     fun getWrappedSummary(context: android.content.Context): String {
