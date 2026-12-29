@@ -1,7 +1,6 @@
 package com.shinku.reader.presentation.browse
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +48,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.shinku.reader.extension.model.Extension
@@ -190,10 +188,12 @@ private fun ExtensionContent(
     val availableLanguages = remember(state.items) {
         state.items.values
             .flatten()
+            .filter { it.extension is Extension.Available }
             .mapNotNull { it.extension.lang }
             .filter { it.isNotBlank() && it != "all" }
             .distinct()
     }
+    val activeLang = selectedLang?.takeIf { availableLanguages.size > 1 && it in availableLanguages }
 
     FastScrollLazyColumn(
         contentPadding = contentPadding + topSmallPaddingValues,
@@ -246,16 +246,16 @@ private fun ExtensionContent(
                         item(key = "ext-lang-all") {
                             ExtensionLanguageChip(
                                 label = stringResource(MR.strings.all),
-                                selected = selectedLang == null,
+                                selected = activeLang == null,
                                 onClick = { selectedLang = null },
                             )
                         }
                         items(availableLanguages, key = { "ext-lang-$it" }) { lang ->
                             ExtensionLanguageChip(
                                 label = LocaleHelper.getSourceDisplayName(lang, context),
-                                selected = selectedLang == lang,
+                                selected = activeLang == lang,
                                 onClick = {
-                                    selectedLang = if (selectedLang == lang) null else lang
+                                    selectedLang = if (activeLang == lang) null else lang
                                 },
                             )
                         }
@@ -265,10 +265,10 @@ private fun ExtensionContent(
         }
 
         state.items.forEach { (header, rawItems) ->
-            val items = if (selectedLang == null) {
+            val items = if (header is ExtensionUiModel.Header.Resource || activeLang == null) {
                 rawItems
             } else {
-                rawItems.filter { it.extension.lang.equals(selectedLang, ignoreCase = true) || it.extension.lang == "all" }
+                rawItems.filter { it.extension.lang.equals(activeLang, ignoreCase = true) || it.extension.lang == "all" }
             }
             if (items.isEmpty()) return@forEach
 
@@ -279,7 +279,7 @@ private fun ExtensionContent(
                 when (header) {
                     is ExtensionUiModel.Header.Resource -> {
                         val action: @Composable RowScope.() -> Unit =
-                            if (header.textRes == MR.strings.ext_updates_pending) {
+                            if (items.any { (it.extension as? Extension.Installed)?.hasUpdate == true }) {
                                 {
                                     Button(onClick = onClickUpdateAll, enabled = !state.isSelecting && !state.batchRunning) {
                                         Text(
@@ -315,9 +315,9 @@ private fun ExtensionContent(
                 contentType = { "item" },
                 key = { item ->
                     when (item.extension) {
-                        is Extension.Untrusted -> "extension-untrusted-${item.hashCode()}"
-                        is Extension.Installed -> "extension-installed-${item.hashCode()}"
-                        is Extension.Available -> "extension-available-${item.hashCode()}"
+                        is Extension.Untrusted -> "extension-untrusted-${item.extension.pkgName}"
+                        is Extension.Installed -> "extension-installed-${item.extension.pkgName}"
+                        is Extension.Available -> "extension-available-${item.extension.pkgName}-${item.extension.lang}"
                     }
                 },
             ) { item ->

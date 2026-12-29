@@ -1,5 +1,8 @@
 package com.shinku.reader.presentation.more.settings.widget
 
+import com.shinku.reader.domain.ai.AiEngineRegistry
+import com.shinku.reader.domain.ai.OpenAiCompatibleEngine
+
 enum class AiTestState {
     UNTESTED,
     TESTING,
@@ -23,6 +26,22 @@ data class AiSetupSnapshot(
     val translationSummary: String,
 )
 
+internal class AiSetupSelection(
+    registry: AiEngineRegistry,
+    selectedProvider: String,
+    geminiKey: String,
+    geminiModel: String,
+) {
+    val compatible = (registry.getActiveEngine() as? OpenAiCompatibleEngine)?.resolveConfig()
+    val provider = compatible?.provider ?: if (selectedProvider == "auto" && geminiKey.isNotBlank()) "cloud" else selectedProvider
+    private val gemini = compatible == null && provider in setOf("auto", "cloud", "gemini")
+    val key = compatible?.apiKey ?: if (gemini) geminiKey else ""
+    val model = compatible?.model ?: if (gemini) geminiModel else "auto"
+    val url = compatible?.baseUrl.orEmpty()
+
+    fun snapshot(translationEngine: String) = AiSetupHelper.buildSnapshot(provider, key, model, url, translationEngine)
+}
+
 object AiSetupHelper {
 
     fun isCustomProvider(provider: String): Boolean =
@@ -31,7 +50,7 @@ object AiSetupHelper {
     fun providerLabel(provider: String): String = when {
         isCustomProvider(provider) -> "Custom (OpenAI-Compatible)"
         provider == "cloud" -> "Google Gemini"
-        provider == "auto" -> "Automatic (Gemini)"
+        provider == "auto" -> "Automatic"
         provider == "openrouter" -> "OpenRouter"
         provider == "deepseek" -> "DeepSeek"
         provider == "groq" -> "Groq"
@@ -132,7 +151,7 @@ object AiSetupHelper {
             AiCredentialState.CONFIGURED -> "Key saved (${maskApiKey(trimmedKey)})"
             AiCredentialState.MISSING_KEY -> "API key not set"
             AiCredentialState.MISSING_BASE_URL -> "Base URL required"
-            AiCredentialState.OPTIONAL_LOCAL -> "Local endpoint (no key set)"
+            AiCredentialState.OPTIONAL_LOCAL -> "Custom endpoint (no key set)"
         }
 
         val modelSummary = trimmedModel
@@ -146,11 +165,11 @@ object AiSetupHelper {
         }
 
         val translationSummary = when (translationEngine) {
-            "mlkit" -> "On-device ML Kit (offline)"
-            "gemini_cloud" -> if (hasCloudCredentials) {
+            "mlkit", "aicore" -> "On-device ML Kit (offline)"
+            "cloud", "gemini_cloud" -> if (hasCloudCredentials) {
                 "Cloud AI (asks before sending)"
             } else {
-                "Cloud selected, credentials missing — falls back to on-device"
+                "Cloud only: configure the selected provider before translating."
             }
 
             else -> if (hasCloudCredentials) {

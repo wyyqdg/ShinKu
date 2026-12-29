@@ -27,29 +27,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.shinku.reader.domain.source.service.SourcePreferences
-import com.shinku.reader.domain.track.service.TrackPreferences
-import com.shinku.reader.presentation.more.settings.Preference
-import com.shinku.reader.presentation.more.settings.widget.BasePreferenceWidget
-import com.shinku.reader.presentation.more.settings.widget.PrefsHorizontalPadding
 import com.shinku.reader.R
-import com.shinku.reader.data.library.LibraryUpdateJob
-import eu.kanade.tachiyomi.source.online.all.MangaDex
-import com.shinku.reader.util.system.openInBrowser
-import com.shinku.reader.util.system.toast
-import com.shinku.reader.exh.md.utils.MdConstants
-import com.shinku.reader.exh.md.utils.MdUtil
-import kotlinx.collections.immutable.toImmutableMap
-import logcat.LogPriority
 import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.library.LibraryUpdateJob
+import com.shinku.reader.domain.source.service.SourcePreferences
+import com.shinku.reader.domain.track.service.TrackPreferences
+import com.shinku.reader.exh.md.utils.MdConstants
+import com.shinku.reader.exh.md.utils.MdUtil
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.util.collectAsState
 import com.shinku.reader.presentation.core.util.secondaryItemAlpha
+import com.shinku.reader.presentation.more.settings.Preference
+import com.shinku.reader.presentation.more.settings.widget.BasePreferenceWidget
+import com.shinku.reader.presentation.more.settings.widget.PrefsHorizontalPadding
+import com.shinku.reader.util.system.openInBrowser
+import com.shinku.reader.util.system.toast
+import eu.kanade.tachiyomi.source.online.all.MangaDex
+import kotlinx.collections.immutable.toImmutableMap
+import logcat.LogPriority
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -105,6 +105,7 @@ object SettingsMangadexScreen : SearchableSettings {
     ): Preference.PreferenceItem.CustomPreference {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
+        val loginTitle = stringResource(MR.strings.login_title, mdex.name)
         val loggedIn by remember { trackPreferences.trackToken(mdex.mdList) }.collectAsState()
         var logoutDialogOpen by remember { mutableStateOf(false) }
         if (logoutDialogOpen) {
@@ -134,10 +135,10 @@ object SettingsMangadexScreen : SearchableSettings {
             )
         }
         return Preference.PreferenceItem.CustomPreference(
-            title = mdex.name + " Login",
+            title = loginTitle,
             content = {
                 BasePreferenceWidget(
-                    title = mdex.name + " Login",
+                    title = loginTitle,
                     widget = {
                         Icon(
                             imageVector = Icons.Outlined.PeopleAlt,

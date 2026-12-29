@@ -1,8 +1,8 @@
 package com.shinku.reader.presentation.more.settings.widget
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,14 +32,16 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -48,11 +51,14 @@ import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.domain.ai.CustomAiProvider
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.i18n.stringResource
-import kotlinx.coroutines.launch
+import com.shinku.reader.presentation.more.settings.Preference
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.UUID
 
+private enum class ProviderAction { EDIT, PICK_MODEL, DELETE }
+
 @Composable
-fun ActiveCustomAiProviderPreferences(
+internal fun activeCustomAiProviderPreferences(
     provider: CustomAiProvider,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -61,111 +67,45 @@ fun ActiveCustomAiProviderPreferences(
     onMoveDown: () -> Unit,
     onDelete: () -> Unit,
     fetchModels: suspend (String, String) -> Result<List<String>>,
-) {
-    var editVisible by remember(provider.id) { mutableStateOf(false) }
-    var pickerVisible by remember(provider.id) { mutableStateOf(false) }
-    var deleteVisible by remember(provider.id) { mutableStateOf(false) }
+): List<Preference.PreferenceItem<out Any, out Any>> {
+    var action by remember(provider.id) { mutableStateOf<ProviderAction?>(null) }
     val fallbackName = stringResource(MR.strings.shinku_ai_provider_short_custom)
-    val modelLabel = provider.model.trim()
-        .takeUnless { it.isBlank() || it.equals("auto", ignoreCase = true) }
-        ?: stringResource(MR.strings.shinku_ai_model_auto)
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        TextPreferenceWidget(
-            title = stringResource(MR.strings.shinku_custom_provider_name),
-            subtitle = provider.name.trim().ifBlank { fallbackName },
-            icon = Icons.Outlined.Edit,
-            onPreferenceClick = { editVisible = true },
-        )
-        TextPreferenceWidget(
-            title = stringResource(MR.strings.shinku_custom_api_base_url),
-            subtitle = provider.baseUrl.ifBlank { "—" },
-            icon = Icons.Outlined.Edit,
-            onPreferenceClick = { editVisible = true },
-        )
-        TextPreferenceWidget(
-            title = stringResource(MR.strings.shinku_custom_api_key),
-            subtitle = stringResource(
-                if (provider.apiKey.isBlank()) MR.strings.secret_not_configured else MR.strings.secret_configured,
-            ),
-            icon = Icons.Outlined.Edit,
-            onPreferenceClick = { editVisible = true },
-        )
-        TextPreferenceWidget(
-            title = stringResource(MR.strings.shinku_custom_model_name),
-            subtitle = modelLabel,
-            icon = Icons.Outlined.Edit,
-            onPreferenceClick = { pickerVisible = true },
-            widget = {
-                TextButton(onClick = { pickerVisible = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(MR.strings.shinku_custom_provider_fetch_models))
-                }
-            },
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onMoveUp, enabled = canMoveUp) {
-                Text(stringResource(MR.strings.shinku_custom_provider_move_up))
-            }
-            TextButton(onClick = onMoveDown, enabled = canMoveDown) {
-                Text(stringResource(MR.strings.shinku_custom_provider_move_down))
-            }
-            TextButton(onClick = { deleteVisible = true }) {
-                Text(
-                    text = stringResource(MR.strings.action_delete),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
+    val name = provider.name.trim().ifBlank { fallbackName }
+    val modelLabel = if (provider.model.trim().equals("auto", ignoreCase = true)) {
+        stringResource(MR.strings.shinku_ai_model_auto_fallback)
+    } else {
+        provider.model.trim().ifBlank { "gpt-4o-mini" }
     }
 
-    if (editVisible) {
-        CustomProviderEditDialog(
+    when (action) {
+        ProviderAction.EDIT -> CustomProviderEditDialog(
             provider = provider,
             fetchModels = fetchModels,
-            onDismiss = { editVisible = false },
+            onDismiss = { action = null },
             onSave = {
                 onUpdate(it)
-                editVisible = false
+                action = null
             },
         )
-    }
-    if (pickerVisible) {
-        CustomModelPickerDialog(
+        ProviderAction.PICK_MODEL -> CustomModelPickerDialog(
             baseUrl = provider.baseUrl,
             apiKey = provider.apiKey,
             initialModel = provider.model,
             fetchModels = fetchModels,
-            onDismiss = { pickerVisible = false },
+            onDismiss = { action = null },
             onSelect = {
                 onUpdate(provider.copy(model = it))
-                pickerVisible = false
+                action = null
             },
         )
-    }
-    if (deleteVisible) {
-        val targetName = provider.name.trim().ifBlank { fallbackName }
-        AlertDialog(
-            onDismissRequest = { deleteVisible = false },
+        ProviderAction.DELETE -> AlertDialog(
+            onDismissRequest = { action = null },
             title = { Text(stringResource(MR.strings.shinku_custom_provider_delete_confirm_title)) },
-            text = {
-                Text(stringResource(MR.strings.shinku_custom_provider_delete_confirm_message, targetName))
-            },
+            text = { Text(stringResource(MR.strings.shinku_custom_provider_delete_confirm_message, name)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        deleteVisible = false
+                        action = null
                         onDelete()
                     },
                 ) {
@@ -173,13 +113,55 @@ fun ActiveCustomAiProviderPreferences(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteVisible = false }) {
+                TextButton(onClick = { action = null }) {
                     Text(stringResource(MR.strings.action_cancel))
                 }
             },
-            properties = DialogProperties(usePlatformDefaultWidth = true),
         )
+        null -> Unit
     }
+
+    fun field(title: String, value: String) = Preference.PreferenceItem.TextPreference(
+        title = title,
+        subtitle = value,
+        icon = Icons.Outlined.Edit,
+        onClick = { action = ProviderAction.EDIT },
+    )
+
+    return listOf(
+        field(stringResource(MR.strings.shinku_custom_provider_name), name),
+        field(stringResource(MR.strings.shinku_custom_api_base_url), provider.baseUrl.toHttpUrlOrNull()?.redact() ?: "—"),
+        field(
+            stringResource(MR.strings.shinku_custom_api_key),
+            stringResource(if (provider.apiKey.isBlank()) MR.strings.secret_not_configured else MR.strings.secret_configured),
+        ),
+        field(stringResource(MR.strings.shinku_custom_model_name), modelLabel),
+        Preference.PreferenceItem.TextPreference(
+            title = stringResource(MR.strings.shinku_custom_provider_fetch_models),
+            icon = Icons.Outlined.Refresh,
+            onClick = { action = ProviderAction.PICK_MODEL },
+        ),
+        Preference.PreferenceItem.CustomPreference(title = "") {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                if (canMoveUp || canMoveDown) {
+                    TextButton(onClick = onMoveUp, enabled = canMoveUp) {
+                        Text(stringResource(MR.strings.shinku_custom_provider_move_up))
+                    }
+                    TextButton(onClick = onMoveDown, enabled = canMoveDown) {
+                        Text(stringResource(MR.strings.shinku_custom_provider_move_down))
+                    }
+                }
+                TextButton(onClick = { action = ProviderAction.DELETE }) {
+                    Text(stringResource(MR.strings.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -300,7 +282,7 @@ private fun CustomProviderEditDialog(
                 TextButton(
                     onClick = {
                         val url = baseUrl.trim()
-                        if (url.isBlank()) {
+                        if (url.toHttpUrlOrNull() == null) {
                             baseUrlError = true
                         } else {
                             onSave(
@@ -352,9 +334,9 @@ private fun CustomModelPickerDialog(
     onSelect: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    var refresh by remember { mutableIntStateOf(0) }
     var selectedModel by remember(initialModel) { mutableStateOf(initialModel) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var hasFetched by remember { mutableStateOf(false) }
     var models by remember { mutableStateOf<List<String>>(emptyList()) }
     var errorText by remember { mutableStateOf<String?>(null) }
@@ -368,88 +350,92 @@ private fun CustomModelPickerDialog(
         }
     }
 
+    LaunchedEffect(baseUrl, apiKey, refresh) {
+        loading = true
+        hasFetched = false
+        errorText = null
+        try {
+            val url = baseUrl.trim()
+            if (url.toHttpUrlOrNull() == null) {
+                errorText = context.stringResource(MR.strings.shinku_custom_provider_fetch_models_first)
+                return@LaunchedEffect
+            }
+            models = fetchModels(url, apiKey.trim()).getOrThrow().map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            hasFetched = true
+            query = ""
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            models = emptyList()
+            val reason = when (val detail = failure.message) {
+                "HTTP 401", "HTTP 403" -> "$detail · " + context.stringResource(MR.strings.shinku_models_access_denied)
+                "HTTP 429" -> "HTTP 429 · " + context.stringResource(MR.strings.shinku_ai_error_rate_limit)
+                "HTTP 404" -> "HTTP 404 · " + context.stringResource(MR.strings.shinku_ai_error_model_not_found_custom)
+                "Base URL is required", "UnknownHostException", "ConnectException", "SocketTimeoutException",
+                "SSLHandshakeException", "SSLException", "NoRouteToHostException", "UnknownServiceException",
+                ->
+                    context.stringResource(MR.strings.shinku_models_check_connection)
+                "SerializationException", "JsonDecodingException", "MissingFieldException", "JsonConvertException" ->
+                    context.stringResource(MR.strings.shinku_models_bad_response)
+                else -> detail?.let { AiSetupHelper.redactSecret(it, apiKey.trim()) } ?: context.stringResource(MR.strings.shinku_unknown_error)
+            }
+            errorText = context.stringResource(MR.strings.shinku_custom_provider_fetch_models_failed, reason)
+        } finally {
+            loading = false
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(MR.strings.shinku_custom_model_name)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = selectedModel,
-                    onValueChange = { selectedModel = it },
-                    label = { Text(stringResource(MR.strings.shinku_custom_model_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FilledTonalButton(
-                    onClick = {
-                        val url = baseUrl.trim()
-                        if (url.isBlank()) {
-                            errorText = context.stringResource(MR.strings.shinku_custom_provider_fetch_models_first)
-                            hasFetched = false
-                        } else {
-                            loading = true
-                            errorText = null
-                            hasFetched = false
-                            scope.launch {
-                                val result = try {
-                                    fetchModels(url, apiKey)
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    Result.failure(e)
-                                }
-                                loading = false
-                                result.fold(
-                                    onSuccess = {
-                                        models = it
-                                        hasFetched = true
-                                        errorText = null
-                                        query = ""
-                                    },
-                                    onFailure = {
-                                        models = emptyList()
-                                        hasFetched = false
-                                        errorText = context.stringResource(
-                                            MR.strings.shinku_custom_provider_fetch_models_failed,
-                                            it.message ?: it::class.simpleName.orEmpty(),
-                                        )
-                                    },
-                                )
-                            }
-                        }
-                    },
-                    enabled = !loading,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    if (loading) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(MR.strings.shinku_custom_provider_fetch_models))
-                }
-                errorText?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    OutlinedTextField(
+                        value = selectedModel,
+                        onValueChange = { selectedModel = it },
+                        label = { Text(stringResource(MR.strings.shinku_custom_model_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                item {
+                    FilledTonalButton(
+                        onClick = { refresh++ },
+                        enabled = !loading,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        if (loading) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(MR.strings.shinku_custom_provider_fetch_models))
+                    }
+                }
+                errorText?.let { message ->
+                    item {
+                        Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
                 if (hasFetched) {
-                    if (models.isEmpty()) {
+                    item {
                         Text(
-                            text = stringResource(MR.strings.shinku_custom_provider_fetch_models_empty),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(MR.strings.shinku_custom_provider_models_available, models.size),
+                            text = if (models.isEmpty()) {
+                                stringResource(MR.strings.shinku_custom_provider_fetch_models_empty)
+                            } else {
+                                stringResource(MR.strings.shinku_custom_provider_models_available, models.size)
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (models.size > 6) {
+                    }
+                    if (models.size > 6) {
+                        item {
                             OutlinedTextField(
                                 value = query,
                                 onValueChange = { query = it },
@@ -458,38 +444,32 @@ private fun CustomModelPickerDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        if (filteredModels.isEmpty()) {
+                    }
+                    if (filteredModels.isEmpty() && models.isNotEmpty()) {
+                        item {
                             Text(
                                 text = stringResource(MR.strings.shinku_custom_provider_models_no_match),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 220.dp),
-                            ) {
-                                items(filteredModels, key = { it }) { modelId ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { selectedModel = modelId }
-                                            .padding(vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        RadioButton(
-                                            selected = selectedModel.trim() == modelId,
-                                            onClick = null,
-                                        )
-                                        Text(
-                                            text = modelId,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.padding(start = 8.dp),
-                                        )
-                                    }
-                                }
-                            }
+                        }
+                    }
+                    items(filteredModels, key = { it }) { modelId ->
+                        val selected = selectedModel.trim() == modelId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(selected = selected, role = Role.RadioButton, onClick = { selectedModel = modelId })
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selected, onClick = null)
+                            Text(
+                                text = modelId,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f).padding(start = 8.dp),
+                            )
                         }
                     }
                 }

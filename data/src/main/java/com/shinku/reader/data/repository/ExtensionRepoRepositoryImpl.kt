@@ -82,6 +82,22 @@ class ExtensionRepoRepositoryImpl(
         }
     }
 
+    override suspend fun updateDetailsIfCurrent(original: ExtensionRepo, updated: ExtensionRepo) {
+        if (original.baseUrl != updated.baseUrl || original.signingKeyFingerprint != updated.signingKeyFingerprint) return
+        handler.await(inTransaction = true) {
+            val queries = extension_reposQueries
+            if (queries.findOne(original.baseUrl, ::mapExtensionRepo).executeAsOneOrNull() != original) return@await
+            queries.upsert(
+                original.baseUrl,
+                updated.name,
+                updated.shortName,
+                updated.website,
+                original.signingKeyFingerprint,
+                updated.iconUrl,
+            )
+        }
+    }
+
     override suspend fun pinPendingSigningKey(pending: ExtensionRepo, refreshed: ExtensionRepo): Boolean {
         if (!pending.hasPendingSigningKey || pending.baseUrl != refreshed.baseUrl) return false
         val fingerprint = normalizeSigningKeyFingerprint(refreshed.signingKeyFingerprint) ?: return false

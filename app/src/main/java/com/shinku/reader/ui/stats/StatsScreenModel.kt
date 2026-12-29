@@ -4,6 +4,7 @@ import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastFilter
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.util.fastCountNot
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.track.TrackerManager
@@ -17,15 +18,18 @@ import com.shinku.reader.domain.manga.interactor.GetLibraryManga
 import com.shinku.reader.domain.manga.interactor.GetReadMangaNotInLibraryView
 import com.shinku.reader.domain.track.interactor.GetTracksPerManga
 import com.shinku.reader.domain.track.model.Track
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.more.stats.StatsScreenState
 import com.shinku.reader.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.source.local.isLocal
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import uy.kohesive.injekt.api.get
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
@@ -43,16 +47,23 @@ class StatsScreenModel(
 ) : StateScreenModel<StatsScreenState>(StatsScreenState.Loading) {
 
     private val loggedInTrackers by lazy { trackerManager.loggedInTrackers() }
+    private val shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences by lazy {
+        uy.kohesive.injekt.Injekt.get()
+    }
 
     // SY -->
     private val _allRead = MutableStateFlow(false)
     val allRead = _allRead.asStateFlow()
+    private val _refreshTrigger = MutableStateFlow(0)
     // SY <--
 
     init {
         // SY -->
-        _allRead.onEach { allRead ->
-            mutableState.update { StatsScreenState.Loading }
+        val statsRequests = combine(_allRead, _refreshTrigger) { allRead, _ -> allRead }
+        statsRequests.onEach { allRead ->
+            if (mutableState.value !is StatsScreenState.Success) {
+                mutableState.update { StatsScreenState.Loading }
+            }
             val nextState = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val libraryManga = getLibraryManga.await() + if (allRead) {
                     getReadMangaNotInLibraryView.await()
@@ -101,9 +112,12 @@ class StatsScreenModel(
                     trackedTitleCount = trackersStatData.trackedTitleCount,
                     trackerCount = trackersStatData.trackerCount,
                     readChapterCount = chaptersStatData.readChapterCount,
+                    dailyCheckInDate = shinkuPreferences.lastDailyCheckInDate().get(),
+                    dailyCheckInDates = shinkuPreferences.dailyCheckInDates().get(),
                 )
                 val streaksStatData = StatsData.Streaks(
                     currentStreak = readingStats.currentStreak,
+                    longestStreak = readingStats.longestStreak,
                 )
                 val genresStatData = StatsData.Genres(
                     topGenres = readingStats.bestGenres,
@@ -210,31 +224,49 @@ class StatsScreenModel(
         _allRead.value = !_allRead.value
     }
 
+    fun performDailyCheckIn() {
+        val updated = com.shinku.reader.domain.history.interactor.GetReadingStats.recordCheckIn(
+            shinkuPreferences.dailyCheckInDates().get(),
+        )
+        shinkuPreferences.dailyCheckInDates().set(updated)
+        shinkuPreferences.lastDailyCheckInDate().set(
+            com.shinku.reader.domain.history.interactor.GetReadingStats.todayDateKey(),
+        )
+        _refreshTrigger.update { it + 1 }
+    }
+
     fun getWrappedSummary(context: android.content.Context): String {
         val state = state.value as? StatsScreenState.Success ?: return ""
 
-        val duration = state.overview.totalReadDuration
-            .toDuration(DurationUnit.MILLISECONDS)
-            .let { d ->
-                val hours = d.inWholeHours
-                val minutes = d.inWholeMinutes % 60
-                if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
-            }
-
+        val duration = state.overview.totalReadDuration.toDuration(DurationUnit.MILLISECONDS)
+        val hours = duration.inWholeHours
+        val minutes = duration.inWholeMinutes % 60
+        val time = if (hours > 0) {
+            context.stringResource(MR.strings.shinku_duration_hours_minutes, hours, minutes)
+        } else {
+            context.stringResource(MR.strings.shinku_duration_minutes, minutes)
+        }
+        val speed = "%.2f".format(state.velocity.averageVelocity)
         return buildString {
-            append("📖 My ShinKu Reading Journey\n\n")
-            append("⏱ Total Time: $duration\n")
-            append("⚡ Speed: %.2f pages/min\n".format(java.util.Locale.ENGLISH, state.velocity.averageVelocity))
-            append("📚 Titles in Library: ${state.overview.libraryMangaCount}\n")
-            append("✅ Completed: ${state.overview.completedMangaCount}\n")
-            append("🔥 Current Streak: ${state.streaks.currentStreak} days\n")
-            append("🏆 Badges Unlocked: ${state.milestones.earnedBadges.size}\n\n")
-
+            appendLine("📖 " + context.stringResource(MR.strings.journey_share_message))
+            appendLine()
+            appendLine("⏱ " + context.stringResource(MR.strings.shinku_share_total_time, time))
+            appendLine("⚡ " + context.stringResource(MR.strings.shinku_share_speed, speed))
+            appendLine("📚 " + context.stringResource(MR.strings.shinku_share_library, state.overview.libraryMangaCount))
+            appendLine("✅ " + context.stringResource(MR.strings.shinku_share_completed, state.overview.completedMangaCount))
+            appendLine("🔥 " + context.stringResource(MR.strings.shinku_share_current_streak, state.streaks.currentStreak))
+            if (state.streaks.longestStreak > state.streaks.currentStreak) {
+                appendLine("🏅 " + context.stringResource(MR.strings.shinku_share_longest_streak, state.streaks.longestStreak))
+            }
+            appendLine("🏆 " + context.stringResource(MR.strings.shinku_share_badge_count, state.milestones.earnedBadges.size))
+            appendLine()
             if (state.genres.topGenres.isNotEmpty()) {
-                append("🎭 Top Genres: ${state.genres.topGenres.take(3).joinToString(", ")}\n")
+                val genres = state.genres.topGenres.take(3).joinToString(", ")
+                appendLine("🎭 " + context.stringResource(MR.strings.shinku_share_top_genres, genres))
             }
             if (state.authors.topAuthors.isNotEmpty()) {
-                append("✍️ Top Authors: ${state.authors.topAuthors.take(3).joinToString(", ")}\n")
+                val authors = state.authors.topAuthors.take(3).joinToString(", ")
+                appendLine("✍️ " + context.stringResource(MR.strings.shinku_share_top_authors, authors))
             }
 
             append("\n#ShinKuReader #Manga")

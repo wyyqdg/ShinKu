@@ -98,8 +98,28 @@ internal data class TranslationProjectionPage(
     val projection: TranslationProjection = TranslationProjection(),
 )
 
+internal const val HORIZONTAL_MASK_PADDING = 0.18f
+internal const val VERTICAL_MASK_PADDING = 0.15f
+
 internal fun fitTranslationMasks(text: List<OverlayBox>, bubbles: List<OverlayBox>): List<OverlayBox> {
-    val masks = bubbles.toMutableList()
+    fun boundary(start: Float, end: Float, otherStart: Float, otherEnd: Float, textEnd: Float, nextTextStart: Float): Float {
+        val overlapStart = maxOf(start, otherStart)
+        val overlapEnd = minOf(end, otherEnd)
+        val ideal = (textEnd + nextTextStart) / 2
+        if (textEnd <= nextTextStart && textEnd > start && nextTextStart < otherEnd) {
+            return ideal.coerceIn(overlapStart, overlapEnd)
+        }
+        val inset = (overlapEnd - overlapStart) * 0.2f
+        return ideal.coerceIn(overlapStart + inset, overlapEnd - inset)
+    }
+
+    val masks = bubbles.mapIndexed { index, bubble ->
+        val words = text[index]
+        val horizontal = words.width * HORIZONTAL_MASK_PADDING
+        val vertical = words.height * VERTICAL_MASK_PADDING
+        val limit = OverlayBox(words.left - horizontal, words.top - vertical, words.right + horizontal, words.bottom + vertical)
+        if (bubble.contains(words)) bubble.intersect(limit) ?: words else words
+    }.toMutableList()
     for (first in masks.indices) {
         for (second in first + 1 until masks.size) {
             if (masks[first].intersect(masks[second]) == null) continue
@@ -110,14 +130,16 @@ internal fun fitTranslationMasks(text: List<OverlayBox>, bubbles: List<OverlayBo
             val swap = if (horizontal) one.centerX > two.centerX else one.centerY > two.centerY
             val before = if (swap) second else first
             val after = if (swap) first else second
+            val leading = masks[before]
+            val trailing = masks[after]
             if (horizontal) {
-                val edge = (text[before].right + text[after].left) / 2
-                masks[before] = masks[before].copy(right = minOf(masks[before].right, edge))
-                masks[after] = masks[after].copy(left = maxOf(masks[after].left, edge))
+                val edge = boundary(leading.left, leading.right, trailing.left, trailing.right, text[before].right, text[after].left)
+                masks[before] = leading.copy(right = edge)
+                masks[after] = trailing.copy(left = edge)
             } else {
-                val edge = (text[before].bottom + text[after].top) / 2
-                masks[before] = masks[before].copy(bottom = minOf(masks[before].bottom, edge))
-                masks[after] = masks[after].copy(top = maxOf(masks[after].top, edge))
+                val edge = boundary(leading.top, leading.bottom, trailing.top, trailing.bottom, text[before].bottom, text[after].top)
+                masks[before] = leading.copy(bottom = edge)
+                masks[after] = trailing.copy(top = edge)
             }
         }
     }

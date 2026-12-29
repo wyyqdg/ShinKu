@@ -1,37 +1,43 @@
 package com.shinku.reader.presentation.reader.appbars
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
 import com.shinku.reader.R
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.ui.reader.setting.ReaderBottomButton
 import com.shinku.reader.ui.reader.setting.ReaderOrientation
 import com.shinku.reader.ui.reader.setting.ReadingMode
 import kotlinx.collections.immutable.ImmutableSet
-import com.shinku.reader.i18n.MR
-import com.shinku.reader.i18n.sy.SYMR
-import com.shinku.reader.presentation.core.i18n.stringResource
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -59,6 +65,7 @@ fun ReaderBottomBar(
     onClickTranslate: (() -> Unit)? = null,
     onLongClickTranslate: (() -> Unit)? = null,
     isTranslationActive: Boolean = false,
+    isTranslatingPage: Boolean = false,
     // SY <--
     modifier: Modifier = Modifier,
 ) {
@@ -166,16 +173,23 @@ fun ReaderBottomBar(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
+                    .background(if (isTranslationActive) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                    .semantics { toggleableState = ToggleableState(isTranslationActive) }
                     .combinedClickable(
+                        role = Role.Switch,
                         onClick = onClickTranslate,
+                        onLongClickLabel = stringResource(MR.strings.shinku_translation_options_title),
                         onLongClick = onLongClickTranslate,
                     ),
                 contentAlignment = Alignment.Center,
             ) {
+                if (isTranslationActive && isTranslatingPage) {
+                    CircularProgressIndicator(modifier = Modifier.size(40.dp), strokeWidth = 2.dp)
+                }
                 Icon(
                     imageVector = Icons.Outlined.Translate,
                     contentDescription = stringResource(MR.strings.action_live_translation),
-                    tint = if (isTranslationActive) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    tint = if (isTranslationActive) MaterialTheme.colorScheme.onSecondaryContainer else LocalContentColor.current,
                 )
             }
         }

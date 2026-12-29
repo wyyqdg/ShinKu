@@ -24,6 +24,7 @@ import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.domain.ui.UiPreferences
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.components.AppBar
@@ -33,6 +34,7 @@ import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.util.plus
 import com.shinku.reader.presentation.util.Screen
 import com.shinku.reader.presentation.util.ioCoroutineScope
+import com.shinku.reader.util.i18n.workerStateLabel
 import com.shinku.reader.util.lang.toDateTimestampString
 import com.shinku.reader.util.system.copyToClipboard
 import com.shinku.reader.util.system.workManager
@@ -48,14 +50,11 @@ import java.time.ZoneId
 
 class WorkerInfoScreen : Screen() {
 
-    companion object {
-        const val TITLE = "Worker info"
-    }
-
     @Composable
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val title = stringResource(MR.strings.shinku_debug_background_tasks)
 
         val screenModel = rememberScreenModel { Model(context) }
         val enqueued by screenModel.enqueued.collectAsState()
@@ -65,7 +64,7 @@ class WorkerInfoScreen : Screen() {
         Scaffold(
             topBar = {
                 AppBar(
-                    title = TITLE,
+                    title = title,
                     navigateUp = navigator::pop,
                     actions = {
                         AppBarActions(
@@ -74,7 +73,7 @@ class WorkerInfoScreen : Screen() {
                                     title = stringResource(MR.strings.action_copy_to_clipboard),
                                     icon = Icons.Default.ContentCopy,
                                     onClick = {
-                                        context.copyToClipboard(TITLE, enqueued + finished + running)
+                                        context.copyToClipboard(title, enqueued + finished + running)
                                     },
                                 ),
                             ),
@@ -119,6 +118,7 @@ class WorkerInfoScreen : Screen() {
     }
 
     private class Model(context: Context) : ScreenModel {
+        private val appContext = context.applicationContext
         private val workManager = context.workManager
 
         val finished = workManager
@@ -143,12 +143,13 @@ class WorkerInfoScreen : Screen() {
                 appendLine("-")
             } else {
                 list.fastForEach { workInfo ->
-                    appendLine("Id: ${workInfo.id}")
-                    appendLine("Tags:")
+                    appendLine(appContext.stringResource(MR.strings.shinku_worker_id, workInfo.id.toString()))
+                    appendLine(appContext.stringResource(MR.strings.shinku_worker_tags))
                     workInfo.tags.forEach {
                         appendLine(" - $it")
                     }
-                    appendLine("State: ${workInfo.state}")
+                    val state = appContext.workerStateLabel(workInfo.state.name)
+                    appendLine(appContext.stringResource(MR.strings.shinku_worker_status, state))
                     if (workInfo.state == WorkInfo.State.ENQUEUED) {
                         val timestamp = LocalDateTime.ofInstant(
                             Instant.ofEpochMilli(workInfo.nextScheduleTimeMillis),
@@ -159,8 +160,8 @@ class WorkerInfoScreen : Screen() {
                                     Injekt.get<UiPreferences>().dateFormat().get(),
                                 ),
                             )
-                        appendLine("Next scheduled run: $timestamp")
-                        appendLine("Attempt #${workInfo.runAttemptCount + 1}")
+                        appendLine(appContext.stringResource(MR.strings.shinku_worker_scheduled, timestamp))
+                        appendLine(appContext.stringResource(MR.strings.shinku_worker_attempt, workInfo.runAttemptCount + 1))
                     }
                     appendLine()
                 }

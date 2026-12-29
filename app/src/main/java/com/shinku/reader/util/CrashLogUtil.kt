@@ -8,6 +8,7 @@ import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.domain.diagnostics.DiagnosticRedactor
 import com.shinku.reader.exh.syDebugVersion
 import com.shinku.reader.extension.ExtensionManager
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.storage.getUriCompat
 import com.shinku.reader.util.system.WebViewUtil
 import com.shinku.reader.util.system.createFileInCacheDir
@@ -40,7 +41,7 @@ class CrashLogUtil(
             val uri = file.getUriCompat(context)
             context.startActivity(uri.toShareIntent(context, "text/plain"))
         } catch (e: Throwable) {
-            withUIContext { context.toast("Failed to get logs") }
+            withUIContext { context.toast(MR.strings.shinku_log_read_failed) }
         }
     }
 
@@ -51,7 +52,7 @@ class CrashLogUtil(
             val uri = file.getUriCompat(context)
             context.startActivity(uri.toShareIntent(context, "text/plain"))
         } catch (_: Throwable) {
-            withUIContext { context.toast("Failed to export diagnostics") }
+            withUIContext { context.toast(MR.strings.shinku_diag_export_failed) }
         }
     }
 

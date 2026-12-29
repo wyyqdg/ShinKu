@@ -10,8 +10,8 @@ import com.shinku.reader.domain.source.model.SourceHealthCategory
 import com.shinku.reader.domain.source.model.SourceHealthClassifier
 import com.shinku.reader.domain.source.model.SourceProbeOutcome
 import com.shinku.reader.extension.api.ExtensionIndexDto
-import com.shinku.reader.extension.api.ExtensionJsonObject
 import com.shinku.reader.extension.api.ExtensionIndexTooLargeException
+import com.shinku.reader.extension.api.ExtensionJsonObject
 import com.shinku.reader.extension.api.MAX_EXTENSION_INDEX_BYTES
 import com.shinku.reader.extension.api.decompressIfGzipped
 import com.shinku.reader.extension.api.readExtensionIndexBytes
@@ -177,20 +177,16 @@ object SourceHealthProber {
             return@withContext jsonMinResult.toRepoCheck(displayName, repoHost, now, correlationId)
         }
 
-        val jsonFallbackResult = if (jsonMinResult.statusCode == 404 || jsonMinResult.category == SourceHealthCategory.HTTP_NOT_FOUND) {
-            probeJsonIndex(safeClient, "$cleanBaseUrl/index.json", json, isNetworkAvailable, correlationId, timeoutMs)
-        } else {
-            null
-        }
-        if (jsonFallbackResult != null && jsonFallbackResult.category == SourceHealthCategory.HEALTHY) {
+        val jsonFallbackResult = probeJsonIndex(safeClient, "$cleanBaseUrl/index.json", json, isNetworkAvailable, correlationId, timeoutMs)
+        if (jsonFallbackResult.category == SourceHealthCategory.HEALTHY) {
             return@withContext jsonFallbackResult.toRepoCheck(displayName, repoHost, now, correlationId)
         }
 
         val chosenFailure = when {
             pbResult?.category == SourceHealthCategory.REPO_INDEX_INVALID -> pbResult
             jsonMinResult.category == SourceHealthCategory.REPO_INDEX_INVALID -> jsonMinResult
-            jsonFallbackResult?.category == SourceHealthCategory.REPO_INDEX_INVALID -> jsonFallbackResult
-            jsonFallbackResult != null && jsonFallbackResult.statusCode != 404 -> jsonFallbackResult
+            jsonFallbackResult.category == SourceHealthCategory.REPO_INDEX_INVALID -> jsonFallbackResult
+            jsonFallbackResult.statusCode != 404 -> jsonFallbackResult
             pbResult != null && pbResult.statusCode != 404 -> pbResult
             else -> jsonMinResult
         }
@@ -212,7 +208,7 @@ object SourceHealthProber {
                 protoBuf.decodeFromByteArray<ExtensionIndexDto>(source.readExtensionIndexBytes())
             }
             val extensions = when {
-                indexDto.extensionList != null -> indexDto.extensionList.extensions
+                indexDto.extensionList != null && indexDto.extensionList.extensions.isNotEmpty() -> indexDto.extensionList.extensions
                 !indexDto.extensionListUrl.isNullOrBlank() -> {
                     val listUrl = resolveRelativeUrl(cleanBaseUrl, indexDto.extensionListUrl)
                     val listBytes = fetchBytesOrThrow(client, listUrl, timeoutMs)
@@ -222,9 +218,7 @@ object SourceHealthProber {
                 }
                 else -> emptyList()
             }
-            if (extensions.isEmpty() && indexDto.name.isBlank() && indexDto.signingKey.isBlank()) {
-                throw SerializationException("Protobuf index contains no extensions or metadata")
-            }
+            if (extensions.isEmpty()) throw SerializationException("Protobuf index contains no extensions")
             val compatible = extensions.count { ext ->
                 val lib = ext.extensionLib.toDoubleOrNull()
                     ?: ext.versionName.substringBeforeLast('.').toDoubleOrNull()
@@ -244,7 +238,10 @@ object SourceHealthProber {
         timeoutMs: Long,
     ): RepoAttempt {
         return executeRepoAttempt(client, url, isNetworkAvailable, correlationId, timeoutMs) { bytes ->
-            val items = json.decodeFromString<List<ExtensionJsonObject>>(bytes.decodeToString())
+            val items = Buffer().write(bytes).decompressIfGzipped().use { source ->
+                json.decodeFromString<List<ExtensionJsonObject>>(source.readExtensionIndexBytes().decodeToString())
+            }
+            if (items.isEmpty()) throw SerializationException("JSON index contains no extensions")
             val compatible = items.count { ext ->
                 val lib = ext.version.substringBeforeLast('.').toDoubleOrNull() ?: 0.0
                 lib in ExtensionLoader.LIB_VERSION_MIN..ExtensionLoader.LIB_VERSION_MAX

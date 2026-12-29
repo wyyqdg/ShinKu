@@ -22,6 +22,43 @@ import kotlin.math.roundToInt
 
 private const val MIN_OWN_ENGINE_QUALITY = 6
 
+internal fun dialogueBounds(parts: List<Pair<String, Rect?>>, dialogue: String): Rect? {
+    val range = OcrWatermarkFilter.dialogueRange(parts.joinToString("") { it.first }, dialogue) ?: return null
+    val box = Rect()
+    var offset = 0
+    for ((text, bounds) in parts) {
+        val length = text.count { !it.isWhitespace() }
+        val start = (range.first - offset).coerceAtLeast(0)
+        val end = (range.last + 1 - offset).coerceAtMost(length)
+        offset += length
+        if (start >= end) continue
+        if (bounds == null || bounds.isEmpty) return null
+        val clipped = Rect(bounds)
+        if (bounds.width() >= bounds.height()) {
+            clipped.left = bounds.left + bounds.width() * start / length
+            clipped.right = bounds.left + bounds.width() * end / length
+        } else {
+            clipped.top = bounds.top + bounds.height() * start / length
+            clipped.bottom = bounds.top + bounds.height() * end / length
+        }
+        box.union(clipped)
+    }
+    return box.takeUnless { it.isEmpty }
+}
+
+internal fun shareDialogueBubble(first: Rect, second: Rect, cjk: Boolean): Boolean {
+    val vertical = cjk && first.height() > first.width() * 1.15f && second.height() > second.width() * 1.15f
+    val across = minOf(first.right, second.right) - maxOf(first.left, second.left)
+    val down = minOf(first.bottom, second.bottom) - maxOf(first.top, second.top)
+    val lineSize = if (vertical) minOf(first.width(), second.width()) else minOf(first.height(), second.height())
+    val gap = (lineSize * 0.65f).toInt().coerceIn(6, 48)
+    return if (vertical) {
+        across >= -gap && down >= minOf(first.height(), second.height()) * 0.4f
+    } else {
+        down >= -gap && across >= minOf(first.width(), second.width()) * 0.4f
+    }
+}
+
 class TextRecognitionInteractor {
 
     private enum class OcrScript { LATIN, JAPANESE, CHINESE, KOREAN }
@@ -64,12 +101,13 @@ class TextRecognitionInteractor {
         bitmap: Bitmap,
         sourceLanguage: String,
         imageIdentity: String?,
+        forceRefresh: Boolean = false,
         process: suspend (TextRecognizer, InputImage) -> List<Text.TextBlock> = { recognizer, image -> recognizer.process(image).await().textBlocks },
     ): RecognizedPage {
         val normalizedLang = sourceLanguage.trim().lowercase()
         val cacheIdentity = imageIdentity?.takeIf { it.isNotBlank() } ?: bitmapFingerprint(bitmap)
         val cacheKey = "$cacheIdentity:$normalizedLang"
-        recognitionCache[cacheKey]?.let { return RecognizedPage(it, complete = true) }
+        if (!forceRefresh) recognitionCache[cacheKey]?.let { return RecognizedPage(it, complete = true) }
         val pass = RecognitionPass(process)
         val results = if (shouldTile(bitmap)) {
             pass.recognizeTiled(bitmap, normalizedLang)
@@ -78,7 +116,9 @@ class TextRecognitionInteractor {
         }
         val cleanedResults = results.mapNotNull { result ->
             val cleaned = OcrWatermarkFilter.cleanText(result.text)
-            if (cleaned.isEmpty()) null else result.copy(text = cleaned)
+            val box = result.boundingBox?.let { Rect(it) } ?: return@mapNotNull null
+            if (cleaned.isEmpty() || !box.intersect(0, 0, bitmap.width, bitmap.height)) return@mapNotNull null
+            result.copy(text = cleaned, boundingBox = box)
         }
 
         if (pass.complete && cleanedResults.isNotEmpty()) {
@@ -89,47 +129,90 @@ class TextRecognitionInteractor {
 
     private suspend fun RecognitionPass.recognizeRegion(bitmap: Bitmap, normalizedLang: String): List<TextRecognitionResult> {
         val direct = recognizeBitmapContent(bitmap, normalizedLang)
-        if (direct.size > 2 || (direct.isNotEmpty() && bitmap.width >= 1400)) return direct
         val script = requestedScript(normalizedLang) ?: direct.joinToString { it.text }.let { text ->
             when {
                 text.any(::isHangul) -> OcrScript.KOREAN
                 text.any(::isKana) -> OcrScript.JAPANESE
                 text.any(::isHan) -> OcrScript.CHINESE
+                countLatinLetters(text) >= 2 -> OcrScript.LATIN
                 else -> null
             }
         }
+        val tinyText = direct.any { (it.boundingBox?.height() ?: Int.MAX_VALUE) < 28 }
+        val sparseKorean = script == OcrScript.KOREAN && direct.size <= 5
+        if (direct.size > 2 && !tinyText && !sparseKorean) return direct
         val scaled = recognizeScaledFallback(bitmap, normalizedLang, script)
         if (direct.isEmpty()) return scaled
-        val additional = scaled.filter { extra ->
-            direct.none { overlapRatio(extra.boundingBox, it.boundingBox) > 0.35f }
+        val merged = direct.toMutableList()
+        for (extra in scaled) {
+            val matches = merged.indices.filter { overlapRatio(extra.boundingBox, merged[it].boundingBox) > 0.35f }
+            if (matches.isEmpty()) {
+                merged.add(extra)
+            } else if (matches.size == 1) {
+                val index = matches.single()
+                val previous = merged[index]
+                if (extra.isStrongerReadingThan(previous) && extra.text.count(Char::isLetterOrDigit) >= previous.text.count(Char::isLetterOrDigit)) {
+                    merged[index] = extra.copy(constrainMask = previous.constrainMask || extra.constrainMask)
+                }
+            }
         }
-        return (direct + additional).sortedBy { it.boundingBox?.top }
+        return merged.sortedWith(compareBy({ it.boundingBox?.top }, { it.boundingBox?.left }))
     }
 
     private suspend fun RecognitionPass.recognizeBitmapContent(
         bitmap: Bitmap,
         normalizedLang: String,
+        scanBubbles: Boolean = true,
     ): List<TextRecognitionResult> {
         val image = InputImage.fromBitmap(bitmap, 0)
         val requested = requestedScript(normalizedLang)
         if (requested != null) {
             val ownRaw = runRecognizer(image, recognizerFor(requested))
-            val ownResults = mergeBlocks(ownRaw, bitmap, requested)
+            val ownResults = mergeBlocks(ownRaw, bitmap, requested, scanBubbles, requested == OcrScript.KOREAN)
             if (ownResults.qualityScore() >= MIN_OWN_ENGINE_QUALITY) {
-                return ownResults
+                return excludeLogos(ownResults, ownRaw)
             }
             val allRaw = recognizeAllRaw(image, requested, ownRaw)
             val merged = allRaw.mapValues { (script, blocks) ->
-                if (script == requested) ownResults else mergeBlocks(blocks, bitmap, script)
+                if (script == requested) ownResults else mergeBlocks(blocks, bitmap, script, scanBubbles)
             }
             val selected = selectBestResults(merged)
-            if (selected.isNotEmpty()) return selected
-            return fallbackRawResults(allRaw)
+            return excludeLogos(selected.ifEmpty { fallbackRawResults(allRaw) }, allRaw.values.flatten())
         }
 
         val allRaw = recognizeAllRaw(image)
-        val selected = selectBestResults(allRaw.mapValues { (script, blocks) -> mergeBlocks(blocks, bitmap, script) })
-        return selected.ifEmpty { fallbackRawResults(allRaw) }
+        val noReading = allRaw.values.all { blocks ->
+            blocks.none { block -> OcrWatermarkFilter.cleanText(block.text).any(Char::isLetter) }
+        }
+        val merged = allRaw.mapValues { (script, blocks) ->
+            mergeBlocks(blocks, bitmap, script, scanBubbles, probeWithoutHangul = noReading)
+        }
+        val selected = selectBestResults(merged)
+        return excludeLogos(selected.ifEmpty { fallbackRawResults(allRaw) }, allRaw.values.flatten())
+    }
+
+    private fun Text.TextBlock.dialogueLines(): List<String> = OcrWatermarkFilter.cleanLines(
+        lines.joinToString("\n") { it.text.replace('\r', ' ').replace('\n', ' ') },
+    )
+
+    private fun excludeLogos(results: List<TextRecognitionResult>, raw: List<Text.TextBlock>): List<TextRecognitionResult> {
+        val logos = raw.flatMap { block ->
+            val cleaned = block.dialogueLines()
+            block.lines.mapIndexedNotNull { index, line ->
+                if (line.text.isNotBlank() && cleaned[index].isEmpty()) line.boundingBox else null
+            }
+        }
+        if (logos.isEmpty()) return results
+        return results.mapNotNull { result ->
+            val bounds = result.boundingBox ?: return@mapNotNull null
+            val isLogo = logos.any { logo ->
+                logo.contains(bounds.centerX(), bounds.centerY()) && overlapRatio(logo, bounds) >= 0.8f &&
+                    bounds.width().toLong() * bounds.height() <= logo.width().toLong() * logo.height() * 2
+            }
+            if (isLogo) return@mapNotNull null
+            val nearby = Rect(bounds).apply { inset(-width() / 2, -height() / 2) }
+            if (logos.any { Rect.intersects(nearby, it) }) result.copy(constrainMask = true) else result
+        }
     }
 
     private suspend fun RecognitionPass.recognizeAllRaw(
@@ -188,21 +271,24 @@ class TextRecognitionInteractor {
         if (width <= 0 || height <= 0) return emptyList()
         val maxDim = maxOf(width, height)
         val minDim = minOf(width, height)
-        val scale = when {
+        val requestedScale = when {
             maxDim > 3200 -> 2400f / maxDim
             maxDim < 1600 -> minOf(2f, 2400f / maxDim)
             minDim < 1400 && maxDim < 2400 -> minOf(1.5f, 2800f / maxDim)
-            else -> return emptyList()
+            maxDim < 2600 -> minOf(1.4f, 3000f / maxDim)
+            else -> 2200f / maxDim
         }
+        val scale = minOf(requestedScale, kotlin.math.sqrt(5_500_000f / width / height))
         if (scale <= 0f || scale in 0.99f..1.01f) return emptyList()
         val scaledWidth = (width * scale).roundToInt().coerceAtLeast(1)
         val scaledHeight = (height * scale).roundToInt().coerceAtLeast(1)
         val scaled = Bitmap.createScaledBitmap(bitmap, scaledWidth, scaledHeight, true)
         try {
             val results = if (script == null) {
-                recognizeBitmapContent(scaled, normalizedLang)
+                recognizeBitmapContent(scaled, normalizedLang, scanBubbles = false)
             } else {
-                mergeBlocks(runRecognizer(InputImage.fromBitmap(scaled, 0), recognizerFor(script)), scaled, script)
+                val raw = runRecognizer(InputImage.fromBitmap(scaled, 0), recognizerFor(script))
+                excludeLogos(mergeBlocks(raw, scaled, script, scanBubbles = false), raw)
             }
             val scaleX = width.toFloat() / scaledWidth
             val scaleY = height.toFloat() / scaledHeight
@@ -225,40 +311,55 @@ class TextRecognitionInteractor {
     private fun fallbackRawResults(
         rawByScript: Map<OcrScript, List<Text.TextBlock>>,
     ): List<TextRecognitionResult> {
-        val candidates = rawByScript.values.flatten().mapNotNull(::cleanBlock)
+        val candidates = rawByScript.values.flatten().flatMap(::cleanBlock)
         return dedupeOverlappingResults(candidates).sortedWith(
             compareBy<TextRecognitionResult> { it.boundingBox?.top ?: Int.MAX_VALUE }
                 .thenBy { it.boundingBox?.left ?: Int.MAX_VALUE },
         )
     }
 
-    private fun cleanBlock(block: Text.TextBlock): TextRecognitionResult? {
-        val text = OcrWatermarkFilter.cleanText(block.text)
-        if (text.none { it.isLetterOrDigit() }) return null
-        val box = Rect()
-        val confidences = mutableListOf<Float>()
-        for (line in block.lines) {
-            val cleaned = OcrWatermarkFilter.cleanText(line.text)
-            if (cleaned.isEmpty()) continue
-            confidences.add(line.confidence)
-            val elements = line.elements
-            if (cleaned != line.text.trim() && elements.isNotEmpty()) {
-                val remaining = Rect()
-                for (element in elements) {
-                    if (!OcrWatermarkFilter.isLikelyWatermark(element.text)) {
-                        element.boundingBox?.let { remaining.union(it) }
-                    }
-                }
-                if (!remaining.isEmpty) {
-                    box.union(remaining)
-                    continue
-                }
-            }
-            line.boundingBox?.let { box.union(it) }
+    private fun cleanBlock(block: Text.TextBlock): List<TextRecognitionResult> {
+        val lines = block.lines
+        if (lines.isEmpty()) {
+            val text = OcrWatermarkFilter.cleanText(block.text)
+            val bounds = block.boundingBox ?: return emptyList()
+            if (text.none(Char::isLetterOrDigit) || bounds.isEmpty) return emptyList()
+            val clipped = dialogueBounds(listOf(block.text to bounds), text)
+            return listOf(TextRecognitionResult(text, clipped ?: bounds, constrainMask = text != block.text))
         }
-        if (box.isEmpty) box.set(block.boundingBox ?: return null)
-        val confidence = if (confidences.isEmpty()) 0f else confidences.average().toFloat()
-        return if (box.isEmpty) null else TextRecognitionResult(text, box, confidence)
+        val cleaned = block.dialogueLines()
+        val removedLogo = lines.indices.any { cleaned[it] != lines[it].text.trim() }
+        val result = mutableListOf<TextRecognitionResult>()
+        val group = mutableListOf<String>()
+        val box = Rect()
+        var totalConfidence = 0f
+        fun finishGroup() {
+            if (!box.isEmpty && group.any { it.any(Char::isLetterOrDigit) }) {
+                result.add(TextRecognitionResult(group.joinToString(" "), Rect(box), totalConfidence / group.size, removedLogo))
+            }
+            group.clear()
+            box.setEmpty()
+            totalConfidence = 0f
+        }
+        for ((index, line) in lines.withIndex()) {
+            val dialogue = cleaned[index]
+            if (dialogue.isEmpty()) continue
+            val original = line.boundingBox ?: block.boundingBox ?: continue
+            val bounds = if (dialogue == line.text.trim()) {
+                original
+            } else {
+                dialogueBounds(line.elements.map { it.text to it.boundingBox }, dialogue)
+                    ?: dialogueBounds(listOf(line.text to original), dialogue)
+                    ?: original
+            }
+            if (bounds.isEmpty) continue
+            if (!box.isEmpty && !shareDialogueBubble(box, bounds, containsCjkCharacters(dialogue))) finishGroup()
+            group.add(dialogue)
+            totalConfidence += line.confidence
+            box.union(bounds)
+        }
+        finishGroup()
+        return result
     }
 
     private fun dedupeOverlappingResults(results: List<TextRecognitionResult>): List<TextRecognitionResult> {
@@ -278,7 +379,7 @@ class TextRecognitionInteractor {
     private fun requestedScript(normalizedLang: String): OcrScript? = when (normalizedLang) {
         "japanese", "ja" -> OcrScript.JAPANESE
         "korean", "ko" -> OcrScript.KOREAN
-        "chinese", "zh", "chinese (simplified)", "chinese (traditional)" -> OcrScript.CHINESE
+        "chinese", "zh", "zh-cn", "zh-tw", "zh-hans", "zh-hant", "chinese (simplified)", "chinese (traditional)" -> OcrScript.CHINESE
         "english", "en", "spanish", "es", "french", "fr", "german", "de", "italian", "it",
         "portuguese", "pt", "indonesian", "id", "tagalog", "tl",
         -> OcrScript.LATIN
@@ -292,15 +393,31 @@ class TextRecognitionInteractor {
         OcrScript.KOREAN -> koreanRecognizer
     }
 
-    private suspend fun RecognitionPass.recoverShortKoreanReplies(blocks: List<Text.TextBlock>, bitmap: Bitmap): List<TextRecognitionResult> {
+    private suspend fun RecognitionPass.recoverShortKoreanReplies(
+        blocks: List<Text.TextBlock>,
+        bitmap: Bitmap,
+        scanBubbles: Boolean,
+        probeWithoutHangul: Boolean,
+    ): List<TextRecognitionResult> {
         val lines = blocks.flatMap { it.lines }
-        val hasKorean = lines.any { it.text.count(::isHangul) >= 2 && !OcrWatermarkFilter.isLikelyWatermark(it.text) }
-        val replies = lines.mapNotNull { line ->
+        val hasKorean = lines.any { line -> OcrWatermarkFilter.cleanText(line.text).count(::isHangul) >= 2 }
+        val probeReplies = probeWithoutHangul || hasKorean
+        val doubtful = lines.mapNotNull { line ->
             val box = line.boundingBox ?: return@mapNotNull null
             box.takeIf {
-                it.height() >= 12 && it.width() in it.height()..it.height() * 9 &&
-                    line.text.none(Char::isLetterOrDigit) && line.text.any { mark -> mark in "!?！？….," }
+                it.height() >= 8 && it.width() in it.height() / 2..it.height() * 9 &&
+                    (line.text.none(Char::isLetterOrDigit) || (probeReplies && line.text.none(::isHangul) && line.text.count(Char::isLetterOrDigit) <= 2)) &&
+                    line.text.any { mark -> mark in "!?！？….," }
             }
+        }
+        val missed = if (scanBubbles && probeReplies) {
+            ShortReplyBubbles.uncovered(bitmap, lines.mapNotNull { it.boundingBox }.filterNot { it in doubtful })
+        } else {
+            emptyList()
+        }
+        val expanded = doubtful.map { partial -> missed.firstOrNull { Rect.intersects(it, partial) } ?: partial }
+        val replies = (expanded + missed).distinct().mapNotNull { bounds ->
+            Rect(bounds).takeIf { it.intersect(0, 0, bitmap.width, bitmap.height) && it.height() >= 3 && it.width() >= 3 }
         }.take(6)
         if (replies.isEmpty()) return emptyList()
 
@@ -319,7 +436,7 @@ class TextRecognitionInteractor {
             replies.forEachIndexed { index, box ->
                 val top = index * rowHeight + 20
                 val reply = padded(box)
-                val replyEnd = replyStart + reply.width() * inkHeight / reply.height()
+                val replyEnd = replyStart + (reply.width() * inkHeight / reply.height()).coerceIn(1, sheet.width - replyStart)
                 canvas.drawText("가나다라", 15f, top + 47f, paint)
                 canvas.drawBitmap(bitmap, reply, Rect(replyStart, top, replyEnd, top + inkHeight), paint)
             }
@@ -329,22 +446,35 @@ class TextRecognitionInteractor {
                     val rect = element.boundingBox ?: return@filter false
                     rect.centerY() / rowHeight == index && rect.left >= replyStart - 8 && rect.centerX() >= replyStart
                 }
-                val text = elements.joinToString(" ") { it.text }
+                val text = OcrWatermarkFilter.cleanText(elements.joinToString(" ") { it.text })
                 if (text.none(::isHangul)) return@mapIndexedNotNull null
                 val confidence = elements.map { it.confidence }.average().toFloat()
                 if (confidence < 0.42f || (!hasKorean && (confidence < 0.65f || text.count(::isHangul) < 2))) return@mapIndexedNotNull null
-                TextRecognitionResult(text, Rect(box), confidence)
+                if (box in missed && (confidence < 0.55f || (text.count(::isHangul) < 2 && text.none { it in "!?！？…" }))) return@mapIndexedNotNull null
+                TextRecognitionResult(text, Rect(box), confidence, constrainMask = true)
             }
         } finally {
             sheet.recycle()
         }
     }
 
-    private suspend fun RecognitionPass.mergeBlocks(blocks: List<Text.TextBlock>, bitmap: Bitmap, script: OcrScript): List<TextRecognitionResult> {
-        val recovered = if (script == OcrScript.KOREAN) recoverShortKoreanReplies(blocks, bitmap) else emptyList()
-        val filteredBlocks = (blocks.mapNotNull(::cleanBlock) + recovered).filter { block ->
-            val box = block.boundingBox ?: return@filter false
-            isLikelyValidMangaText(block.text, box, bitmap.width, bitmap.height)
+    private suspend fun RecognitionPass.mergeBlocks(
+        blocks: List<Text.TextBlock>,
+        bitmap: Bitmap,
+        script: OcrScript,
+        scanBubbles: Boolean,
+        probeWithoutHangul: Boolean = false,
+    ): List<TextRecognitionResult> {
+        val recovered = if (script == OcrScript.KOREAN) {
+            recoverShortKoreanReplies(blocks, bitmap, scanBubbles, probeWithoutHangul)
+        } else {
+            emptyList()
+        }
+        val filteredBlocks = (recovered + blocks.flatMap(::cleanBlock)).mapNotNull { block ->
+            val box = block.boundingBox?.let { Rect(it) } ?: return@mapNotNull null
+            if (!box.intersect(0, 0, bitmap.width, bitmap.height)) return@mapNotNull null
+            if (!isLikelyValidMangaText(block.text, box, bitmap.width, bitmap.height)) return@mapNotNull null
+            block.copy(boundingBox = box)
         }
 
         val uniqueBlocks = mutableListOf<TextRecognitionResult>()
@@ -390,21 +520,7 @@ class TextRecognitionInteractor {
                     if (visited[j]) continue
                     val targetBox = uniqueBlocks[j].boundingBox ?: continue
 
-                    val horizontalDist = maxOf(0, maxOf(currentBox.left - targetBox.right, targetBox.left - currentBox.right))
-                    val verticalDist = maxOf(0, maxOf(currentBox.top - targetBox.bottom, targetBox.top - currentBox.bottom))
-
-                    val vertical = currentBox.height() > currentBox.width() * 1.15f &&
-                        targetBox.height() > targetBox.width() * 1.15f && containsCjkCharacters(uniqueBlocks[j].text)
-                    val lineSize = if (vertical) minOf(currentBox.width(), targetBox.width()) else minOf(currentBox.height(), targetBox.height())
-                    val gap = (lineSize * 0.65f).toInt().coerceIn(6, 48)
-                    val aligned = if (vertical) {
-                        val shared = minOf(currentBox.bottom, targetBox.bottom) - maxOf(currentBox.top, targetBox.top)
-                        horizontalDist <= gap && shared >= minOf(currentBox.height(), targetBox.height()) * 0.4f
-                    } else {
-                        val shared = minOf(currentBox.right, targetBox.right) - maxOf(currentBox.left, targetBox.left)
-                        verticalDist <= gap && shared >= minOf(currentBox.width(), targetBox.width()) * 0.4f
-                    }
-                    if (aligned) {
+                    if (shareDialogueBubble(currentBox, targetBox, containsCjkCharacters(uniqueBlocks[j].text))) {
                         visited[j] = true
                         cluster.add(j)
                         currentBox.set(
@@ -439,13 +555,18 @@ class TextRecognitionInteractor {
                 .joinToString(if (isVerticalLayout) "" else " ")
                 .trim()
             val cleanedMergedText = OcrWatermarkFilter.cleanText(mergedText)
+            if (cleanedMergedText != mergedText) {
+                val parts = sortedClusterIndices.map { uniqueBlocks[it].text to uniqueBlocks[it].boundingBox }
+                dialogueBounds(parts, cleanedMergedText)?.let { currentBox.set(it) }
+            }
 
             if (
                 cleanedMergedText.isNotEmpty() &&
                 isLikelyValidMangaText(cleanedMergedText, currentBox, bitmap.width, bitmap.height)
             ) {
                 val confidence = cluster.map { uniqueBlocks[it].confidence }.average().toFloat()
-                mergedResults.add(TextRecognitionResult(cleanedMergedText, currentBox, confidence))
+                val constrain = cluster.any { uniqueBlocks[it].constrainMask } || cleanedMergedText != mergedText
+                mergedResults.add(TextRecognitionResult(cleanedMergedText, currentBox, confidence, constrain))
             }
         }
         return mergedResults
@@ -613,5 +734,6 @@ class TextRecognitionInteractor {
         val text: String,
         val boundingBox: Rect?,
         val confidence: Float = 0f,
+        val constrainMask: Boolean = false,
     )
 }

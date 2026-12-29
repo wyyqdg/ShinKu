@@ -5,10 +5,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.NotificationManagerCompat.IMPORTANCE_DEFAULT
 import androidx.core.app.NotificationManagerCompat.IMPORTANCE_HIGH
 import androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW
-import com.shinku.reader.util.system.buildNotificationChannel
-import com.shinku.reader.util.system.buildNotificationChannelGroup
 import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.util.system.buildNotificationChannel
+import com.shinku.reader.util.system.buildNotificationChannelGroup
 
 /**
  * Class to manage the basic information of all the notifications used in the app.
@@ -71,6 +71,9 @@ object Notifications {
      */
     const val CHANNEL_INCOGNITO_MODE = "incognito_mode_channel"
     const val ID_INCOGNITO_MODE = -701
+
+    const val CHANNEL_STREAK_REMINDER = "streak_reminder_channel"
+    const val ID_STREAK_REMINDER = -702
 
     /**
      * Notification channel and ids used for app and extension updates.
@@ -166,6 +169,9 @@ object Notifications {
                 buildNotificationChannel(CHANNEL_INCOGNITO_MODE, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.pref_incognito_mode))
                 },
+                buildNotificationChannel(CHANNEL_STREAK_REMINDER, IMPORTANCE_DEFAULT) {
+                    setName(context.stringResource(MR.strings.shinku_streak_reminder_channel))
+                },
                 buildNotificationChannel(CHANNEL_APP_UPDATE, IMPORTANCE_DEFAULT) {
                     setGroup(GROUP_APK_UPDATES)
                     setName(context.stringResource(MR.strings.channel_app_updates))
@@ -175,7 +181,7 @@ object Notifications {
                     setName(context.stringResource(MR.strings.channel_ext_updates))
                 },
                 buildNotificationChannel(CHANNEL_REPO_HEALTH_SCAN, IMPORTANCE_LOW) {
-                    setName("Repo Health Scan")
+                    setName(context.stringResource(MR.strings.shinku_repo_scan_channel))
                     setGroup(GROUP_LIBRARY)
                     setShowBadge(false)
                 },

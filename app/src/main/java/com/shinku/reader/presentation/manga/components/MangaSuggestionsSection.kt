@@ -143,6 +143,18 @@ fun MangaSuggestionsSection(
                     }
                 }
             }
+        } else {
+            Text(
+                text = stringResource(MR.strings.shinku_no_inline_suggestions),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = MaterialTheme.padding.medium,
+                        vertical = MaterialTheme.padding.extraSmall,
+                    ),
+            )
         }
 
         if (showSeeAllButton) {

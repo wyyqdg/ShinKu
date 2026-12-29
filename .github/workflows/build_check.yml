@@ -31,6 +31,25 @@ jobs:
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Check code format
+        id: format
+        run: ./gradlew spotlessCheck -PspotlessRatchetFrom=67434a03337378aff6ffa87286bcdd4589672d1b
+
+      - name: Prepare formatting fix
+        if: failure() && steps.format.outcome == 'failure'
+        run: |
+          result=0
+          ./gradlew spotlessApply -PspotlessRatchetFrom=67434a03337378aff6ffa87286bcdd4589672d1b || result=$?
+          git diff --binary > formatting.patch
+          exit "$result"
+
+      - name: Upload formatting fix
+        if: failure() && steps.format.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: formatting-fix
+          path: formatting.patch
+
       - name: Build app and run unit tests
         run: ./gradlew :app:assembleDevDebug :app:testDevDebugUnitTest :data:testDebugUnitTest :domain:testDebugUnitTest :core:common:testDebugUnitTest
 
@@ -40,6 +59,59 @@ jobs:
           name: ShinKu-${{ github.sha }}.apk
           path: app/build/outputs/apk/dev/debug/ShinKu-dev-universal-debug.apk
 
-      - name: Check code format
-        # Keep all code changed since 2.8.6 clean while older violations are cleared.
-        run: ./gradlew spotlessCheck -PspotlessRatchetFrom=67434a03337378aff6ffa87286bcdd4589672d1b
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+
+  reader-regression:
+    name: Reader regression (API ${{ matrix.api }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 35]
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Set up gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run reader and provider regression tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew :app:connectedDevDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.package=com.shinku.reader.ui
+
+      - name: Upload Android test reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: reader-regression-api-${{ matrix.api }}
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/

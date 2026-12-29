@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,9 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
 import com.shinku.reader.domain.extensionrepo.model.hasPendingSigningKey
 import com.shinku.reader.domain.source.model.SourceHealthCategory
+import com.shinku.reader.extension.api.extensionIndexUrl
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.i18n.stringResource
@@ -52,6 +55,18 @@ import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.util.system.copyToClipboard
 import kotlinx.collections.immutable.ImmutableSet
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+internal fun repositoryIconUrls(repo: ExtensionRepo): List<String> {
+    val base = (repo.baseUrl.trimEnd('/') + "/").toHttpUrlOrNull()
+    val icon = repo.iconUrl?.trim()?.takeIf { it.isNotEmpty() }
+    val website = repo.website.trim().toHttpUrlOrNull()
+    return listOfNotNull(
+        icon?.let { base?.resolve(it) ?: it.toHttpUrlOrNull() },
+        website?.resolve("/favicon.ico"),
+    ).map { it.toString() }.distinct()
+}
 
 @Composable
 fun ExtensionReposContent(
@@ -136,12 +151,12 @@ private fun ExtensionRepoListItem(
 ) {
     val context = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
-    val iconUrl = remember(repo.iconUrl, repo.website) {
-        repo.iconUrl?.trim()?.takeIf { it.isNotEmpty() }
-            ?: repo.website.trim()
-                .takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                ?.toHttpUrlOrNull()
-                ?.let { "${it.scheme}://${it.host}/favicon.ico" }
+    val icons = remember(repo) { repositoryIconUrls(repo) }
+    var iconIndex by remember(icons) { mutableIntStateOf(0) }
+    val iconUrl = icons.getOrNull(iconIndex)
+    val copyIndex: () -> Unit = {
+        val url = Injekt.get<PreferenceStore>().extensionIndexUrl(repo.baseUrl)
+        context.copyToClipboard(url, url)
     }
 
     Surface(
@@ -159,6 +174,7 @@ private fun ExtensionRepoListItem(
                     SubcomposeAsyncImage(
                         model = iconUrl,
                         contentDescription = null,
+                        onError = { if (icons.getOrNull(iconIndex) == iconUrl) iconIndex++ },
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(40.dp)
@@ -223,8 +239,7 @@ private fun ExtensionRepoListItem(
                             text = { Text(stringResource(MR.strings.action_copy_to_clipboard)) },
                             onClick = {
                                 menuExpanded = false
-                                val url = "${repo.baseUrl}/index.min.json"
-                                context.copyToClipboard(url, url)
+                                copyIndex()
                             },
                         )
                         DropdownMenuItem(
@@ -249,12 +264,7 @@ private fun ExtensionRepoListItem(
                     )
                 }
 
-                IconButton(
-                    onClick = {
-                        val url = "${repo.baseUrl}/index.min.json"
-                        context.copyToClipboard(url, url)
-                    },
-                ) {
+                IconButton(onClick = copyIndex) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
                         contentDescription = stringResource(MR.strings.action_copy_to_clipboard),

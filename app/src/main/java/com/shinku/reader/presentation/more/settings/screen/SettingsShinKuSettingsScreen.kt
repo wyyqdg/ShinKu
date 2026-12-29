@@ -46,14 +46,15 @@ import com.shinku.reader.presentation.core.util.collectAsState
 import com.shinku.reader.presentation.more.components.ReaderIdentityDialog
 import com.shinku.reader.presentation.more.settings.Preference
 import com.shinku.reader.presentation.more.settings.screen.appearance.AppLanguageScreen
-import com.shinku.reader.presentation.more.settings.widget.ActiveCustomAiProviderPreferences
 import com.shinku.reader.presentation.more.settings.widget.AddCustomAiProviderDialog
 import com.shinku.reader.presentation.more.settings.widget.AiConnectionStatusCard
 import com.shinku.reader.presentation.more.settings.widget.AiCredentialState
 import com.shinku.reader.presentation.more.settings.widget.AiSetupHelper
+import com.shinku.reader.presentation.more.settings.widget.AiSetupSelection
 import com.shinku.reader.presentation.more.settings.widget.AiTestState
 import com.shinku.reader.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import com.shinku.reader.presentation.more.settings.widget.AppThemePreferenceWidget
+import com.shinku.reader.presentation.more.settings.widget.activeCustomAiProviderPreferences
 import com.shinku.reader.presentation.more.stats.badgeDisplayName
 import com.shinku.reader.ui.browse.migration.dead.DeadSourceScannerScreen
 import com.shinku.reader.ui.browse.migration.failed.FailedUpdatesMigrationScreen
@@ -263,8 +264,6 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         }
         val isCustomProvider = activeProvider == "custom" ||
             activeProvider.startsWith(CustomAiProvider.PROVIDER_PREFIX)
-        val isOpenAiCompatibleProvider = isCustomProvider ||
-            activeProvider in listOf("openrouter", "deepseek", "groq", "openai")
 
         val geminiKey by shinkuPreferences.geminiApiKey().collectAsState()
         val geminiModel by shinkuPreferences.geminiModel().collectAsState()
@@ -280,69 +279,37 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val translationEngine by shinkuPreferences.translationEngine().collectAsState()
         val askBeforeTranslation by shinkuPreferences.translationConsentRequired().collectAsState()
 
-        val activeKey: String
-        val activeModel: String
-        val activeUrl: String
-        when {
-            activeCustomProvider != null -> {
-                activeKey = activeCustomProvider.apiKey
-                activeModel = activeCustomProvider.model
-                activeUrl = activeCustomProvider.baseUrl
-            }
-            activeProvider == "custom" -> {
-                activeKey = openAiKey
-                activeModel = openAiModel
-                activeUrl = legacyCustomUrl
-            }
-            activeProvider == "openrouter" -> {
-                activeKey = openRouterKey
-                activeModel = openRouterModel
-                activeUrl = "https://openrouter.ai/api/v1"
-            }
-            activeProvider == "deepseek" -> {
-                activeKey = deepSeekKey
-                activeModel = deepSeekModel
-                activeUrl = "https://api.deepseek.com/v1"
-            }
-            activeProvider == "groq" -> {
-                activeKey = groqKey
-                activeModel = groqModel
-                activeUrl = "https://api.groq.com/openai/v1"
-            }
-            activeProvider == "openai" -> {
-                activeKey = openAiKey
-                activeModel = openAiModel
-                activeUrl = ShinKuPreferences.DEFAULT_OPENAI_BASE_URL
-            }
-            else -> {
-                activeKey = geminiKey
-                activeModel = geminiModel
-                activeUrl = ""
-            }
+        val selection = remember(
+            rawProvider, activeProvider, geminiKey, geminiModel, openRouterKey, openRouterModel, openAiKey, openAiModel,
+            deepSeekKey, deepSeekModel, groqKey, groqModel, customProviders, legacyCustomUrl,
+        ) {
+            AiSetupSelection(aiEngineRegistry, activeProvider, geminiKey, geminiModel)
         }
+        val compatibleConfig = selection.compatible
+        val resolvedProvider = selection.provider
+        val activeKey = selection.key
+        val activeModel = selection.model
+        val activeUrl = selection.url
 
-        var testState by remember(activeProvider, activeKey, activeModel, activeUrl) { mutableStateOf(AiTestState.UNTESTED) }
-        var testDetail by remember(activeProvider, activeKey, activeModel, activeUrl) { mutableStateOf<String?>(null) }
-        val rawSetupSnapshot = remember(activeProvider, activeKey, activeModel, activeUrl, translationEngine) {
-            AiSetupHelper.buildSnapshot(
-                provider = activeProvider,
-                apiKey = activeKey,
-                model = activeModel,
-                baseUrl = activeUrl,
-                translationEngine = translationEngine,
-            )
-        }
+        var testState by remember(resolvedProvider, activeKey, activeModel, activeUrl) { mutableStateOf(AiTestState.UNTESTED) }
+        var testDetail by remember(resolvedProvider, activeKey, activeModel, activeUrl) { mutableStateOf<String?>(null) }
+        val rawSetupSnapshot = remember(selection, translationEngine) { selection.snapshot(translationEngine) }
         val customFallbackLabel = stringResource(MR.strings.shinku_ai_provider_short_custom)
-        val providerLabel = activeCustomProvider?.let { provider ->
+        val resolvedLabel = customProviders.firstOrNull { it.providerKey == resolvedProvider }?.let { provider ->
             provider.name.trim().ifBlank { customFallbackLabel }
         } ?: when {
-            isCustomProvider -> customFallbackLabel
-            activeProvider == "auto" -> stringResource(MR.strings.shinku_ai_provider_short_auto)
-            activeProvider == "openrouter" -> "OpenRouter"
-            activeProvider == "deepseek" -> "DeepSeek"
-            activeProvider == "groq" -> "Groq"
-            activeProvider == "openai" -> "OpenAI"
+            AiSetupHelper.isCustomProvider(resolvedProvider) -> customFallbackLabel
+            resolvedProvider == "auto" -> stringResource(MR.strings.shinku_ai_provider_short_auto)
+            resolvedProvider == "openrouter" -> "OpenRouter"
+            resolvedProvider == "deepseek" -> "DeepSeek"
+            resolvedProvider == "groq" -> "Groq"
+            resolvedProvider == "openai" -> "OpenAI"
             else -> "Google Gemini"
+        }
+        val providerLabel = if (activeProvider == "auto" && resolvedProvider != "auto") {
+            "${stringResource(MR.strings.shinku_ai_provider_short_auto)} · $resolvedLabel"
+        } else {
+            resolvedLabel
         }
         val hasCloudCredentials = rawSetupSnapshot.credentialState == AiCredentialState.CONFIGURED ||
             rawSetupSnapshot.credentialState == AiCredentialState.OPTIONAL_LOCAL
@@ -357,8 +324,12 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 AiCredentialState.MISSING_BASE_URL -> stringResource(MR.strings.shinku_ai_credential_missing_base_url)
                 AiCredentialState.OPTIONAL_LOCAL -> stringResource(MR.strings.shinku_ai_credential_local)
             },
-            modelSummary = if (isCustomProvider) {
-                activeModel.ifBlank { rawSetupSnapshot.modelSummary }
+            modelSummary = if (compatibleConfig?.isCustom == true) {
+                if (activeModel.equals("auto", ignoreCase = true)) {
+                    stringResource(MR.strings.shinku_ai_model_auto_fallback)
+                } else {
+                    activeModel.ifBlank { rawSetupSnapshot.modelSummary }
+                }
             } else if (rawSetupSnapshot.modelSummary.equals("Auto", ignoreCase = true)) {
                 stringResource(MR.strings.shinku_ai_model_auto)
             } else {
@@ -415,7 +386,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         }.toImmutableMap()
         val fetchModels: suspend (String, String) -> Result<List<String>> = { baseUrl, apiKey ->
             openAiEngine?.listModels(baseUrl, apiKey)
-                ?: Result.failure(IllegalStateException("OpenAI-compatible engine is unavailable"))
+                ?: Result.failure(IllegalStateException(context.stringResource(MR.strings.shinku_models_engine_unavailable)))
         }
 
         val items = buildList<Preference.PreferenceItem<out Any, out Any>> {
@@ -537,19 +508,17 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     val customProvider = activeCustomProvider
                     if (customProvider != null) {
                         val customIndex = customProviders.indexOfFirst { it.id == customProvider.id }
-                        add(
-                            Preference.PreferenceItem.CustomPreference(title = "") {
-                                ActiveCustomAiProviderPreferences(
-                                    provider = customProvider,
-                                    canMoveUp = customIndex > 0,
-                                    canMoveDown = customIndex >= 0 && customIndex < customProviders.lastIndex,
-                                    onUpdate = { shinkuPreferences.upsertCustomAiProvider(it) },
-                                    onMoveUp = { shinkuPreferences.moveCustomAiProvider(customProvider.id, -1) },
-                                    onMoveDown = { shinkuPreferences.moveCustomAiProvider(customProvider.id, 1) },
-                                    onDelete = { shinkuPreferences.deleteCustomAiProvider(customProvider.id) },
-                                    fetchModels = fetchModels,
-                                )
-                            },
+                        addAll(
+                            activeCustomAiProviderPreferences(
+                                provider = customProvider,
+                                canMoveUp = customIndex > 0,
+                                canMoveDown = customIndex >= 0 && customIndex < customProviders.lastIndex,
+                                onUpdate = { shinkuPreferences.upsertCustomAiProvider(it) },
+                                onMoveUp = { shinkuPreferences.moveCustomAiProvider(customProvider.id, -1) },
+                                onMoveDown = { shinkuPreferences.moveCustomAiProvider(customProvider.id, 1) },
+                                onDelete = { shinkuPreferences.deleteCustomAiProvider(customProvider.id) },
+                                fetchModels = fetchModels,
+                            ),
                         )
                     } else {
                         add(
@@ -572,7 +541,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     addAll(
                         com.shinku.reader.presentation.more.settings.widget.geminiModelPreferences(
                             modelPreference = shinkuPreferences.geminiModel(),
-                            apiKey = activeKey,
+                            apiKey = geminiKey,
                             autoLoad = LocalNavigator.current?.lastItem == ShinKuSettingsSectionScreen(ShinKuSettingsSection.AI),
                             loadModels = { key, refresh ->
                                 withIOContext {
@@ -595,8 +564,6 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                             testDetail = testDetail,
                             onTestConnection = {
                                 if (testState == AiTestState.TESTING) return@AiConnectionStatusCard
-                                val hasAutoOpenAiFallback = activeProvider == "auto" &&
-                                    activeKey.isBlank() && openAiEngine?.isAvailable == true
                                 when (setupSnapshot.credentialState) {
                                     AiCredentialState.MISSING_BASE_URL -> {
                                         val msg = context.stringResource(MR.strings.shinku_ai_missing_base_url_for_test)
@@ -606,16 +573,14 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                         return@AiConnectionStatusCard
                                     }
                                     AiCredentialState.MISSING_KEY -> {
-                                        if (!hasAutoOpenAiFallback) {
-                                            val msg = context.stringResource(
-                                                MR.strings.shinku_ai_missing_key_for_test,
-                                                setupSnapshot.providerLabel,
-                                            )
-                                            testState = AiTestState.FAILED
-                                            testDetail = msg
-                                            context.toast(msg)
-                                            return@AiConnectionStatusCard
-                                        }
+                                        val msg = context.stringResource(
+                                            MR.strings.shinku_ai_missing_key_for_test,
+                                            setupSnapshot.providerLabel,
+                                        )
+                                        testState = AiTestState.FAILED
+                                        testDetail = msg
+                                        context.toast(msg)
+                                        return@AiConnectionStatusCard
                                     }
                                     AiCredentialState.CONFIGURED, AiCredentialState.OPTIONAL_LOCAL -> Unit
                                 }
@@ -625,17 +590,14 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                 scope.launch {
                                     try {
                                         val startTime = System.currentTimeMillis()
-                                        if (isOpenAiCompatibleProvider || hasAutoOpenAiFallback) {
-                                            val result = withIOContext {
-                                                val engine = aiEngineRegistry.getActiveEngine()
-                                                engine.generateText("Respond with 'OK'")
-                                            }
+                                        if (compatibleConfig != null && openAiEngine != null) {
+                                            val result = openAiEngine.testReaderConnection(compatibleConfig)
                                             val latency = System.currentTimeMillis() - startTime
                                             if (result.isSuccess) {
                                                 val detail = context.stringResource(
                                                     MR.strings.shinku_ai_test_success,
                                                     setupSnapshot.providerLabel,
-                                                    setupSnapshot.modelSummary,
+                                                    result.getOrThrow(),
                                                     latency,
                                                 )
                                                 testState = AiTestState.CONNECTED
@@ -646,7 +608,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                                     context,
                                                     result.exceptionOrNull()?.message,
                                                     activeKey,
-                                                    activeProvider,
+                                                    resolvedProvider,
                                                     setupSnapshot.providerLabel,
                                                 )
                                                 testState = AiTestState.FAILED
@@ -672,7 +634,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                                     context,
                                                     rawDetail,
                                                     apiKey,
-                                                    activeProvider,
+                                                    resolvedProvider,
                                                     setupSnapshot.providerLabel,
                                                 )
                                                 testState = AiTestState.FAILED
@@ -687,7 +649,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                             context,
                                             e.message,
                                             activeKey,
-                                            activeProvider,
+                                            resolvedProvider,
                                             setupSnapshot.providerLabel,
                                         )
                                         testState = AiTestState.FAILED
@@ -1221,6 +1183,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         uiPreferences: UiPreferences,
         shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences,
     ): Preference.PreferenceGroup {
+        val context = LocalContext.current
         val previewsRowCount by uiPreferences.previewsRowCount().collectAsState()
         val nickname by shinkuPreferences.readerNickname().collectAsState()
         val equippedTitle by shinkuPreferences.equippedBadgeTitle().collectAsState()
@@ -1251,8 +1214,26 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     onClick = { showIdentityDialog = true },
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.streakReminderEnabled(),
+                    title = stringResource(MR.strings.shinku_streak_reminder_title),
+                    subtitle = stringResource(MR.strings.shinku_streak_reminder_summary),
+                    onValueChanged = { enabled ->
+                        com.shinku.reader.data.notification.StreakReminderJob.setupTask(
+                            context = context,
+                            enabled = enabled,
+                            forceUpdate = true,
+                        )
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.expandFilters(),
                     title = stringResource(SYMR.strings.toggle_expand_search_filters),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.showInlineSuggestions(),
+                    title = stringResource(MR.strings.shinku_inline_suggestions),
+                    subtitle = stringResource(MR.strings.shinku_inline_suggestions_summary),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.recommendsInOverflow(),

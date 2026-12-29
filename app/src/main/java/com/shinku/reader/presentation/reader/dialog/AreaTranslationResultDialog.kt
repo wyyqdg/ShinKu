@@ -58,6 +58,7 @@ fun AreaTranslationResultDialog(
     onDismissRequest: () -> Unit,
     onSelectAnotherArea: () -> Unit,
     onApplyOverlay: (() -> Unit)? = null,
+    isPartial: Boolean = false,
 ) {
     val languageLabel = localizedLanguageLabel(targetLanguage)
     val context = LocalContext.current
@@ -125,6 +126,14 @@ fun AreaTranslationResultDialog(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (isPartial) {
+                    Text(
+                        text = stringResource(MR.strings.shinku_area_translation_partial),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
                 // Translated text card
                 Surface(
                     shape = SanctuaryShapes.card,

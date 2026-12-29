@@ -121,7 +121,6 @@ import com.shinku.reader.ui.manga.MergedMangaData
 import com.shinku.reader.ui.manga.PagePreviewState
 import com.shinku.reader.util.system.copyToClipboard
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
-import eu.kanade.tachiyomi.source.isLocalOrStub
 import eu.kanade.tachiyomi.source.local.isLocal
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.Lanraragi
@@ -498,9 +497,8 @@ private fun MangaScreenSmallImpl(
                 }
 
                 item(key = MangaScreenItem.INFO_BUTTONS) {
-                    val showInlineSuggestions = !state.showRecommendationsInOverflow && !state.source.isLocalOrStub()
                     MangaInfoButtons(
-                        showRecommendsButton = !state.showRecommendationsInOverflow && !showInlineSuggestions,
+                        showRecommendsButton = !state.showRecommendationsInOverflow && !state.showInlineSuggestions,
                         showMergeWithAnotherButton = state.showMergeWithAnother,
                         showVibeButton = state.showVibeButton,
                         onRecommendClicked = onRecommendClicked,
@@ -509,12 +507,12 @@ private fun MangaScreenSmallImpl(
                     )
                 }
 
-                if (!state.showRecommendationsInOverflow && !state.source.isLocalOrStub()) {
+                if (state.showInlineSuggestions) {
                     item(key = MangaScreenItem.SUGGESTIONS) {
                         MangaSuggestionsSection(
                             suggestions = state.suggestions,
                             isLoading = state.isLoadingSuggestions,
-                            showSeeAllButton = true,
+                            showSeeAllButton = !state.showRecommendationsInOverflow,
                             onSuggestionClick = onSuggestionClicked,
                             onSeeAllClick = onRecommendClicked,
                         )
@@ -536,7 +534,13 @@ private fun MangaScreenSmallImpl(
                     item(key = MangaScreenItem.SIMILAR_VIBES) {
                         SimilarVibesSection(
                             mangaList = state.similarVibes,
-                            onClick = { onSearch(it.title, true) },
+                            onClick = {
+                                if (it.source != -1L && it.id > 0L) {
+                                    onSuggestionClicked(it)
+                                } else {
+                                    onSearch(it.title, true)
+                                }
+                            },
                         )
                     }
                 }

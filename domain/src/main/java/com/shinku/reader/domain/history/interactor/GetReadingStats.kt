@@ -4,11 +4,19 @@ import com.shinku.reader.domain.chapter.repository.ChapterRepository
 import com.shinku.reader.domain.history.model.Badge
 import com.shinku.reader.domain.history.model.BadgeCategory
 import com.shinku.reader.domain.history.model.BadgeTier
+import com.shinku.reader.domain.history.model.History
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
 import com.shinku.reader.domain.history.model.SanctuaryXpEngine
+import com.shinku.reader.domain.history.model.StreakStatus
 import com.shinku.reader.domain.history.repository.HistoryRepository
 import com.shinku.reader.domain.manga.repository.MangaRepository
 import uy.kohesive.injekt.api.get
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -32,49 +40,125 @@ class GetReadingStats(
         return durations.entries.sortedByDescending { it.value }.take(10).map { it.key }
     }
 
-    suspend fun await(
-        libraryMangaCount: Int = 0,
-        completedMangaCount: Int = 0,
-        trackedTitleCount: Int = 0,
-        trackerCount: Int = 0,
-        readChapterCount: Int = 0,
-    ): ReadingStats {
+    data class StreakSummary(
+        val currentStreak: Int,
+        val longestStreak: Int,
+        val streakStatus: StreakStatus,
+        val shieldProtectedDays: Int,
+        val availableShields: Int,
+        val dailyCheckInDone: Boolean,
+    )
+
+    private data class StreakMetrics(
+        val currentStreak: Int,
+        val longestStreak: Int,
+        val streakStatus: StreakStatus,
+        val shieldProtectedDays: Int,
+        val bonusShields: Int,
+        val dailyCheckInDone: Boolean,
+        val allCheckInKeys: Set<String>,
+        val checkInDates: List<LocalDate>,
+        val todayLocal: LocalDate,
+        val dailyDurations: MutableMap<Date, Long>,
+    )
+
+    /** Lightweight streak-only query for background reminders without loading manga/chapters. */
+    suspend fun getStreakSummary(
+        dailyCheckInDate: String? = null,
+        dailyCheckInDates: Set<String> = emptySet(),
+    ): StreakSummary {
         val history = historyRepository.getAllHistory()
-        val totalDuration = history.sumOf { it.readDuration }
+        val zone = ZoneId.systemDefault()
+        val metrics = computeStreakMetrics(history, dailyCheckInDate, dailyCheckInDates, zone)
+        val todayMs = metrics.dailyDurations[toDate(metrics.todayLocal, zone)] ?: 0L
+        val dailyMinutesToday = TimeUnit.MILLISECONDS.toMinutes(todayMs).toInt()
+        val questShields = (if (dailyMinutesToday >= 15) 1 else 0) + (if (metrics.dailyCheckInDone) 1 else 0)
+        val availableShields = SanctuaryXpEngine.calculateAvailableShields(
+            currentStreak = metrics.currentStreak,
+            questShields = questShields,
+            bonusShields = metrics.bonusShields,
+            shieldProtectedDays = metrics.shieldProtectedDays,
+        )
+        return StreakSummary(
+            currentStreak = metrics.currentStreak,
+            longestStreak = metrics.longestStreak,
+            streakStatus = metrics.streakStatus,
+            shieldProtectedDays = metrics.shieldProtectedDays,
+            availableShields = availableShields,
+            dailyCheckInDone = metrics.dailyCheckInDone,
+        )
+    }
 
-        // Calculate Streaks
-        val readDates = history.mapNotNull { it.readAt }
-            .map { truncateDate(it) }
-            .distinct()
-            .sortedDescending()
+    private fun computeStreakMetrics(
+        history: List<History>,
+        dailyCheckInDate: String?,
+        dailyCheckInDates: Set<String>,
+        zone: ZoneId,
+    ): StreakMetrics {
+        val todayLocal = LocalDate.now(zone)
+        val allCheckInKeys = buildSet {
+            addAll(dailyCheckInDates)
+            if (!dailyCheckInDate.isNullOrBlank()) add(dailyCheckInDate)
+        }
+        val dailyCheckInDone = todayDateKey(toDate(todayLocal, zone)) in allCheckInKeys
 
-        val todayDate = truncateDate(Date())
+        val checkInDates = allCheckInKeys.mapNotNull { key ->
+            try {
+                LocalDate.parse(key, DATE_KEY_FORMATTER)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        val dailyDurations = mutableMapOf<Date, Long>()
+        val readLocalDates = LinkedHashSet<LocalDate>()
+        val dailyMsByLocalDate = mutableMapOf<LocalDate, Long>()
+
+        history.forEach { entry ->
+            entry.readAt?.let { readAt ->
+                val localDate = Instant.ofEpochMilli(readAt.time).atZone(zone).toLocalDate()
+                readLocalDates.add(localDate)
+                dailyMsByLocalDate[localDate] = (dailyMsByLocalDate[localDate] ?: 0L) + entry.readDuration
+                val dateKey = toDate(localDate, zone)
+                dailyDurations[dateKey] = (dailyDurations[dateKey] ?: 0L) + entry.readDuration
+            }
+        }
+
+        // Carried-over quest shields from recent 14 days (prior to today): check-in or 15m+ focus days
+        val focusThresholdMs = TimeUnit.MINUTES.toMillis(15)
+        val cutoffLocal = todayLocal.minusDays(14)
+        val recentQuestShieldDays = buildSet {
+            checkInDates.forEach { if (it.isBefore(todayLocal) && !it.isBefore(cutoffLocal)) add(it) }
+            dailyMsByLocalDate.forEach { (d, ms) ->
+                if (ms >= focusThresholdMs && d.isBefore(todayLocal) && !d.isBefore(cutoffLocal)) add(d)
+            }
+        }
+        val bonusShields = recentQuestShieldDays.size.coerceAtMost(2)
+
+        val activityLocalDates = (readLocalDates + checkInDates).distinct().sortedDescending()
+
         var currentStreak = 0
         var shieldProtectedDays = 0
-        if (readDates.isNotEmpty()) {
-            val yesterday = Calendar.getInstance().apply {
-                time = todayDate
-                add(Calendar.DAY_OF_YEAR, -1)
-            }.time
-            val twoDaysAgo = Calendar.getInstance().apply {
-                time = todayDate
-                add(Calendar.DAY_OF_YEAR, -2)
-            }.time
+        var streakStatus = StreakStatus.INACTIVE
 
-            if (readDates[0] == todayDate || readDates[0] == yesterday || readDates[0] == twoDaysAgo) {
-                if (readDates[0] == twoDaysAgo) {
+        if (activityLocalDates.isNotEmpty()) {
+            val yesterday = todayLocal.minusDays(1)
+            val twoDaysAgo = todayLocal.minusDays(2)
+            val latest = activityLocalDates[0]
+
+            if (latest == todayLocal || latest == yesterday || latest == twoDaysAgo) {
+                if (latest == twoDaysAgo) {
                     shieldProtectedDays++
                 }
                 currentStreak = 1
-                for (i in 0 until readDates.size - 1) {
-                    val current = readDates[i]
-                    val next = readDates[i + 1]
-                    val diffDays = kotlin.math.round(
-                        (current.time - next.time).toDouble() / TimeUnit.DAYS.toMillis(1),
-                    ).toLong()
+                for (index in 0 until activityLocalDates.size - 1) {
+                    val current = activityLocalDates[index]
+                    val next = activityLocalDates[index + 1]
+                    val diffDays = ChronoUnit.DAYS.between(next, current)
+                    val maxShieldBudget = (1 + currentStreak / 7 + bonusShields).coerceAtMost(5)
                     if (diffDays <= 1L) {
                         currentStreak++
-                    } else if (diffDays == 2L && shieldProtectedDays < (1 + currentStreak / 7)) {
+                    } else if (diffDays == 2L && shieldProtectedDays < maxShieldBudget) {
                         // Streak Shield automatically bridges a 1-day missed gap
                         shieldProtectedDays++
                         currentStreak++
@@ -82,8 +166,53 @@ class GetReadingStats(
                         break
                     }
                 }
+                streakStatus = when {
+                    currentStreak <= 0 -> StreakStatus.INACTIVE
+                    latest == todayLocal -> StreakStatus.SAFE_TODAY
+                    latest == yesterday -> StreakStatus.AT_RISK
+                    latest == twoDaysAgo -> StreakStatus.SHIELD_ACTIVE
+                    else -> StreakStatus.INACTIVE
+                }
             }
         }
+
+        val longestStreak = calculateLongestLocalStreak(activityLocalDates, currentStreak)
+
+        return StreakMetrics(
+            currentStreak = currentStreak,
+            longestStreak = longestStreak,
+            streakStatus = streakStatus,
+            shieldProtectedDays = shieldProtectedDays,
+            bonusShields = bonusShields,
+            dailyCheckInDone = dailyCheckInDone,
+            allCheckInKeys = allCheckInKeys,
+            checkInDates = checkInDates,
+            todayLocal = todayLocal,
+            dailyDurations = dailyDurations,
+        )
+    }
+
+    suspend fun await(
+        libraryMangaCount: Int = 0,
+        completedMangaCount: Int = 0,
+        trackedTitleCount: Int = 0,
+        trackerCount: Int = 0,
+        readChapterCount: Int = 0,
+        dailyCheckInDate: String? = null,
+        dailyCheckInDates: Set<String> = emptySet(),
+    ): ReadingStats {
+        val history = historyRepository.getAllHistory()
+        val totalDuration = history.sumOf { it.readDuration }
+        val zone = ZoneId.systemDefault()
+
+        val streakMetrics = computeStreakMetrics(history, dailyCheckInDate, dailyCheckInDates, zone)
+        val currentStreak = streakMetrics.currentStreak
+        val longestStreak = streakMetrics.longestStreak
+        val shieldProtectedDays = streakMetrics.shieldProtectedDays
+        val streakStatus = streakMetrics.streakStatus
+        val dailyCheckInDone = streakMetrics.dailyCheckInDone
+        val dailyDurations = streakMetrics.dailyDurations
+        val todayDate = toDate(streakMetrics.todayLocal, zone)
 
         // Stats Breakdown
         val allManga = mangaRepository.getAll().associateBy { it.id }
@@ -97,7 +226,6 @@ class GetReadingStats(
 
         var totalPages = 0L
         val dailyPages = mutableMapOf<Date, Long>()
-        val dailyDurations = mutableMapOf<Date, Long>()
         var nightOwlDuration = 0L
         var earlyBirdDuration = 0L
         var lunchDuration = 0L
@@ -112,16 +240,18 @@ class GetReadingStats(
             val mangaId = allChapters[entry.chapterId]?.mangaId
             val manga = allManga[mangaId]
 
-            // Genres
-            manga?.genre?.forEach { genre ->
+            // Genres (increment category counters at most once per history entry)
+            val genres = manga?.genre.orEmpty()
+            genres.forEach { genre ->
                 genreDuration[genre] = (genreDuration[genre] ?: 0L) + entry.readDuration
                 genreReadCount[genre] = (genreReadCount[genre] ?: 0) + 1
-
-                val g = genre.lowercase(Locale.ENGLISH)
-                if (g.contains("action") || g.contains("shounen")) actionChapters++
-                if (g.contains("romance") || g.contains("shoujo")) romanceChapters++
-                if (g.contains("fantasy") || g.contains("isekai")) fantasyChapters++
-                if (g.contains("slice of life") || g.contains("comedy")) solChapters++
+            }
+            if (genres.isNotEmpty()) {
+                val lowerGenres = genres.map { it.lowercase(Locale.ENGLISH) }
+                if (lowerGenres.any { it.contains("action") || it.contains("shounen") }) actionChapters++
+                if (lowerGenres.any { it.contains("romance") || it.contains("shoujo") }) romanceChapters++
+                if (lowerGenres.any { it.contains("fantasy") || it.contains("isekai") }) fantasyChapters++
+                if (lowerGenres.any { it.contains("slice of life") || it.contains("comedy") }) solChapters++
             }
 
             // Authors
@@ -133,10 +263,9 @@ class GetReadingStats(
 
             // Time of Day and special habits
             entry.readAt?.let { readAt ->
-                val calendar = Calendar.getInstance()
-                calendar.time = readAt
-                val hour = calendar.get(Calendar.HOUR_OF_DAY)
-                val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
+                val zoned = Instant.ofEpochMilli(readAt.time).atZone(zone)
+                val hour = zoned.hour
+                val dayOfWeek = zoned.dayOfWeek
 
                 timeOfDayHistory[hour] = (timeOfDayHistory[hour] ?: 0L) + entry.readDuration
 
@@ -148,13 +277,11 @@ class GetReadingStats(
                     lunchDuration += entry.readDuration
                 }
 
-                if (dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY) {
+                if (dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY) {
                     weekendDuration += entry.readDuration
                 }
 
-                val dateKey = truncateDate(readAt)
-                dailyDurations[dateKey] = (dailyDurations[dateKey] ?: 0L) + entry.readDuration
-
+                val dateKey = toDate(zoned.toLocalDate(), zone)
                 val chapter = allChapters[entry.chapterId]
                 val pages = if (chapter?.read == true) {
                     if (chapter.lastPageRead > 0) chapter.lastPageRead else 20L
@@ -166,12 +293,22 @@ class GetReadingStats(
             }
         }
 
+        // Mark check-in-only days with minimal duration so they appear on the consistency heatmap
+        // without inflating totalDuration.
+        streakMetrics.checkInDates.forEach { localDate ->
+            val date = toDate(localDate, zone)
+            if ((dailyDurations[date] ?: 0L) == 0L) {
+                dailyDurations[date] = 1L
+            }
+        }
+
         val maxDailyDuration = if (dailyDurations.isNotEmpty()) dailyDurations.values.maxOrNull() ?: 0L else 0L
         val averageVelocity = if (totalDuration > 0) {
             (totalPages.toDouble() / (totalDuration.toDouble() / 60000.0))
         } else {
             0.0
         }
+        val velocityForBadges = if (totalDuration >= TimeUnit.MINUTES.toMillis(10)) averageVelocity else 0.0
 
         val dailyVelocity = dailyDurations.mapValues { (date, duration) ->
             val pages = dailyPages[date] ?: 0L
@@ -198,14 +335,14 @@ class GetReadingStats(
 
         val badges = calculateBadges(
             totalDuration = totalDuration,
-            currentStreak = currentStreak,
+            longestStreak = longestStreak,
             genreCount = genreReadCount.size,
             nightOwlDuration = nightOwlDuration,
             earlyBirdDuration = earlyBirdDuration,
             lunchDuration = lunchDuration,
             weekendDuration = weekendDuration,
             maxDailyDuration = maxDailyDuration,
-            averageVelocity = averageVelocity,
+            averageVelocity = velocityForBadges,
             chapterCount = effectiveChapterCount,
             libraryCount = actualLibraryCount,
             completedCount = actualCompletedCount,
@@ -218,7 +355,9 @@ class GetReadingStats(
         )
 
         val dailyChaptersToday = history.count { entry ->
-            entry.readAt?.let { truncateDate(it) == todayDate } == true
+            entry.readAt?.let {
+                Instant.ofEpochMilli(it.time).atZone(zone).toLocalDate() == streakMetrics.todayLocal
+            } == true
         }
         val dailyMinutesToday = TimeUnit.MILLISECONDS.toMinutes(dailyDurations[todayDate] ?: 0L).toInt()
         val earnedBadges = badges.filter { it.isEarned }
@@ -231,11 +370,17 @@ class GetReadingStats(
             dailyChaptersToday = dailyChaptersToday,
             dailyMinutesToday = dailyMinutesToday,
             shieldProtectedDays = shieldProtectedDays,
+            dailyCheckInDone = dailyCheckInDone,
+            streakStatus = streakStatus,
+            longestStreak = longestStreak,
+            totalCheckInDays = streakMetrics.allCheckInKeys.size,
+            bonusShields = streakMetrics.bonusShields,
         )
 
         return ReadingStats(
             totalReadDuration = totalDuration,
             currentStreak = currentStreak,
+            longestStreak = longestStreak,
             bestGenres = genreDuration.entries.sortedByDescending { it.value }.take(10).map { it.key },
             bestAuthors = authorDuration.entries.sortedByDescending { it.value }.take(10).map { it.key },
             genreReadCount = genreReadCount,
@@ -251,7 +396,7 @@ class GetReadingStats(
 
     private fun calculateBadges(
         totalDuration: Long,
-        currentStreak: Int,
+        longestStreak: Int,
         genreCount: Int,
         nightOwlDuration: Long,
         earlyBirdDuration: Long,
@@ -297,15 +442,15 @@ class GetReadingStats(
         badges.add(createBadge("chap_5000", "Archivist Supreme", "Read 5,000 chapters", BadgeCategory.CHAPTERS, BadgeTier.PLATINUM, "chapter", chapterCount, 5000, "", "An astonishing library of 5,000 chapters read."))
         badges.add(createBadge("chap_10000", "Transcendent", "Read 10,000 chapters", BadgeCategory.CHAPTERS, BadgeTier.MYTHIC, "chapter", chapterCount, 10000, "", "Supreme reader mastery with 10,000 chapters read."))
 
-        // 3. Daily Streaks
-        badges.add(createBadge("streak_3", "Ignition", "Maintain a 3-day reading streak", BadgeCategory.STREAKS, BadgeTier.BRONZE, "streak", currentStreak, 3, " days", "Read at least one chapter every day for 3 days."))
-        badges.add(createBadge("streak_7", "Weekly Warrior", "Maintain a 7-day reading streak", BadgeCategory.STREAKS, BadgeTier.BRONZE, "streak", currentStreak, 7, " days", "Keep your reading habit unbroken for a full week."))
-        badges.add(createBadge("streak_14", "Fortnight Flame", "Maintain a 14-day reading streak", BadgeCategory.STREAKS, BadgeTier.SILVER, "streak", currentStreak, 14, " days", "Two consecutive weeks of daily reading."))
-        badges.add(createBadge("streak_30", "Monthly Master", "Maintain a 30-day reading streak", BadgeCategory.STREAKS, BadgeTier.SILVER, "streak", currentStreak, 30, " days", "Read every day for an entire 30-day month."))
-        badges.add(createBadge("streak_60", "Bimonthly Titan", "Maintain a 60-day reading streak", BadgeCategory.STREAKS, BadgeTier.GOLD, "streak", currentStreak, 60, " days", "Two months without missing a single day of reading."))
-        badges.add(createBadge("streak_100", "Centennial Streak", "Maintain a 100-day reading streak", BadgeCategory.STREAKS, BadgeTier.GOLD, "streak", currentStreak, 100, " days", "Cross the historic 100-day consecutive streak."))
-        badges.add(createBadge("streak_180", "Half-Year Habit", "Maintain a 180-day reading streak", BadgeCategory.STREAKS, BadgeTier.PLATINUM, "streak", currentStreak, 180, " days", "Half a year of continuous daily manga enjoyment."))
-        badges.add(createBadge("streak_365", "Year of the Reader", "Maintain a 365-day reading streak", BadgeCategory.STREAKS, BadgeTier.MYTHIC, "streak", currentStreak, 365, " days", "A legendary achievement: reading daily for 365 days."))
+        // 3. Daily Streaks (evaluated against longestStreak so unlocked streak badges never re-lock)
+        badges.add(createBadge("streak_3", "Ignition", "Maintain a 3-day reading streak", BadgeCategory.STREAKS, BadgeTier.BRONZE, "streak", longestStreak, 3, " days", "Read at least one chapter every day for 3 days."))
+        badges.add(createBadge("streak_7", "Weekly Warrior", "Maintain a 7-day reading streak", BadgeCategory.STREAKS, BadgeTier.BRONZE, "streak", longestStreak, 7, " days", "Keep your reading habit unbroken for a full week."))
+        badges.add(createBadge("streak_14", "Fortnight Flame", "Maintain a 14-day reading streak", BadgeCategory.STREAKS, BadgeTier.SILVER, "streak", longestStreak, 14, " days", "Two consecutive weeks of daily reading."))
+        badges.add(createBadge("streak_30", "Monthly Master", "Maintain a 30-day reading streak", BadgeCategory.STREAKS, BadgeTier.SILVER, "streak", longestStreak, 30, " days", "Read every day for an entire 30-day month."))
+        badges.add(createBadge("streak_60", "Bimonthly Titan", "Maintain a 60-day reading streak", BadgeCategory.STREAKS, BadgeTier.GOLD, "streak", longestStreak, 60, " days", "Two months without missing a single day of reading."))
+        badges.add(createBadge("streak_100", "Centennial Streak", "Maintain a 100-day reading streak", BadgeCategory.STREAKS, BadgeTier.GOLD, "streak", longestStreak, 100, " days", "Cross the historic 100-day consecutive streak."))
+        badges.add(createBadge("streak_180", "Half-Year Habit", "Maintain a 180-day reading streak", BadgeCategory.STREAKS, BadgeTier.PLATINUM, "streak", longestStreak, 180, " days", "Half a year of continuous daily manga enjoyment."))
+        badges.add(createBadge("streak_365", "Year of the Reader", "Maintain a 365-day reading streak", BadgeCategory.STREAKS, BadgeTier.MYTHIC, "streak", longestStreak, 365, " days", "A legendary achievement: reading daily for 365 days."))
 
         // 4. Collection & Completion
         badges.add(createBadge("lib_10", "Personal Shelf", "Add 10 manga to your library", BadgeCategory.COLLECTION, BadgeTier.BRONZE, "library", libraryCount, 10, "", "Bookmark 10 titles to your personal library."))
@@ -419,5 +564,96 @@ class GetReadingStats(
         val dailyVelocity: Map<Date, Double>,
         val badges: List<Badge>,
         val levelInfo: SanctuaryLevelInfo,
+        val longestStreak: Int = currentStreak,
     )
+
+    companion object {
+        private val DATE_KEY_FORMATTER: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+        private fun toDate(localDate: LocalDate, zone: ZoneId): Date =
+            Date.from(localDate.atStartOfDay(zone).toInstant())
+
+        internal fun calculateLongestLocalStreak(sortedDescendingDates: List<LocalDate>, currentStreak: Int): Int {
+            if (sortedDescendingDates.isEmpty()) return currentStreak
+            var longest = 1
+            var run = 1
+            for (index in 0 until sortedDescendingDates.size - 1) {
+                val current = sortedDescendingDates[index]
+                val next = sortedDescendingDates[index + 1]
+                val diffDays = ChronoUnit.DAYS.between(next, current)
+                if (diffDays <= 1L) {
+                    run++
+                    if (run > longest) longest = run
+                } else {
+                    run = 1
+                }
+            }
+            return maxOf(longest, currentStreak)
+        }
+
+        fun todayDateKey(date: Date = Date()): String =
+            java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
+
+        fun parseDateKey(key: String): Date? {
+            if (key.isBlank()) return null
+            return try {
+                val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                    isLenient = false
+                }
+                val parsed = fmt.parse(key) ?: return null
+                val cal = Calendar.getInstance().apply {
+                    time = parsed
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                cal.time
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun recordCheckIn(existing: Set<String>, today: Date = Date(), maxDays: Int = 365): Set<String> {
+            val todayKey = todayDateKey(today)
+            val cutoffCal = Calendar.getInstance().apply {
+                time = today
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_YEAR, -maxDays)
+            }
+            val cutoffTime = cutoffCal.timeInMillis
+            return buildSet {
+                existing.forEach { key ->
+                    val parsed = parseDateKey(key)
+                    if (parsed != null && parsed.time >= cutoffTime) {
+                        add(key)
+                    }
+                }
+                add(todayKey)
+            }
+        }
+
+        internal fun calculateLongestStreak(sortedDescendingDates: List<Date>, currentStreak: Int): Int {
+            if (sortedDescendingDates.isEmpty()) return currentStreak
+            var longest = 1
+            var run = 1
+            for (index in 0 until sortedDescendingDates.size - 1) {
+                val current = sortedDescendingDates[index]
+                val next = sortedDescendingDates[index + 1]
+                val diffDays = kotlin.math.round(
+                    (current.time - next.time).toDouble() / TimeUnit.DAYS.toMillis(1),
+                ).toLong()
+                if (diffDays <= 1L) {
+                    run++
+                    if (run > longest) longest = run
+                } else {
+                    run = 1
+                }
+            }
+            return maxOf(longest, currentStreak)
+        }
+    }
 }

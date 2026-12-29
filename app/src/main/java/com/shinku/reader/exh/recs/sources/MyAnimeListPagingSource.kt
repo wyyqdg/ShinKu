@@ -1,20 +1,18 @@
 package com.shinku.reader.exh.recs.sources
 
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.sy.SYMR
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
 import eu.kanade.tachiyomi.source.model.SManga
-import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.i18n.sy.SYMR
 
 class MyAnimeListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
     "https://api.jikan.moe/v4/", manga,
@@ -37,32 +35,26 @@ class MyAnimeListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
             .build()
 
         val data = with(json) { client.newCall(GET(apiUrl)).awaitSuccess().parseAs<JsonObject>() }
-        return data["data"]!!.jsonArray
-            .map { it.jsonObject["entry"]!!.jsonObject }
-            .map { rec ->
-                logcat { "MYANIMELIST > RECOMMENDATION: " + rec["title"]!!.jsonPrimitive.content }
-                SManga(
-                    title = rec["title"]!!.jsonPrimitive.content,
-                    url = rec["url"]!!.jsonPrimitive.content,
-                    thumbnail_url = rec["images"]
-                        ?.let(JsonElement::jsonObject)
-                        ?.let(::getImage),
-                    initialized = true,
-                )
-            }
+        return (data["data"] as? JsonArray).orEmpty().mapNotNull { item ->
+            val rec = (item as? JsonObject)?.get("entry") as? JsonObject ?: return@mapNotNull null
+            val title = rec.text("title") ?: return@mapNotNull null
+            val url = rec.text("url") ?: return@mapNotNull null
+            logcat { "MYANIMELIST > RECOMMENDATION: $title" }
+            SManga(
+                title = title,
+                url = url,
+                thumbnail_url = (rec["images"] as? JsonObject)?.let(::getImage),
+                initialized = true,
+            )
+        }
     }
 
+    private fun JsonObject.text(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+
     fun getImage(imageObject: JsonObject): String? {
-        return imageObject["webp"]
-            ?.jsonObject
-            ?.get("image_url")
-            ?.jsonPrimitive
-            ?.contentOrNull
-            ?: imageObject["jpg"]
-                ?.jsonObject
-                ?.get("image_url")
-                ?.jsonPrimitive
-                ?.contentOrNull
+        return (imageObject["webp"] as? JsonObject)?.text("image_url")
+            ?: (imageObject["jpg"] as? JsonObject)?.text("image_url")
     }
 
     override suspend fun getRecsBySearch(search: String): List<SManga> {
@@ -76,6 +68,8 @@ class MyAnimeListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
             client.newCall(GET(url)).awaitSuccess()
                 .parseAs<JsonObject>()
         }
-        return getRecsById(data["data"]!!.jsonArray.first().jsonObject["mal_id"]!!.jsonPrimitive.content)
+        val first = (data["data"] as? JsonArray)?.firstOrNull() as? JsonObject
+        val malId = first?.text("mal_id") ?: return emptyList()
+        return getRecsById(malId)
     }
 }

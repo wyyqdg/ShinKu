@@ -13,14 +13,13 @@ class GetExtensionsByType(
 ) {
 
     fun subscribe(): Flow<Extensions> {
-        val showNsfwSources = preferences.showNsfwSource().get()
-
         return combine(
             preferences.enabledLanguages().changes(),
+            preferences.showNsfwSource().changes(),
             extensionManager.installedExtensionsFlow,
             extensionManager.untrustedExtensionsFlow,
             extensionManager.availableExtensionsFlow,
-        ) { enabledLanguages, _installed, _untrusted, _available ->
+        ) { enabledLanguages, showNsfwSources, _installed, _untrusted, _available ->
             val (updates, installed) = _installed
                 .filter { (showNsfwSources || !it.isNsfw) }
                 .sortedWith(
@@ -33,17 +32,17 @@ class GetExtensionsByType(
             val untrusted = _untrusted
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
+            val present = (_installed + _untrusted).mapTo(mutableSetOf()) { it.installPackageName }
             val available = _available
                 .filter { extension ->
-                    _installed.none { it.pkgName == extension.pkgName } &&
-                        _untrusted.none { it.pkgName == extension.pkgName } &&
-                        (showNsfwSources || !extension.isNsfw)
+                    extension.installPackageName !in present && (showNsfwSources || !extension.isNsfw)
                 }
                 .flatMap { ext ->
                     if (ext.sources.isEmpty()) {
                         return@flatMap if (ext.lang in enabledLanguages) listOf(ext) else emptyList()
                     }
                     ext.sources.filter { it.lang in enabledLanguages }
+                        .distinctBy { it.id to it.lang }
                         .map {
                             ext.copy(
                                 name = it.name,

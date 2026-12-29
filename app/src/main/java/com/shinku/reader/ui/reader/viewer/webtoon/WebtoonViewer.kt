@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.WebtoonLayoutManager
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.download.DownloadManager
+import com.shinku.reader.ui.reader.PreTranslateNextChapterTrigger
 import com.shinku.reader.ui.reader.ReaderActivity
 import com.shinku.reader.ui.reader.model.ChapterTransition
 import com.shinku.reader.ui.reader.model.ReaderPage
@@ -222,12 +223,11 @@ class WebtoonViewer(
         if (pages.isEmpty()) return null
         val position = adapter.items.indexOf(page)
         val view = if (position >= 0) layoutManager.findViewByPosition(position) else null
-        val withinPage = if (view != null && view.height > 0) {
-            (-view.top).toFloat().coerceIn(0f, view.height.toFloat()) / view.height
-        } else {
-            0f
-        }
-        return ((page.index + withinPage) / pages.size).coerceIn(0f, 1f)
+        if (view == null || page.status != eu.kanade.tachiyomi.source.model.Page.State.Ready) return null
+        return PreTranslateNextChapterTrigger.scrollProgress(
+            page.index, pages.size, view.top - recycler.paddingTop, view.height,
+            recycler.height - recycler.paddingTop - recycler.paddingBottom,
+        )
     }
 
     private fun reportChapterProgress(force: Boolean = false) {

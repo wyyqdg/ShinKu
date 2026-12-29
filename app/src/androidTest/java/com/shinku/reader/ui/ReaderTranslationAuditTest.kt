@@ -6,15 +6,22 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cafe.adriel.voyager.navigator.Navigator
 import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.domain.ai.CustomAiProvider
 import com.shinku.reader.domain.base.BasePreferences
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.repository.MangaRepository
@@ -25,6 +32,10 @@ import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.components.SelectRemoteAiContextDialog
+import com.shinku.reader.presentation.more.settings.Preference
+import com.shinku.reader.presentation.more.settings.PreferenceScreen
+import com.shinku.reader.presentation.more.settings.widget.activeCustomAiProviderPreferences
+import com.shinku.reader.presentation.reader.appbars.ReaderBottomBar
 import com.shinku.reader.presentation.reader.dialog.AreaOcrCropOverlay
 import com.shinku.reader.presentation.reader.dialog.AreaTranslationResultDialog
 import com.shinku.reader.presentation.reader.dialog.BatchTranslationProgressDialog
@@ -34,6 +45,10 @@ import com.shinku.reader.presentation.reader.dialog.TranslationOptionsDialog
 import com.shinku.reader.presentation.theme.TachiyomiTheme
 import com.shinku.reader.ui.main.MainActivity
 import com.shinku.reader.ui.manga.MangaScreen
+import com.shinku.reader.ui.reader.setting.ReaderOrientation
+import com.shinku.reader.ui.reader.setting.ReadingMode
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,6 +91,102 @@ class ReaderTranslationAuditTest {
     }
     private fun show(content: @Composable () -> Unit) = instrumentation.runOnMainSync {
         activity.setContent { TachiyomiTheme { Surface(Modifier.fillMaxSize()) { content() } } }
+    }
+
+    @Test
+    fun bottomTranslationButtonTogglesOnceAndLongPressOnlyOpensOptions() {
+        val visible = mutableStateOf(false)
+        val options = AtomicInteger()
+        val label = activity.stringResource(MR.strings.action_live_translation)
+        show {
+            ReaderBottomBar(
+                enabledButtons = persistentSetOf(),
+                readingMode = ReadingMode.LEFT_TO_RIGHT,
+                onClickReadingMode = {},
+                orientation = ReaderOrientation.DEFAULT,
+                onClickOrientation = {},
+                cropEnabled = false,
+                onClickCropBorder = {},
+                onClickSettings = {},
+                currentReadingMode = ReadingMode.LEFT_TO_RIGHT,
+                dualPageSplitEnabled = false,
+                doublePages = false,
+                onClickChapterList = {},
+                onClickWebView = null,
+                onClickBrowser = null,
+                onClickShare = null,
+                onClickPageLayout = {},
+                onClickShiftPage = {},
+                onClickTranslate = { visible.value = !visible.value },
+                onLongClickTranslate = { options.incrementAndGet() },
+                isTranslationActive = visible.value,
+            )
+        }
+        await { has(label) && target(label).isCheckable }
+        click(label)
+        await { visible.value && target(label).isChecked }
+        assertEquals(0, options.get())
+        assertTrue(target(label).performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+        await { options.get() == 1 }
+        assertTrue(visible.value)
+        click(label)
+        await { !visible.value && !target(label).isChecked }
+    }
+
+    @Test
+    fun customProviderFieldsDoNotOverlapAndThePickerOnlyUpdatesTheSelectedProfile() {
+        val first = CustomAiProvider(
+            id = "first",
+            name = "Reader test provider",
+            baseUrl = "https://example.invalid/reader/v1",
+            model = "a-very-long-model-name-for-the-narrow-phone-layout",
+        )
+        val active = mutableStateOf(first)
+        val labels = listOf(
+            MR.strings.shinku_custom_provider_name,
+            MR.strings.shinku_custom_api_base_url,
+            MR.strings.shinku_custom_api_key,
+            MR.strings.shinku_custom_model_name,
+            MR.strings.shinku_custom_provider_fetch_models,
+        ).map { activity.stringResource(it) }
+        show {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.4f)) {
+                val rows = activeCustomAiProviderPreferences(
+                    provider = active.value,
+                    canMoveUp = false,
+                    canMoveDown = true,
+                    onUpdate = { active.value = it },
+                    onMoveUp = {},
+                    onMoveDown = {},
+                    onDelete = {},
+                    fetchModels = { _, _ -> Result.success(listOf("auto", "choice-b", " choice-b ", "")) },
+                )
+                Box(Modifier.fillMaxSize()) {
+                    PreferenceScreen(
+                        items = listOf(Preference.PreferenceGroup(title = "AI", preferenceItems = rows.toImmutableList())),
+                        modifier = Modifier.width(300.dp),
+                    )
+                }
+            }
+        }
+        await { has(labels.first()) }
+        for (label in labels) {
+            scrollTo(label)
+            val rows = labels.filter(::has).map { Rect().also(target(it)::getBoundsInScreen) }
+            assertTrue(rows.zipWithNext().all { (upper, lower) -> upper.bottom <= lower.top })
+        }
+        click(labels.last())
+        scrollTo("choice-b")
+        click("choice-b")
+        click(activity.stringResource(MR.strings.action_ok))
+        await { active.value == first.copy(model = "choice-b") }
+        scrollTo(labels.last())
+        click(labels.last())
+        await { has("auto") }
+        val second = CustomAiProvider(id = "second", name = "Another provider", model = "another-model")
+        instrumentation.runOnMainSync { active.value = second }
+        await { !has("auto") && has(labels.last()) }
+        assertEquals(second, active.value)
     }
 
     @Test fun seriesGlossaryRemovesAnEntryAndSavesHonorificSetting() {
@@ -206,7 +317,7 @@ class ReaderTranslationAuditTest {
         val cancelled = AtomicInteger()
         show {
             BatchTranslationProgressDialog(
-                currentPage = 1,
+                processedPages = 1,
                 totalPages = 4,
                 translatedCount = 0,
                 targetLanguage = "Spanish",
@@ -239,6 +350,26 @@ class ReaderTranslationAuditTest {
         assertEquals(1, closed.get())
     }
 
+    @Test
+    fun nextChapterProgressExplainsHowToUseTheCacheWithoutSwitchingTheCurrentChapter() {
+        show {
+            BatchTranslationProgressDialog(
+                processedPages = 2,
+                totalPages = 5,
+                translatedCount = 2,
+                cachedPages = 1,
+                targetLanguage = "Chinese (Simplified)",
+                isBackgroundPreTranslate = true,
+                onRunInBackground = null,
+                onCancel = {},
+            )
+        }
+        await { has(activity.stringResource(MR.strings.shinku_page_of, 2, 5)) }
+        scrollTo(activity.stringResource(MR.strings.shinku_batch_cached_pages, 1))
+        scrollTo(activity.stringResource(MR.strings.shinku_next_chapter_cache_hint))
+        assertTrue(!has(activity.stringResource(MR.strings.reader_show_translation_overlays)))
+    }
+
     @Test fun chapterProgressKeepsBackgroundAndCancellationDistinct() {
         val cancelled = AtomicInteger()
         val background = AtomicInteger()
@@ -247,7 +378,7 @@ class ReaderTranslationAuditTest {
         val showText = activity.stringResource(MR.strings.reader_show_translation_overlays)
         show {
             BatchTranslationProgressDialog(
-                currentPage = 123456,
+                processedPages = 123456,
                 totalPages = 999999,
                 translatedCount = 123450,
                 targetLanguage = "A deliberately long language name for wrapping",
@@ -309,6 +440,48 @@ class ReaderTranslationAuditTest {
     }
 
     @Test
+    fun contextualMenuSeparatesFirstTranslationRepairAndFullRefresh() {
+        val translated = mutableStateOf(false)
+        val fills = AtomicInteger()
+        val refreshes = AtomicInteger()
+        show {
+            TranslationOptionsDialog(
+                totalPages = 8,
+                targetLanguage = "Chinese (Simplified)",
+                hasCachedTranslations = translated.value,
+                currentPageBlockCount = if (translated.value) 2 else 0,
+                currentPageComplete = translated.value,
+                contextAware = true,
+                onDismissRequest = {},
+                onTranslateCurrentPage = {
+                    fills.incrementAndGet()
+                    translated.value = true
+                },
+                onRetranslateCurrentPage = { refreshes.incrementAndGet() },
+                onTranslateEntireChapter = {},
+                onChangeLanguages = {},
+                onClearTranslations = {},
+            )
+        }
+        val first = activity.stringResource(MR.strings.shinku_context_translation_title)
+        val repair = activity.stringResource(MR.strings.shinku_translate_missing)
+        val refresh = activity.stringResource(MR.strings.shinku_context_retranslate_title)
+        await { has(activity.stringResource(MR.strings.reader_show_translation_overlays)) }
+        scrollTo(first)
+        assertTrue(!has(refresh))
+        click(first)
+        await { translated.value && !has(first) }
+        scrollTo(repair)
+        click(repair)
+        assertEquals(2, fills.get())
+        assertEquals(0, refreshes.get())
+        scrollTo(refresh)
+        assertTrue(!has(activity.stringResource(MR.strings.reader_inspect_retry)))
+        click(refresh)
+        assertEquals(1, refreshes.get())
+    }
+
+    @Test
     fun incompletePageOffersRepairInsteadOfFullRefresh() {
         val repair = AtomicInteger()
         val refresh = AtomicInteger()
@@ -320,6 +493,7 @@ class ReaderTranslationAuditTest {
                 true,
                 currentPageBlockCount = 1,
                 currentPageComplete = false,
+                contextAware = true,
                 isOverlayVisible = visible.value,
                 onToggleOverlay = { visible.value = !visible.value },
                 onDismissRequest = {},
@@ -336,6 +510,7 @@ class ReaderTranslationAuditTest {
         click(toggle)
         await { !visible.value }
         scrollTo(repairText)
+        assertTrue(!has(activity.stringResource(MR.strings.shinku_context_retranslate_title)))
         click(repairText)
         assertEquals(1, repair.get())
         assertEquals(0, refresh.get())
@@ -418,9 +593,13 @@ class ReaderTranslationAuditTest {
         }
         return result.filter { it.packageName?.toString() == context.packageName }
     }
-    private fun has(label: String) = nodes().any { it.isVisibleToUser && (it.text?.toString() == label || it.contentDescription?.toString() == label) }
+    private fun AccessibilityNodeInfo.matchesLabel(label: String): Boolean {
+        if (!isVisibleToUser) return false
+        return text?.toString()?.lineSequence()?.any { it.trim() == label } == true || contentDescription?.toString() == label
+    }
+    private fun has(label: String) = nodes().any { it.matchesLabel(label) }
     private fun target(label: String): AccessibilityNodeInfo {
-        var node = nodes().first { it.isVisibleToUser && (it.text?.toString() == label || it.contentDescription?.toString() == label) }
+        var node = nodes().first { it.matchesLabel(label) }
         while (!node.isClickable && node.parent != null) node = node.parent
         return node
     }

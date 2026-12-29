@@ -4,8 +4,10 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import com.shinku.reader.R
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.data.notification.NotificationHandler
 import com.shinku.reader.data.notification.Notifications
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.system.cancelNotification
 import com.shinku.reader.util.system.notificationBuilder
 import com.shinku.reader.util.system.notify
@@ -17,7 +19,7 @@ internal class DownloadMigrationNotifier(private val context: Context) {
             setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
             setAutoCancel(false)
             setOnlyAlertOnce(true)
-            setContentTitle("Migrating downloads")
+            setContentTitle(context.stringResource(MR.strings.shinku_download_moving))
             setSmallIcon(android.R.drawable.stat_sys_download)
             setContentIntent(NotificationHandler.openDownloadManagerPendingActivity(context))
         }
@@ -27,7 +29,7 @@ internal class DownloadMigrationNotifier(private val context: Context) {
         context.notificationBuilder(Notifications.CHANNEL_DOWNLOADER_PROGRESS) {
             setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
             setAutoCancel(true)
-            setContentTitle("Migration complete")
+            setContentTitle(context.stringResource(MR.strings.shinku_download_moved))
             setSmallIcon(R.drawable.ic_done_24dp)
             setContentIntent(NotificationHandler.openDownloadManagerPendingActivity(context))
         }
@@ -36,14 +38,14 @@ internal class DownloadMigrationNotifier(private val context: Context) {
     private val errorNotificationBuilder by lazy {
         context.notificationBuilder(Notifications.CHANNEL_DOWNLOADER_ERROR) {
             setAutoCancel(false)
-            setContentTitle("Migration error")
+            setContentTitle(context.stringResource(MR.strings.shinku_download_move_failed))
             setSmallIcon(R.drawable.ic_warning_white_24dp)
         }
     }
 
     fun showIndeterminateProgress() {
         with(progressNotificationBuilder) {
-            setContentText("Searching for legacy downloads...")
+            setContentText(context.stringResource(MR.strings.shinku_download_move_search))
             setProgress(0, 0, true)
             setOngoing(true)
             show(Notifications.ID_DOWNLOAD_MIGRATION_PROGRESS)
@@ -52,7 +54,7 @@ internal class DownloadMigrationNotifier(private val context: Context) {
 
     fun updateProgress(migratedCount: Int) {
         with(progressNotificationBuilder) {
-            setContentText("Migrated $migratedCount chapters")
+            setContentText(context.stringResource(MR.strings.shinku_download_move_progress, migratedCount))
             setProgress(0, 0, true) // Keep indeterminate but update text
             show(Notifications.ID_DOWNLOAD_MIGRATION_PROGRESS)
         }
@@ -61,7 +63,7 @@ internal class DownloadMigrationNotifier(private val context: Context) {
     fun showComplete(migratedCount: Int) {
         dismissProgress()
         with(completeNotificationBuilder) {
-            setContentText("Successfully migrated $migratedCount chapters")
+            setContentText(context.stringResource(MR.strings.shinku_download_move_progress, migratedCount))
             show(Notifications.ID_DOWNLOAD_MIGRATION_COMPLETE)
         }
     }

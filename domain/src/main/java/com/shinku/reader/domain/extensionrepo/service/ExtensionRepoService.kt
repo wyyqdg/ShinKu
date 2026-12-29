@@ -33,9 +33,14 @@ class ExtensionRepoService(
 
     suspend fun fetchRepoDetails(
         repo: String,
+        preferProtobuf: Boolean = false,
     ): ExtensionRepo? {
         return withIOContext {
-            fetchJsonRepoDetails(repo) ?: fetchProtobufRepoDetails(repo)
+            if (preferProtobuf) {
+                fetchProtobufRepoDetails(repo) ?: fetchJsonRepoDetails(repo)
+            } else {
+                fetchJsonRepoDetails(repo) ?: fetchProtobufRepoDetails(repo)
+            }
         }
     }
 

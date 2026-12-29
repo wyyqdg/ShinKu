@@ -1,13 +1,11 @@
 package com.shinku.reader.data.library
 
 import android.content.Context
-import android.app.PendingIntent
-import androidx.core.app.NotificationCompat
 import com.shinku.reader.R
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.data.notification.NotificationReceiver
 import com.shinku.reader.data.notification.Notifications
 import com.shinku.reader.i18n.MR
-import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.util.system.cancelNotification
 import com.shinku.reader.util.system.notificationBuilder
 import com.shinku.reader.util.system.notify
@@ -27,7 +25,7 @@ class RepoHealthScanNotifier(private val context: Context) {
 
     val progressNotificationBuilder by lazy {
         context.notificationBuilder(Notifications.CHANNEL_REPO_HEALTH_SCAN) {
-            setContentTitle("Scanning Repository Health")
+            setContentTitle(context.stringResource(MR.strings.shinku_repo_scan_start))
             setSmallIcon(R.drawable.ic_refresh_24dp)
             setOngoing(true)
             setOnlyAlertOnce(true)
@@ -39,7 +37,7 @@ class RepoHealthScanNotifier(private val context: Context) {
         context.notify(
             Notifications.ID_REPO_HEALTH_SCAN,
             progressNotificationBuilder
-                .setContentTitle("Scanning: $name")
+                .setContentTitle(context.stringResource(MR.strings.shinku_repo_scan_progress, name))
                 .setContentText(percentFormatter.format(current.toFloat() / total))
                 .setProgress(total, current, false)
                 .build(),
@@ -49,16 +47,16 @@ class RepoHealthScanNotifier(private val context: Context) {
     fun cancelProgressNotification() {
         context.cancelNotification(Notifications.ID_REPO_HEALTH_SCAN)
     }
-    
+
     fun showCompleteNotification(total: Int) {
         context.notify(
             Notifications.ID_REPO_HEALTH_SCAN,
             context.notificationBuilder(Notifications.CHANNEL_REPO_HEALTH_SCAN) {
-                setContentTitle("Repo Health Scan Complete")
-                setContentText("Scanned $total sources")
+                setContentTitle(context.stringResource(MR.strings.shinku_repo_scan_complete))
+                setContentText(context.stringResource(MR.strings.shinku_scan_checked_sources, total))
                 setSmallIcon(R.drawable.ic_done_24dp)
                 setAutoCancel(true)
-            }.build()
+            }.build(),
         )
     }
 }

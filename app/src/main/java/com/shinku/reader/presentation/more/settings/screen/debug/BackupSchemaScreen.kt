@@ -14,34 +14,31 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.data.backup.models.Backup
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.components.AppBarActions
+import com.shinku.reader.presentation.core.components.material.Scaffold
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.util.Screen
-import com.shinku.reader.data.backup.models.Backup
 import com.shinku.reader.util.system.copyToClipboard
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.protobuf.schema.ProtoBufSchemaGenerator
-import com.shinku.reader.i18n.MR
-import com.shinku.reader.presentation.core.components.material.Scaffold
-import com.shinku.reader.presentation.core.i18n.stringResource
 
 class BackupSchemaScreen : Screen() {
-
-    companion object {
-        const val TITLE = "Backup file schema"
-    }
 
     @Composable
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val title = stringResource(MR.strings.shinku_debug_backup_schema)
 
         val schema = remember { ProtoBufSchemaGenerator.generateSchemaText(Backup.serializer().descriptor) }
 
         Scaffold(
             topBar = {
                 AppBar(
-                    title = TITLE,
+                    title = title,
                     navigateUp = navigator::pop,
                     actions = {
                         AppBarActions(
@@ -50,7 +47,7 @@ class BackupSchemaScreen : Screen() {
                                     title = stringResource(MR.strings.action_copy_to_clipboard),
                                     icon = Icons.Default.ContentCopy,
                                     onClick = {
-                                        context.copyToClipboard(TITLE, schema)
+                                        context.copyToClipboard(title, schema)
                                     },
                                 ),
                             ),

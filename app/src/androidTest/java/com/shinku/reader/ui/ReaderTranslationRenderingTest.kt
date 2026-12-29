@@ -10,8 +10,12 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.shinku.reader.domain.source.interactor.GeminiVibeSearch
 import com.shinku.reader.domain.source.interactor.MlKitTranslationInteractor
+import com.shinku.reader.domain.source.interactor.ShortReplyBubbles
 import com.shinku.reader.domain.source.interactor.TextRecognitionInteractor
+import com.shinku.reader.domain.source.interactor.dialogueBounds
+import com.shinku.reader.domain.source.interactor.shareDialogueBubble
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.TranslatedBlock
 import com.shinku.reader.ui.reader.viewer.ReaderPageImageView
@@ -92,8 +96,34 @@ class ReaderTranslationRenderingTest {
             assertTrue(retry.blocks.any { "OTHER" in it.text })
             val hit = recognizer.recognizePage(bitmap, "English", "strip") { _, _ -> error("Should read cached OCR") }
             assertEquals(retry, hit)
+            var freshPasses = 0
+            val fresh = recognizer.recognizePage(bitmap, "English", "strip", forceRefresh = true) { detector, image ->
+                freshPasses++
+                detector.process(image).await().textBlocks
+            }
+            assertTrue(freshPasses > 0 && fresh.complete)
+            val failed = recognizer.recognizePage(bitmap, "English", "strip", forceRefresh = true) { _, _ -> error("Offline") }
+            assertFalse(failed.complete)
+            assertEquals(fresh, recognizer.recognizePage(bitmap, "English", "strip") { _, _ -> error("Cache lost") })
         } finally {
             bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun chineseScriptsConvertInBothDirectionsWithoutDownloadingAModel() = runBlocking {
+        val translator = MlKitTranslationInteractor()
+        try {
+            suspend fun convert(text: String, source: String, target: String) = translator.translateBlocks(
+                listOf(GeminiVibeSearch.TranslationBlockInput(1, text)), target, source,
+            ) { error("A Chinese script change should not request a model") }.single().text
+
+            val simplified = "Chinese (Simplified)"
+            val traditional = "Chinese (Traditional)"
+            assertEquals("這裏沒有車", convert("这里没有车", simplified, traditional))
+            assertEquals("这里没有车", convert("這裡沒有車", traditional, simplified))
+        } finally {
+            translator.close()
         }
     }
 
@@ -157,6 +187,48 @@ class ReaderTranslationRenderingTest {
             spreadPages.first().suppressTranslationOverlay = false
             checkVisible(true, false)
             output.recycle()
+        }
+    }
+
+    @Test
+    fun onlyDialogueContributesToTheMaskEvenWhenALogoSpansMultipleOcrBoxes() {
+        val words = Rect(120, 80, 300, 115)
+        val parts = listOf("TOON" to Rect(165, 12, 239, 40), "뉴엑스툰" to Rect(168, 42, 240, 62), "만족스럽다..!" to words)
+        assertEquals(words, dialogueBounds(parts, "만족스럽다..!"))
+        assertEquals(Rect(0, 0, 80, 36), dialogueBounds(listOf("STOPTOOMICS.COM" to Rect(0, 0, 300, 36)), "STOP"))
+        assertTrue(shareDialogueBubble(words, Rect(128, 118, 268, 151), cjk = true))
+        assertTrue(shareDialogueBubble(Rect(55, 8, 85, 200), Rect(20, 12, 50, 198), cjk = true))
+        assertFalse(shareDialogueBubble(words, Rect(330, 80, 415, 115), cjk = true))
+        assertFalse(shareDialogueBubble(words, Rect(205, 290, 301, 321), cjk = true))
+    }
+
+    @Test
+    fun smallBubbleProposalsIgnoreRecognizedTextAndBlankBubbles() = runBlocking {
+        val bitmap = Bitmap.createBitmap(480, 500, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.DKGRAY)
+            val paint = Paint().apply { color = Color.WHITE }
+            canvas.drawOval(20f, 20f, 170f, 140f, paint)
+            canvas.drawOval(260f, 290f, 410f, 410f, paint)
+            canvas.drawRect(326f, 400f, 334f, 435f, paint)
+            paint.color = Color.BLACK
+            canvas.drawRect(300f, 340f, 320f, 364f, paint)
+            canvas.drawRect(340f, 340f, 365f, 364f, paint)
+            val candidate = ShortReplyBubbles.uncovered(bitmap, emptyList()).single()
+            assertTrue(candidate.contains(Rect(300, 340, 365, 364)))
+            assertTrue(candidate.bottom < 400)
+            assertTrue(ShortReplyBubbles.uncovered(bitmap, listOf(Rect(298, 339, 370, 365))).isEmpty())
+            var strips = 0
+            val recognition = TextRecognitionInteractor().recognizePage(bitmap, "Auto-Detect", "empty-tile") { _, image ->
+                if (image.width == 780 && image.height == 96) strips++
+                emptyList()
+            }
+            assertEquals(1, strips)
+            assertTrue(recognition.blocks.isEmpty())
+            assertFalse(bitmap.isRecycled)
+        } finally {
+            bitmap.recycle()
         }
     }
 

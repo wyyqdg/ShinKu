@@ -72,9 +72,11 @@ fun ReaderPageActionsDialog(
     onChapterRecap: () -> Unit = {},
     onAreaOcr: () -> Unit = {},
     onTranslation: () -> Unit,
-    onContextAwareRetranslate: () -> Unit = {},
+    onRetranslate: () -> Unit = {},
     onBatchTranslation: () -> Unit = {},
-    showContextAwareTranslation: Boolean = false,
+    contextAware: Boolean = false,
+    hasDialogue: Boolean = false,
+    currentPageComplete: Boolean = false,
     hasExtraPage: Boolean,
 ) {
     var showSetCoverDialog by remember { mutableStateOf(false) }
@@ -275,8 +277,16 @@ fun ReaderPageActionsDialog(
                     },
                 )
                 AiToolRow(
-                    title = stringResource(MR.strings.action_live_translation),
-                    subtitle = stringResource(MR.strings.shinku_live_translation_subtitle),
+                    title = stringResource(
+                        when {
+                            hasDialogue -> MR.strings.shinku_translate_missing
+                            contextAware -> MR.strings.shinku_context_translation_title
+                            else -> MR.strings.shinku_translate_current_page
+                        },
+                    ),
+                    subtitle = stringResource(
+                        if (hasDialogue) MR.strings.shinku_translate_missing_summary else MR.strings.shinku_translate_current_page_subtitle,
+                    ),
                     icon = Icons.Outlined.Translate,
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f),
                     contentColor = MaterialTheme.colorScheme.tertiary,
@@ -285,15 +295,19 @@ fun ReaderPageActionsDialog(
                         onDismissRequest()
                     },
                 )
-                if (showContextAwareTranslation) {
+                if (hasDialogue && currentPageComplete) {
                     AiToolRow(
-                        title = stringResource(MR.strings.shinku_context_retranslate_title),
-                        subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
+                        title = stringResource(
+                            if (contextAware) MR.strings.shinku_context_retranslate_title else MR.strings.reader_inspect_retry,
+                        ),
+                        subtitle = stringResource(
+                            if (contextAware) MR.strings.shinku_context_retranslate_subtitle else MR.strings.shinku_retranslate_page_subtitle,
+                        ),
                         icon = Icons.Outlined.AutoAwesome,
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
                         contentColor = MaterialTheme.colorScheme.primary,
                         onClick = {
-                            onContextAwareRetranslate()
+                            onRetranslate()
                             onDismissRequest()
                         },
                     )

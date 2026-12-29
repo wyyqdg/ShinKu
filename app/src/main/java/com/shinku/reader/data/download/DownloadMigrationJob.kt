@@ -6,12 +6,14 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import com.hippo.unifile.UniFile
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.storage.service.StorageManager
+import com.shinku.reader.i18n.MR
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import com.shinku.reader.util.storage.DiskUtil
 
 class DownloadMigrationJob(
     context: Context,
@@ -25,11 +27,17 @@ class DownloadMigrationJob(
     override suspend fun doWork(): Result {
         logcat(LogPriority.INFO) { "Starting download migration" }
         notifier.showIndeterminateProgress()
-        
+
         try {
-            val baseDir = storageManager.getDownloadsDirectory()?.parentFile ?: throw Exception("Could not find base downloads directory")
-            val targetDownloadsDir = storageManager.getDownloadsDirectory() ?: throw Exception("Could not find target downloads directory")
-            
+            val targetDownloadsDir = storageManager.getDownloadsDirectory() ?: run {
+                notifier.showError(applicationContext.stringResource(MR.strings.shinku_download_move_missing_target))
+                return Result.failure()
+            }
+            val baseDir = targetDownloadsDir.parentFile ?: run {
+                notifier.showError(applicationContext.stringResource(MR.strings.shinku_download_move_missing_base))
+                return Result.failure()
+            }
+
             val legacyFolders = listOf("Mihon", "Tachiyomi")
             var migratedCount = 0
 
@@ -38,7 +46,7 @@ class DownloadMigrationJob(
                 if (legacyRoot != null && legacyRoot.isDirectory) {
                     // Check for 'downloads' inside legacy root
                     val legacyDownloads = legacyRoot.findFile("downloads") ?: legacyRoot
-                    
+
                     if (legacyDownloads.isDirectory) {
                         legacyDownloads.listFiles().orEmpty().forEach { sourceDir ->
                             if (sourceDir.isDirectory) {
@@ -79,16 +87,19 @@ class DownloadMigrationJob(
             }
 
             return Result.success()
+        } catch (cancelled: CancellationException) {
+            notifier.dismissProgress()
+            throw cancelled
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Download migration failed" }
-            notifier.showError(e.message ?: "Unknown error")
+            notifier.showError(applicationContext.stringResource(MR.strings.shinku_download_move_error))
             return Result.failure()
         }
     }
 
     private fun moveUniFile(file: UniFile, targetDir: UniFile) {
         val targetFile = targetDir.createFile(file.name ?: return) ?: return
-        
+
         try {
             file.openInputStream().use { input ->
                 targetFile.openOutputStream().use { output ->

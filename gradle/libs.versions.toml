@@ -97,6 +97,7 @@ mlkit-text-recognition-japanese = { module = "com.google.mlkit:text-recognition-
 mlkit-text-recognition-korean = { module = "com.google.mlkit:text-recognition-korean", version.ref = "mlkit-text-recognition" }
 mlkit-translate = "com.google.mlkit:translate:17.0.3"
 mlkit-language-id = "com.google.mlkit:language-id:17.0.6"
+opencc4j = "com.github.houbb:opencc4j:1.8.1"
 play-services-tasks = { module = "com.google.android.gms:play-services-tasks", version.ref = "play-services-tasks" }
 mediapipe-tasks-text = { module = "com.google.mediapipe:tasks-text", version.ref = "mediapipe-tasks-text" }
 okhttp-core = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp_version" }

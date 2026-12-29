@@ -3,14 +3,15 @@ package com.shinku.reader.core.migration.migrations
 import android.app.Application
 import android.widget.Toast
 import androidx.preference.PreferenceManager
-import com.shinku.reader.util.system.toast
-import com.shinku.reader.core.migration.MigrateUtils
-import com.shinku.reader.core.migration.Migration
-import com.shinku.reader.core.migration.MigrationContext
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.lang.withUIContext
+import com.shinku.reader.core.migration.MigrateUtils
+import com.shinku.reader.core.migration.Migration
+import com.shinku.reader.core.migration.MigrationContext
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.util.system.toast
 
 class MoveEncryptionSettingsToAppStateMigration : Migration {
     override val version: Float = 66f
@@ -22,7 +23,7 @@ class MoveEncryptionSettingsToAppStateMigration : Migration {
         if (prefs.getBoolean(Preference.privateKey("encrypt_database"), false)) {
             withUIContext {
                 context.toast(
-                    "Restart the app to load your encrypted library",
+                    MR.strings.shinku_restart_encrypted_library,
                     Toast.LENGTH_LONG,
                 )
             }

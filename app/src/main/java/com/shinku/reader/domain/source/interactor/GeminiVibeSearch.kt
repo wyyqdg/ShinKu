@@ -2,6 +2,7 @@ package com.shinku.reader.domain.source.interactor
 
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.domain.ai.GeminiApi
+import com.shinku.reader.domain.ai.GeminiApiException
 import com.shinku.reader.domain.ai.OpenAiCompatibleEngine
 import com.shinku.reader.domain.ai.forReaderContext
 import com.shinku.reader.exh.source.ShinKuPreferences
@@ -10,9 +11,9 @@ import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -254,7 +255,11 @@ class GeminiVibeSearch(
                 providerId = compatibleConfig.provider,
             ) { prompt ->
                 compatibleEngine.generateApprovedReaderText(prompt, compatibleConfig)
-                    .getOrElse { error("Cloud AI request failed") }
+                    .getOrElse { failure ->
+                        if (failure is kotlinx.coroutines.CancellationException) throw failure
+                        if (failure is OpenAiCompatibleEngine.InputTooLong) throw TranslationBatchTooLarge()
+                        error("Cloud AI request failed")
+                    }
             }
         }
         if (apiKey.isBlank()) return null
@@ -267,6 +272,9 @@ class GeminiVibeSearch(
                 GeminiApi(readerContextClient).generateText(prompt, apiKey, model).text
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (failure: GeminiApiException) {
+                if (failure.statusCode == 413) throw TranslationBatchTooLarge()
+                error("Cloud AI request failed")
             } catch (_: Exception) {
                 error("Cloud AI request failed")
             }
@@ -295,19 +303,7 @@ class GeminiVibeSearch(
     ): List<TranslationBlockOutput> {
         if (blocks.isEmpty()) return emptyList()
         val cleanStoryContext = sanitizeReaderTranslationText(storyContext.trim()).take(MAX_STORY_CONTEXT_CHARS)
-        var granted: Set<RemoteAiContext>? = null
-        val cachedAuthorize: AuthorizeAiContext = { destination, prompt ->
-            val existing = granted
-            if (existing != null && prompt.canSend(existing)) {
-                existing
-            } else {
-                authorize(destination, prompt).also { selected ->
-                    if (selected != null) granted = selected
-                }
-            }
-        }
-
-        suspend fun requestTranslations(batch: List<TranslationBlockInput>): List<TranslationBlockOutput> {
+        fun buildPrompt(batch: List<TranslationBlockInput>): RemoteAiPrompt {
             val blocksJson = json.encodeToString(
                 batch.map { it.copy(text = sanitizeReaderTranslationText(it.text)) },
             )
@@ -371,7 +367,7 @@ class GeminiVibeSearch(
                 localizedPreviewString(
                     MR.strings.shinku_ai_preview_story_context,
                     "Story context (reference only):\n%1\$s",
-                    cleanStoryContext,
+                    ReaderTranslationContextFormatter.preview(cleanStoryContext),
                 ) + "\n"
             } else {
                 ""
@@ -408,7 +404,7 @@ class GeminiVibeSearch(
                 appendLine("Input:")
                 append(blocksJson)
             }
-            val prompt = RemoteAiPrompt(
+            return RemoteAiPrompt(
                 instructions,
                 mapOf(RemoteAiContext.TRANSLATION_INPUT to remoteInput),
                 display = RemoteAiPrompt.Display(
@@ -416,14 +412,25 @@ class GeminiVibeSearch(
                     mapOf(RemoteAiContext.TRANSLATION_INPUT to previewInput),
                 ),
             )
-            val resultText = sendApprovedAiContext(provider.destination, prompt, cachedAuthorize) { approved ->
+        }
+
+        val wholePage = buildPrompt(blocks)
+        val granted = authorize(provider.destination, wholePage)?.takeIf(wholePage::canSend) ?: throw ReaderTranslationDeclined()
+        suspend fun requestTranslations(batch: List<TranslationBlockInput>): List<TranslationBlockOutput> {
+            val prompt = if (batch.size == blocks.size) wholePage else buildPrompt(batch)
+            val resultText = sendApprovedAiContext(provider.destination, prompt, { _, _ -> granted }) { approved ->
                 translationRequests.withLock {
                     ensureCurrent()
                     provider.send(approved)
                 }
             }
             return try {
-                parseTranslationOutputs(resultText)
+                parseTranslationOutputs(resultText).mapNotNull { output ->
+                    val input = batch.firstOrNull { it.id == output.id } ?: return@mapNotNull null
+                    val dialogue = glossary.cleanTranslation(input.text, output.text)
+                    val preferred = glossary.entries.any { it.preferred == dialogue }
+                    output.copy(text = if (preferred) dialogue else dialogue.inTargetScript(targetLanguage))
+                }
             } catch (_: IllegalStateException) {
                 emptyList()
             }
@@ -432,6 +439,7 @@ class GeminiVibeSearch(
         return translateById(
             inputs = blocks,
             inputId = TranslationBlockInput::id,
+            inputLength = { it.text.length },
             outputId = TranslationBlockOutput::id,
             valid = { input, output -> isUsableTranslation(input.text, output.text, targetLanguage, glossary, sourceLanguage) },
             request = ::requestTranslations,
@@ -445,27 +453,25 @@ class GeminiVibeSearch(
             .trim()
 
         return try {
-            val start = cleanResult.indexOf("[")
-            val end = cleanResult.lastIndexOf("]") + 1
-            if (start != -1 && end > start) {
-                val jsonArrayStr = cleanResult.substring(start, end)
-                try {
-                    val element = json.parseToJsonElement(jsonArrayStr)
-                    val outputs = element.jsonArray.mapNotNull { item ->
-                        try {
-                            val obj = item.jsonObject
-                            val id = obj["id"]?.jsonPrimitive?.content?.toIntOrNull() ?: return@mapNotNull null
-                            val text = obj["text"]?.jsonPrimitive?.content ?: return@mapNotNull null
-                            TranslationBlockOutput(id, text.trim()).takeIf { it.text.isNotBlank() }
-                        } catch (_: Exception) {
-                            null
-                        }
-                    }
-                    if (outputs.isNotEmpty()) {
-                        return outputs
-                    }
-                } catch (_: Exception) {
+            val start = cleanResult.indexOfFirst { it == '[' || it == '{' }
+            if (start >= 0) {
+                val end = cleanResult.lastIndexOf(if (cleanResult[start] == '[') ']' else '}')
+                val root = if (end > start) runCatching { json.parseToJsonElement(cleanResult.substring(start, end + 1)) }.getOrNull() else null
+                val items = when (root) {
+                    is JsonArray -> root
+                    is JsonObject -> listOf("translations", "results", "data", "blocks", "output")
+                        .firstNotNullOfOrNull { root[it] as? JsonArray } ?: listOf(root)
+                    else -> emptyList()
                 }
+                val outputs = items.mapNotNull { item ->
+                    val obj = item as? JsonObject ?: return@mapNotNull null
+                    val id = (obj["id"] as? JsonPrimitive)?.content?.toIntOrNull() ?: return@mapNotNull null
+                    val text = listOf("translation", "translatedText", "text").firstNotNullOfOrNull { field ->
+                        (obj[field] as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+                    } ?: return@mapNotNull null
+                    TranslationBlockOutput(id, text)
+                }
+                if (outputs.isNotEmpty()) return outputs
             }
 
             // Fallback Regex: handle quotes and any property ordering

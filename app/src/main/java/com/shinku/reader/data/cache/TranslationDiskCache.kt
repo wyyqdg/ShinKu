@@ -76,7 +76,11 @@ data class ChapterTranslationCache(
 )
 
 @Serializable
-data class TranslationRevision(val number: Long = 0L, val supersededAreas: Long = -1L)
+data class TranslationRevision(
+    val number: Long = 0L,
+    val supersededAreas: Long = -1L,
+    val recognitionVersion: Int = 0,
+)
 
 internal data class CachedTranslationPage(
     val blocks: List<TranslatedBlock>,

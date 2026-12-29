@@ -27,7 +27,9 @@ import com.shinku.reader.domain.source.model.DiagnosticPhase
 import com.shinku.reader.domain.source.model.HealthProbeType
 import com.shinku.reader.domain.source.model.SourceHealthCategory
 import com.shinku.reader.domain.source.service.SourceManager
+import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.extension.ExtensionManager
+import com.shinku.reader.extension.sourcesForHealth
 import com.shinku.reader.util.system.isOnline
 import com.shinku.reader.util.system.setForegroundSafely
 import com.shinku.reader.util.system.workManager
@@ -141,11 +143,15 @@ class RepoHealthScanJob(private val context: Context, workerParams: WorkerParame
                 }
             }
         } else {
-            val repoSources = availableExtensions.flatMap { ext ->
-                ext.sources.filter { it.lang == "en" || it.id in installedSourceIds }
-            }
+            val preferences = Injekt.get<SourcePreferences>()
+            val repoSources = availableExtensions.sourcesForHealth(
+                preferences.enabledLanguages().get(),
+                installedSourceIds,
+                preferences.showNsfwSource().get(),
+            )
+            val repoSourceIds = repoSources.mapTo(mutableSetOf()) { it.id }
             val installedAdditional = onlineInstalledSources.mapNotNull { s ->
-                if (repoSources.none { it.id == s.id } && s.baseUrl.isNotBlank()) {
+                if (s.id !in repoSourceIds && s.baseUrl.isNotBlank()) {
                     com.shinku.reader.extension.model.Extension.Available.Source(
                         id = s.id,
                         lang = s.lang,

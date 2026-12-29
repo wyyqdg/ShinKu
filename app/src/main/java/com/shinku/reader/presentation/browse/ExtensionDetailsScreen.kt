@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.R
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.domain.extension.interactor.ExtensionSourceItem
 import com.shinku.reader.extension.model.Extension
 import com.shinku.reader.i18n.MR
@@ -250,28 +251,41 @@ private fun DetailsHeader(
                     bottom = MaterialTheme.padding.small,
                 )
                 .clickable {
+                    fun answer(value: Boolean) = context.stringResource(
+                        if (value) MR.strings.shinku_ext_details_yes else MR.strings.shinku_ext_details_no,
+                    )
                     val extDebugInfo = buildString {
-                        append(
-                            """
-                            Extension name: ${extension.name} (lang: ${extension.lang}; package: ${extension.pkgName})
-                            Extension version: ${extension.versionName} (lib: ${extension.libVersion}; version code: ${extension.versionCode})
-                            NSFW: ${extension.isNsfw}
-                            """.trimIndent(),
+                        appendLine(
+                            context.stringResource(
+                                MR.strings.shinku_ext_details_package,
+                                extension.name,
+                                extension.lang ?: context.stringResource(MR.strings.unknown),
+                                extension.pkgName,
+                            ),
                         )
-
+                        appendLine(
+                            context.stringResource(
+                                MR.strings.shinku_ext_details_version,
+                                extension.versionName,
+                                extension.libVersion.toString(),
+                                extension.versionCode,
+                            ),
+                        )
+                        append(context.stringResource(MR.strings.shinku_ext_details_adult, answer(extension.isNsfw)))
                         if (extension is Extension.Installed) {
                             append("\n\n")
                             append(
-                                """
-                                Update available: ${extension.hasUpdate}
-                                Obsolete: ${extension.isObsolete}
-                                Shared: ${extension.isShared}
-                                Repository: ${extension.repoUrl}
-                                """.trimIndent(),
+                                context.stringResource(
+                                    MR.strings.shinku_ext_details_status,
+                                    answer(extension.hasUpdate),
+                                    answer(extension.isObsolete),
+                                    answer(extension.isShared),
+                                    extension.repoUrl ?: context.stringResource(MR.strings.none),
+                                ),
                             )
                         }
                     }
-                    context.copyToClipboard("Extension Debug information", extDebugInfo)
+                    context.copyToClipboard(context.stringResource(MR.strings.label_extension_info), extDebugInfo)
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

@@ -40,7 +40,7 @@ class AiSetupStatusTest {
         assertEquals("OpenRouter", missingKeyFallback.providerLabel)
         assertEquals(AiCredentialState.MISSING_KEY, missingKeyFallback.credentialState)
         assertTrue(missingKeyFallback.discoverySummary.contains("plain reading still works"))
-        assertTrue(missingKeyFallback.translationSummary.contains("falls back to on-device"))
+        assertTrue(missingKeyFallback.translationSummary.contains("Cloud only"))
 
         val localCustom = AiSetupHelper.buildSnapshot(
             provider = "custom",

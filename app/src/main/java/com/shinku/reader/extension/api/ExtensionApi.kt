@@ -12,6 +12,7 @@ import com.shinku.reader.domain.diagnostics.RepositoryHealthCheck
 import com.shinku.reader.domain.extensionrepo.interactor.GetExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.UpdateExtensionRepo
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.ExtensionRepoAddress
 import com.shinku.reader.domain.source.model.DiagnosticPhase
 import com.shinku.reader.domain.source.model.HealthProbeType
 import com.shinku.reader.domain.source.model.SourceHealthCategory
@@ -66,10 +67,14 @@ internal class ExtensionApi {
         preferenceStore.getLong(Preference.appStateKey("last_ext_check"), 0)
     }
 
-    suspend fun findExtensions(): List<Extension.Available> {
+    suspend fun findExtensions(previous: Collection<Extension.Available> = emptyList()): List<Extension.Available> {
         return withIOContext {
             val extensions = getExtensionRepo.getAll()
-                .map { async { getExtensions(it) } }
+                .map { repo ->
+                    async {
+                        getExtensions(repo) ?: previous.filter { it.repoUrl == repo.baseUrl }
+                    }
+                }
                 .awaitAll()
                 .flatten()
 
@@ -86,12 +91,19 @@ internal class ExtensionApi {
         }
     }
 
-    private suspend fun getExtensions(extRepo: ExtensionRepo): List<Extension.Available> {
+    private suspend fun getExtensions(extRepo: ExtensionRepo): List<Extension.Available>? {
         val repoBaseUrl = extRepo.baseUrl
         return try {
             // Prefer protobuf index (Keiyoushi and modern repos stub/deprecate index.min.json)
+            val requested = preferenceStore.requestedIndexFile(repoBaseUrl).get()
+            val detected = preferenceStore.indexFile(repoBaseUrl).get()
             val extensions = loadExtensionIndex(
-                protobuf = { fetchProtobufExtensions(repoBaseUrl) },
+                expectProtobuf = detected == "index.pb" || indexFileToCopy(repoBaseUrl, detected, requested) == "index.pb",
+                protobuf = {
+                    fetchProtobufExtensions(extRepo).also { entries ->
+                        if (entries.isNotEmpty()) preferenceStore.indexFile(repoBaseUrl).set("index.pb")
+                    }
+                },
                 json = { fetchJsonExtensions(repoBaseUrl) },
             )
             recordPassiveRepoResult(extRepo, extensions.size, error = null)
@@ -101,7 +113,7 @@ internal class ExtensionApi {
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to get extensions from $repoBaseUrl" }
             recordPassiveRepoResult(extRepo, count = 0, error = e)
-            emptyList()
+            null
         }
     }
 
@@ -146,52 +158,52 @@ internal class ExtensionApi {
         }
     }
 
-    private suspend fun fetchProtobufExtensions(repoBaseUrl: String): List<Extension.Available> {
+    private suspend fun fetchProtobufExtensions(repo: ExtensionRepo): List<Extension.Available> {
+        val repoBaseUrl = repo.baseUrl
         val response = networkService.client
             .newCall(GET("$repoBaseUrl/index.pb"))
             .awaitSuccess()
 
         val indexDto = decodeExtensionIndex { protoBuf.decodeFromByteArray<ExtensionIndexDto>(response.readProtobufIndexBytes()) }
 
-        val extensions = if (indexDto.extensionList != null && indexDto.extensionList.extensions.isNotEmpty()) {
-            indexDto.extensionList.extensions
-        } else if (!indexDto.extensionListUrl.isNullOrEmpty()) {
+        val extensions = indexDto.extensionEntries { path ->
             val listUrl = when {
-                indexDto.extensionListUrl.startsWith("http://") || indexDto.extensionListUrl.startsWith("https://") -> indexDto.extensionListUrl
-                indexDto.extensionListUrl.startsWith("/") -> "$repoBaseUrl${indexDto.extensionListUrl}"
-                else -> "$repoBaseUrl/${indexDto.extensionListUrl}"
+                path.startsWith("http://") || path.startsWith("https://") -> path
+                path.startsWith("/") -> "$repoBaseUrl$path"
+                else -> "$repoBaseUrl/$path"
             }
             val listResponse = networkService.client.newCall(GET(listUrl)).awaitSuccess()
             decodeExtensionIndex {
                 protoBuf.decodeFromByteArray<ExtensionIndexDto.ExtensionList>(listResponse.readProtobufIndexBytes())
             }.extensions
-        } else {
-            emptyList()
         }
 
+        if (indexDto.iconUrl.isNotBlank() && repo.iconUrl != indexDto.iconUrl) {
+            try {
+                updateExtensionRepo.refreshIcon(repo, indexDto.signingKey, indexDto.iconUrl)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                logcat(LogPriority.WARN, failure) { "Unable to refresh repository icon" }
+            }
+        }
         return extensions.toAvailableExtensions(repoBaseUrl)
     }
 
     private suspend fun fetchJsonExtensions(repoBaseUrl: String): List<Extension.Available> {
-        val response = try {
-            networkService.client
-                .newCall(GET("$repoBaseUrl/index.min.json"))
-                .awaitSuccess()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            networkService.client
-                .newCall(GET("$repoBaseUrl/index.json"))
-                .awaitSuccess()
+        suspend fun read(file: String): List<Extension.Available> {
+            val response = networkService.client.newCall(GET("$repoBaseUrl/$file")).awaitSuccess()
+            return response.use {
+                decodeExtensionIndex {
+                    val source = it.body.source().decompressIfGzipped()
+                    source.requireExtensionIndexSize()
+                    json.decodeFromBufferedSource(serializer<List<ExtensionJsonObject>>(), source)
+                }.toExtensions(repoBaseUrl)
+            }
         }
-
-        return response.use {
-            val source = it.body.source()
-            decodeExtensionIndex {
-                source.requireExtensionIndexSize()
-                json.decodeFromBufferedSource(serializer<List<ExtensionJsonObject>>(), source)
-            }.toExtensions(repoBaseUrl)
-        }
+        val (file, entries) = loadJsonIndex(::read)
+        if (entries.isNotEmpty()) preferenceStore.indexFile(repoBaseUrl).set(file)
+        return entries
     }
 
     suspend fun checkForUpdates(
@@ -244,66 +256,6 @@ internal class ExtensionApi {
         return extensionsWithUpdate
     }
 
-    private fun List<ExtensionIndexDto.Extension>.toAvailableExtensions(repoUrl: String): List<Extension.Available> {
-        return this
-            .mapNotNull { ext ->
-                val libVersion = ext.extensionLib.toDoubleOrNull()
-                    ?: ext.versionName.substringBeforeLast('.').toDoubleOrNull()
-                    ?: return@mapNotNull null
-                if (libVersion < ExtensionLoader.LIB_VERSION_MIN || libVersion > ExtensionLoader.LIB_VERSION_MAX) {
-                    return@mapNotNull null
-                }
-                val resources = ext.resources ?: return@mapNotNull null
-                val apkName = resources.apkUrl.substringAfterLast('/').ifEmpty { "${ext.packageName}-v${ext.versionName}.apk" }
-
-                val languages = ext.sources.map { it.language }.toSet()
-                val apkUrl = when {
-                    resources.apkUrl.startsWith("http://") || resources.apkUrl.startsWith("https://") -> resources.apkUrl
-                    resources.apkUrl.startsWith("/") -> "$repoUrl${resources.apkUrl}"
-                    resources.apkUrl.isNotEmpty() -> "$repoUrl/${resources.apkUrl}"
-                    else -> "$repoUrl/apk/$apkName"
-                }
-                val iconUrl = when {
-                    resources.iconUrl.startsWith("http://") || resources.iconUrl.startsWith("https://") -> resources.iconUrl
-                    resources.iconUrl.startsWith("/") -> "$repoUrl${resources.iconUrl}"
-                    resources.iconUrl.isNotEmpty() -> "$repoUrl/${resources.iconUrl}"
-                    else -> "$repoUrl/icon/${ext.packageName}.png"
-                }
-
-                val label = ext.name
-                val extName = label
-                    .substringAfter("ShinKu: ")
-                    .substringAfter("Mihon: ")
-                    .substringAfter("Tachiyomi: ")
-                    .substringAfter("tachiyomi:")
-                    .substringAfter("extension_app")
-                    .trim()
-
-                Extension.Available(
-                    name = extName,
-                    pkgName = ext.packageName,
-                    versionName = ext.versionName,
-                    versionCode = ext.versionCode,
-                    libVersion = libVersion,
-                    lang = if (languages.size == 1) languages.first() else "all",
-                    isNsfw = ext.contentWarning == ExtensionIndexDto.ContentWarning.NSFW ||
-                        ext.contentWarning == ExtensionIndexDto.ContentWarning.MIXED,
-                    sources = ext.sources.map { source ->
-                        Extension.Available.Source(
-                            id = source.id,
-                            lang = source.language,
-                            name = source.name,
-                            baseUrl = source.homeUrl,
-                        )
-                    },
-                    apkName = apkName,
-                    iconUrl = iconUrl,
-                    repoUrl = repoUrl,
-                    apkUrl = apkUrl,
-                )
-            }
-    }
-
     private fun List<ExtensionJsonObject>.toExtensions(repoUrl: String): List<Extension.Available> {
         return this
             .filter {
@@ -352,11 +304,139 @@ internal class ExtensionApi {
     // SY <--
 }
 
+internal suspend fun ExtensionIndexDto.extensionEntries(
+    fetch: suspend (String) -> List<ExtensionIndexDto.Extension>,
+): List<ExtensionIndexDto.Extension> {
+    val embedded = extensionList?.extensions
+    if (!embedded.isNullOrEmpty()) return embedded
+    val path = extensionListUrl?.trim()
+    if (!path.isNullOrEmpty()) return fetch(path)
+    return embedded ?: throw ExtensionIndexFormatException("Missing extension list in protobuf index")
+}
+
+internal fun List<ExtensionIndexDto.Extension>.toAvailableExtensions(repoUrl: String): List<Extension.Available> {
+    return this
+        .mapNotNull { ext ->
+            val libVersion = ext.extensionLib.toDoubleOrNull()
+                ?: ext.versionName.substringBeforeLast('.').toDoubleOrNull()
+                ?: return@mapNotNull null
+            if (libVersion < ExtensionLoader.LIB_VERSION_MIN || libVersion > ExtensionLoader.LIB_VERSION_MAX) {
+                return@mapNotNull null
+            }
+            if (ext.packageName.isBlank()) return@mapNotNull null
+            val resources = ext.resources ?: ExtensionIndexDto.Resources()
+            val apkName = resources.apkUrl.substringAfterLast('/').ifEmpty { "${ext.packageName}-v${ext.versionName}.apk" }
+
+            val languages = ext.sources.map { it.language }.toSet()
+            val apkUrl = when {
+                resources.apkUrl.startsWith("http://") || resources.apkUrl.startsWith("https://") -> resources.apkUrl
+                resources.apkUrl.startsWith("/") -> "$repoUrl${resources.apkUrl}"
+                resources.apkUrl.isNotEmpty() -> "$repoUrl/${resources.apkUrl}"
+                else -> "$repoUrl/apk/$apkName"
+            }
+            val iconUrl = when {
+                resources.iconUrl.startsWith("http://") || resources.iconUrl.startsWith("https://") -> resources.iconUrl
+                resources.iconUrl.startsWith("/") -> "$repoUrl${resources.iconUrl}"
+                resources.iconUrl.isNotEmpty() -> "$repoUrl/${resources.iconUrl}"
+                else -> "$repoUrl/icon/${ext.packageName}.png"
+            }
+
+            val label = ext.name
+            val extName = label
+                .substringAfter("ShinKu: ")
+                .substringAfter("Mihon: ")
+                .substringAfter("Tachiyomi: ")
+                .substringAfter("tachiyomi:")
+                .substringAfter("extension_app")
+                .trim()
+
+            Extension.Available(
+                name = extName,
+                pkgName = ext.packageName,
+                versionName = ext.versionName,
+                versionCode = ext.versionCode,
+                libVersion = libVersion,
+                lang = if (languages.size == 1) languages.first() else "all",
+                isNsfw = ext.contentWarning == ExtensionIndexDto.ContentWarning.NSFW ||
+                    ext.contentWarning == ExtensionIndexDto.ContentWarning.MIXED,
+                sources = ext.sources.map { source ->
+                    Extension.Available.Source(
+                        id = source.id,
+                        lang = source.language,
+                        name = source.name,
+                        baseUrl = source.homeUrl,
+                    )
+                },
+                apkName = apkName,
+                iconUrl = iconUrl,
+                repoUrl = repoUrl,
+                apkUrl = apkUrl,
+            )
+        }
+}
+
+private fun PreferenceStore.indexFile(baseUrl: String) = getString(Preference.appStateKey("extension_index:$baseUrl"))
+
+private fun PreferenceStore.requestedIndexFile(baseUrl: String) = getString(Preference.appStateKey("extension_index_input:$baseUrl"))
+
+internal fun PreferenceStore.rememberExtensionIndex(baseUrl: String, file: String?) {
+    requestedIndexFile(baseUrl).set(ExtensionRepoAddress.supportedIndexFile(file).orEmpty())
+}
+
+internal fun PreferenceStore.forgetExtensionIndex(baseUrl: String) {
+    requestedIndexFile(baseUrl).delete()
+    indexFile(baseUrl).delete()
+}
+
+internal fun PreferenceStore.extensionIndexUrl(baseUrl: String): String =
+    extensionIndexUrl(baseUrl, indexFile(baseUrl).get(), requestedIndexFile(baseUrl).get())
+
+private fun indexFileToCopy(baseUrl: String, file: String, requested: String?): String? =
+    ExtensionRepoAddress.supportedIndexFile(requested)
+        ?: ExtensionRepoAddress.supportedIndexFile(file)
+        ?: when (baseUrl.trimEnd('/')) {
+            "https://github.com/keiyoushi/extensions/raw/repo",
+            "https://raw.githubusercontent.com/keiyoushi/extensions/repo",
+            "https://cdn.jsdelivr.net/gh/keiyoushi/extensions@repo",
+            -> "index.pb"
+            else -> null
+        }
+
+internal fun extensionIndexUrl(baseUrl: String, file: String, requested: String? = null): String {
+    val index = indexFileToCopy(baseUrl, file, requested)
+    return if (index == null) baseUrl else "${baseUrl.trimEnd('/')}/$index"
+}
+
 internal const val MAX_EXTENSION_INDEX_BYTES = 16L * 1024 * 1024
 
 internal open class ExtensionIndexFormatException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
 internal class ExtensionIndexTooLargeException : ExtensionIndexFormatException("Extension index exceeds 16 MiB")
+
+internal suspend fun <Entry> loadJsonIndex(read: suspend (String) -> List<Entry>): Pair<String, List<Entry>> {
+    val primary = "index.min.json"
+    val fallback = "index.json"
+    val firstFailure = try {
+        val entries = read(primary)
+        if (entries.isNotEmpty()) return primary to entries
+        null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        failure
+    }
+    return try {
+        fallback to read(fallback)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        when (firstFailure) {
+            null -> primary to emptyList()
+            is ExtensionIndexFormatException -> throw firstFailure
+            else -> throw failure
+        }
+    }
+}
 
 private inline fun <T> decodeExtensionIndex(decode: () -> T): T {
     try {
@@ -369,25 +449,26 @@ private inline fun <T> decodeExtensionIndex(decode: () -> T): T {
 internal suspend fun <T> loadExtensionIndex(
     protobuf: suspend () -> List<T>,
     json: suspend () -> List<T>,
+    expectProtobuf: Boolean = false,
 ): List<T> {
-    var protobufFailure: ExtensionIndexFormatException? = null
-    try {
-        val extensions = protobuf()
-        if (extensions.isNotEmpty()) return extensions
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: ExtensionIndexFormatException) {
-        protobufFailure = e
-    } catch (_: Exception) {
-        // Some repositories only publish a JSON index.
+    val protobufFailure = try {
+        val entries = protobuf()
+        if (entries.isNotEmpty()) return entries
+        null
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        failure
     }
-    return try {
+    val fallback = try {
         json()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        throw protobufFailure ?: e
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        throw (protobufFailure as? ExtensionIndexFormatException ?: failure)
     }
+    if (expectProtobuf && fallback.isEmpty() && protobufFailure != null) throw protobufFailure
+    return fallback
 }
 
 internal fun BufferedSource.requireExtensionIndexSize() {

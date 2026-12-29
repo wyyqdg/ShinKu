@@ -98,14 +98,17 @@ class MlKitTranslationInteractor {
         for ((index, block) in blocks.withIndex()) {
             val blockSource = blockSources[index]
             if (blockSource == targetLangCode) {
-                outputs.add(GeminiVibeSearch.TranslationBlockOutput(block.id, block.text))
+                val converted = block.text.inTargetScript(targetLanguageName)
+                if (isUsableTranslation(block.text, converted, targetLanguageName, sourceLanguage = sourceLanguageName)) {
+                    outputs.add(GeminiVibeSearch.TranslationBlockOutput(block.id, converted))
+                }
                 continue
             }
             val translator = translators[blockSource] ?: continue
             var translatedText: String? = null
             for (attempt in 0 until 2) {
                 try {
-                    val translated = translator.translate(block.text).await()
+                    val translated = translator.translate(block.text).await().inTargetScript(targetLanguageName)
                     if (translated.trim().equals(block.text.trim(), ignoreCase = true) && block.text.count(Char::isLetter) >= 6) continue
                     if (isUsableTranslation(block.text, translated, targetLanguageName)) {
                         translatedText = translated.trim()

@@ -38,6 +38,16 @@ class PreTranslateNextChapterTriggerTest {
     }
 
     @Test
+    fun `single strip reaches the configured progress at the bottom of the viewport`() {
+        assertTrue(PreTranslateNextChapterTrigger.scrollProgress(0, 1, 0, 4000, 1000) == 0f)
+        assertTrue(PreTranslateNextChapterTrigger.scrollProgress(0, 1, -2400, 4000, 1000) == 0.8f)
+        assertTrue(PreTranslateNextChapterTrigger.scrollProgress(0, 1, -3000, 4000, 1000) == 1f)
+        assertTrue(PreTranslateNextChapterTrigger.scrollProgress(1, 2, 600, 400, 1000) == 1f)
+        assertTrue(PreTranslateNextChapterTrigger.scrollProgress(0, 1, 0, 0, 1000) == null)
+        assertFalse(PreTranslateNextChapterTrigger.shouldTrigger(0, 2, null, 95, false))
+    }
+
+    @Test
     fun `pager triggers early enough near the end of small chapters`() {
         assertFalse(
             PreTranslateNextChapterTrigger.shouldTrigger(
@@ -79,6 +89,19 @@ class PreTranslateNextChapterTriggerTest {
                 continuousScroll = false,
             ),
         )
+    }
+
+    @Test
+    fun `metered connections skip uncached online chapters but allow local downloaded or cached pages`() {
+        fun allowed(pages: List<Boolean>? = null, local: Boolean = false, downloaded: Boolean = false) =
+            PreTranslateNextChapterTrigger.canLoadPages(local, downloaded, pages) { it }
+
+        assertFalse(allowed())
+        assertFalse(allowed(emptyList()))
+        assertFalse(allowed(listOf(true, false)))
+        assertTrue(allowed(local = true))
+        assertTrue(allowed(downloaded = true))
+        assertTrue(allowed(listOf(true, true)))
     }
 
     @Test

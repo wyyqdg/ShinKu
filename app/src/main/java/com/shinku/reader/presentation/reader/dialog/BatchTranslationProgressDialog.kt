@@ -43,7 +43,7 @@ import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 
 @Composable
 fun BatchTranslationProgressDialog(
-    currentPage: Int,
+    processedPages: Int,
     totalPages: Int,
     translatedCount: Int,
     targetLanguage: String,
@@ -58,11 +58,12 @@ fun BatchTranslationProgressDialog(
     onRunInBackground: (() -> Unit)?,
     onCancel: () -> Unit,
     onDismiss: () -> Unit = onRunInBackground ?: onCancel,
+    showOverlayControl: Boolean = !isBackgroundPreTranslate,
 ) {
     val languageLabel = localizedLanguageLabel(targetLanguage)
     val maxContentHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).dp.coerceIn(160.dp, 360.dp)
     val progress = if (totalPages > 0) {
-        (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
+        (processedPages.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
@@ -99,7 +100,7 @@ fun BatchTranslationProgressDialog(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(
-                            if (isBackgroundPreTranslate) {
+                            if (isBackgroundPreTranslate && !showOverlayControl) {
                                 MR.strings.shinku_pre_translate_progress_title
                             } else {
                                 MR.strings.shinku_batch_translation_title
@@ -157,7 +158,7 @@ fun BatchTranslationProgressDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = stringResource(MR.strings.shinku_page_of, currentPage, totalPages),
+                                text = stringResource(MR.strings.shinku_page_of, processedPages, totalPages),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Medium,
@@ -219,7 +220,15 @@ fun BatchTranslationProgressDialog(
                     }
                 }
 
-                if (!isBackgroundPreTranslate) {
+                if (isBackgroundPreTranslate && !showOverlayControl) {
+                    Text(
+                        text = stringResource(MR.strings.shinku_next_chapter_cache_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (showOverlayControl) {
                     Surface(
                         shape = SanctuaryShapes.deckCard,
                         color = MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.subtle),

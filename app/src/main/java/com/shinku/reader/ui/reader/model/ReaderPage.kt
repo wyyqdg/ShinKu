@@ -35,10 +35,16 @@ open class ReaderPage(
     var translationLanguage: String? = null
     var translationCacheKey: String? = null
     var translationSourceIdentity: String? = null
+    internal var translationStream: (() -> InputStream)? = null
     var translationBlocks: List<TranslatedBlock>? = null
     var translationComplete: Boolean = false
+    var translationStatus: PageTranslationStatus = PageTranslationStatus.IDLE
     var showTranslation: Boolean = false
     var suppressTranslationOverlay: Boolean = false
+}
+
+enum class PageTranslationStatus {
+    IDLE, WORKING, CACHED, CLOUD, LOCAL, FALLBACK, PARTIAL, NO_TEXT, NEEDS_CONSENT, NOT_CONFIGURED, FAILED,
 }
 
 data class TranslatedBlock(

@@ -11,7 +11,6 @@ import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -25,38 +24,26 @@ import android.view.View.LAYER_TYPE_HARDWARE
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.surfaceColorAtElevation
@@ -123,14 +110,13 @@ import com.shinku.reader.presentation.reader.ReadingModeSelectDialog
 import com.shinku.reader.presentation.reader.appbars.NavBarType
 import com.shinku.reader.presentation.reader.appbars.ReaderAppBars
 import com.shinku.reader.presentation.reader.settings.ReaderSettingsDialog
-import com.shinku.reader.presentation.theme.DynamicThemeProvider
-import com.shinku.reader.presentation.util.isTabletUi
 import com.shinku.reader.ui.base.activity.BaseActivity
 import com.shinku.reader.ui.main.MainActivity
 import com.shinku.reader.ui.reader.ReaderViewModel.SetAsCoverResult.AddToLibraryFirst
 import com.shinku.reader.ui.reader.ReaderViewModel.SetAsCoverResult.Error
 import com.shinku.reader.ui.reader.ReaderViewModel.SetAsCoverResult.Success
 import com.shinku.reader.ui.reader.loader.HttpPageLoader
+import com.shinku.reader.ui.reader.model.PageTranslationStatus
 import com.shinku.reader.ui.reader.model.ReaderChapter
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
@@ -437,7 +423,7 @@ class ReaderActivity : BaseActivity() {
                     state = state,
                     onClickTranslate = {
                         hapticGenerator.shortPress()
-                        viewModel.toggleTranslation(translateIfEmpty = true)
+                        viewModel.toggleTranslation()
                     },
                     onLongClickTranslate = {
                         hapticGenerator.longPress()
@@ -464,7 +450,7 @@ class ReaderActivity : BaseActivity() {
                         TranslationProgressPill(
                             progressText = com.shinku.reader.presentation.core.i18n.stringResource(
                                 MR.strings.shinku_batch_progress_pill_engine,
-                                progress.currentPage,
+                                progress.processedPages,
                                 progress.totalPages,
                                 progress.engineLabel.ifBlank {
                                     com.shinku.reader.presentation.core.i18n.stringResource(
@@ -472,7 +458,7 @@ class ReaderActivity : BaseActivity() {
                                     )
                                 },
                             ),
-                            currentPage = progress.currentPage,
+                            processedPages = progress.processedPages,
                             totalPages = progress.totalPages,
                             onClick = { viewModel.showBatchTranslationProgress() },
                             onCancel = { viewModel.cancelBatchChapterTranslation() },
@@ -481,8 +467,12 @@ class ReaderActivity : BaseActivity() {
                     preTranslateProgress?.let { progress ->
                         TranslationProgressPill(
                             progressText = com.shinku.reader.presentation.core.i18n.stringResource(
-                                MR.strings.shinku_pre_translate_progress_pill,
-                                progress.currentPage,
+                                if (progress.chapterId == state.currentChapter?.chapter?.id) {
+                                    MR.strings.shinku_batch_progress_pill_engine
+                                } else {
+                                    MR.strings.shinku_pre_translate_progress_pill
+                                },
+                                progress.processedPages,
                                 progress.totalPages,
                                 progress.engineLabel.ifBlank {
                                     com.shinku.reader.presentation.core.i18n.stringResource(
@@ -490,7 +480,7 @@ class ReaderActivity : BaseActivity() {
                                     )
                                 },
                             ),
-                            currentPage = progress.currentPage,
+                            processedPages = progress.processedPages,
                             totalPages = progress.totalPages,
                             onClick = { viewModel.showPreTranslateProgress() },
                             onCancel = { viewModel.cancelPreTranslateNextChapter() },
@@ -541,15 +531,12 @@ class ReaderActivity : BaseActivity() {
                             isOverlayVisible = state.translationVisible,
                             currentPageBlockCount = activePageBlocks,
                             currentPageComplete = state.activePage?.translationOwner?.translationComplete == true,
+                            pageStatus = viewModel.translationStatusLabel(state.activePage),
                             onDismissRequest = onDismissRequest,
                             onToggleOverlay = { viewModel.toggleTranslation() },
-                            onTranslateCurrentPage = { viewModel.onTranslation() },
+                            onTranslateCurrentPage = { viewModel.onTranslation(rescan = activePageBlocks > 0) },
                             onRetranslateCurrentPage = { viewModel.retranslateCurrentPage() },
-                            onContextAwareRetranslate = if (shinkuPreferences.contextAwareTranslation().get()) {
-                                { viewModel.retranslateCurrentPageWithContext() }
-                            } else {
-                                null
-                            },
+                            contextAware = viewModel.canRetranslateWithContext(),
                             onInspectBubbles = { viewModel.openBubbleInspector() },
                             onTranslateEntireChapter = { viewModel.startBatchChapterTranslation() },
                             onChangeLanguages = { viewModel.openTranslationLanguageSelectDialog() },
@@ -588,15 +575,13 @@ class ReaderActivity : BaseActivity() {
 
             is ReaderViewModel.Dialog.PageActions -> {
                 val dialog = state.dialog as ReaderViewModel.Dialog.PageActions
+                val owner = dialog.page.translationOwner
+                val hasDialogue = !owner.translationBlocks.isNullOrEmpty()
                 ReaderPageActionsDialog(
                     onDismissRequest = {
-                        cachedViewerSnapshot?.let {
-                            if (!it.isRecycled) it.recycle()
-                        }
-                        cachedViewerSnapshot = null
-                        if (viewModel.state.value.dialog is ReaderViewModel.Dialog.PageActions) {
-                            onDismissRequest()
-                        }
+                        val current = viewModel.state.value.dialog
+                        if (current !is ReaderViewModel.Dialog.PageActions || current === dialog) discardViewerSnapshot()
+                        if (current === dialog) onDismissRequest()
                     },
                     onSetAsCover = { viewModel.setAsCover(it) },
                     onShare = { copy, useExtraPage -> viewModel.shareImage(copy, useExtraPage) },
@@ -607,20 +592,23 @@ class ReaderActivity : BaseActivity() {
                     onCharacterCodex = { viewModel.onCharacterCodex() },
                     onChapterRecap = { viewModel.onChapterRecap() },
                     onAreaOcr = {
-                        val overlaysVisible = state.viewer?.visibleTranslationPages().orEmpty().any { it.translationOwner.showTranslation }
-                        val snapshot = if (overlaysVisible) {
-                            null
-                        } else {
-                            cachedViewerSnapshot?.takeIf { !it.isRecycled && !ImageUtil.isBlackOrBlank(it) }
-                                ?: captureViewerSnapshotSoftware()
+                        if (viewModel.state.value.dialog === dialog) {
+                            val snapshot = if (hasVisibleTranslation()) {
+                                discardViewerSnapshot()
+                                null
+                            } else {
+                                cachedViewerSnapshot?.takeUnless { it.isRecycled } ?: captureViewerSnapshotSoftware()
+                            }
+                            cachedViewerSnapshot = null
+                            viewModel.onAreaOcr(snapshot)
                         }
-                        cachedViewerSnapshot = null
-                        viewModel.onAreaOcr(snapshot)
                     },
-                    onTranslation = { viewModel.onTranslation() },
-                    onContextAwareRetranslate = { viewModel.retranslateCurrentPageWithContext() },
+                    onTranslation = { viewModel.onTranslation(rescan = hasDialogue) },
+                    onRetranslate = { viewModel.retranslateCurrentPage() },
                     onBatchTranslation = { viewModel.startBatchChapterTranslation() },
-                    showContextAwareTranslation = shinkuPreferences.contextAwareTranslation().get(),
+                    contextAware = viewModel.canRetranslateWithContext(),
+                    hasDialogue = hasDialogue,
+                    currentPageComplete = owner.translationComplete,
                     hasExtraPage = dialog.extraPage != null,
                 )
             }
@@ -629,7 +617,7 @@ class ReaderActivity : BaseActivity() {
                 val dialog = state.dialog as ReaderViewModel.Dialog.BatchTranslation
                 val targetLang = remember { shinkuPreferences.translationTargetLanguage().get() }
                 com.shinku.reader.presentation.reader.dialog.BatchTranslationProgressDialog(
-                    currentPage = dialog.currentPage,
+                    processedPages = dialog.processedPages,
                     totalPages = dialog.totalPages,
                     translatedCount = dialog.translatedCount,
                     targetLanguage = targetLang,
@@ -640,6 +628,7 @@ class ReaderActivity : BaseActivity() {
                     failedPages = dialog.failedPages,
                     chapterName = dialog.chapterName,
                     isBackgroundPreTranslate = dialog.background,
+                    showOverlayControl = !dialog.background || dialog.chapterId == state.currentChapter?.chapter?.id,
                     onToggleOverlay = { viewModel.toggleTranslation() },
                     onDismiss = onDismissRequest,
                     onRunInBackground = if (dialog.background) null else onDismissRequest,
@@ -670,15 +659,12 @@ class ReaderActivity : BaseActivity() {
                     isOverlayVisible = state.translationVisible,
                     currentPageBlockCount = activePageBlocks,
                     currentPageComplete = state.activePage?.translationOwner?.translationComplete == true,
+                    pageStatus = viewModel.translationStatusLabel(state.activePage),
                     onDismissRequest = onDismissRequest,
                     onToggleOverlay = { viewModel.toggleTranslation() },
-                    onTranslateCurrentPage = { viewModel.onTranslation() },
+                    onTranslateCurrentPage = { viewModel.onTranslation(rescan = activePageBlocks > 0) },
                     onRetranslateCurrentPage = { viewModel.retranslateCurrentPage() },
-                    onContextAwareRetranslate = if (shinkuPreferences.contextAwareTranslation().get()) {
-                        { viewModel.retranslateCurrentPageWithContext() }
-                    } else {
-                        null
-                    },
+                    contextAware = viewModel.canRetranslateWithContext(),
                     onInspectBubbles = { viewModel.openBubbleInspector() },
                     onTranslateEntireChapter = { viewModel.startBatchChapterTranslation() },
                     onChangeLanguages = { viewModel.openTranslationLanguageSelectDialog() },
@@ -744,6 +730,7 @@ class ReaderActivity : BaseActivity() {
                     onDismissRequest = onDismissRequest,
                     onSelectAnotherArea = { viewModel.openAreaOcrWithBitmap(dialog) },
                     onApplyOverlay = { viewModel.applyAreaTranslationAsOverlay(dialog) },
+                    isPartial = dialog.partial,
                 )
             }
 
@@ -874,8 +861,7 @@ class ReaderActivity : BaseActivity() {
         config = null
         menuToggleToast?.cancel()
         readingModeToast?.cancel()
-        cachedViewerSnapshot?.let { if (!it.isRecycled) it.recycle() }
-        cachedViewerSnapshot = null
+        discardViewerSnapshot()
     }
 
     override fun onPause() {
@@ -1169,6 +1155,7 @@ class ReaderActivity : BaseActivity() {
             onClickTranslate = onClickTranslate,
             onLongClickTranslate = onLongClickTranslate,
             isTranslationActive = isTranslationActive,
+            isTranslatingPage = state.activePage?.translationOwner?.translationStatus == PageTranslationStatus.WORKING,
             // SY <--
         )
     }
@@ -1566,7 +1553,15 @@ class ReaderActivity : BaseActivity() {
 
     private var cachedViewerSnapshot: android.graphics.Bitmap? = null
 
-    fun captureViewerSnapshotAsync(onComplete: (android.graphics.Bitmap?) -> Unit) {
+    private fun hasVisibleTranslation(): Boolean = viewModel.state.value.viewer?.visibleTranslationPages().orEmpty()
+        .any { it.translationOwner.showTranslation }
+
+    private fun discardViewerSnapshot() {
+        cachedViewerSnapshot?.takeUnless { it.isRecycled }?.recycle()
+        cachedViewerSnapshot = null
+    }
+
+    private fun captureViewerSnapshotAsync(onComplete: (android.graphics.Bitmap?) -> Unit) {
         if (!::binding.isInitialized) {
             onComplete(null)
             return
@@ -1619,7 +1614,7 @@ class ReaderActivity : BaseActivity() {
         onComplete(captureViewerSnapshotSoftware())
     }
 
-    fun captureViewerSnapshotSoftware(): android.graphics.Bitmap? {
+    private fun captureViewerSnapshotSoftware(): android.graphics.Bitmap? {
         try {
             if (!::binding.isInitialized) return null
             val view = binding.viewerContainer
@@ -1649,17 +1644,17 @@ class ReaderActivity : BaseActivity() {
      * actions to perform is shown.
      */
     fun onPageLongTap(page: ReaderPage, extraPage: ReaderPage? = null) {
-        cachedViewerSnapshot?.let {
-            if (!it.isRecycled) it.recycle()
-        }
-        cachedViewerSnapshot = null
-
-        captureViewerSnapshotAsync { snapshot ->
-            cachedViewerSnapshot = snapshot
-        }
-        // SY -->
+        discardViewerSnapshot()
         viewModel.openPageDialog(page, extraPage)
-        // SY <--
+        val request = viewModel.state.value.dialog as? ReaderViewModel.Dialog.PageActions ?: return
+        if (hasVisibleTranslation()) return
+        captureViewerSnapshotAsync { snapshot ->
+            if (isDestroyed || isFinishing || viewModel.state.value.dialog !== request || hasVisibleTranslation()) {
+                snapshot?.takeUnless { it.isRecycled }?.recycle()
+            } else {
+                cachedViewerSnapshot = snapshot
+            }
+        }
     }
 
     /**
@@ -2055,13 +2050,13 @@ class ReaderActivity : BaseActivity() {
 @Composable
 private fun TranslationProgressPill(
     progressText: String,
-    currentPage: Int,
+    processedPages: Int,
     totalPages: Int,
     onClick: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val progressFraction = if (totalPages > 0) {
-        (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
+        (processedPages.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
@@ -2079,6 +2074,7 @@ private fun TranslationProgressPill(
         ) {
             Row(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(androidx.compose.foundation.shape.CircleShape)
                     .clickable(onClick = onClick)
                     .padding(vertical = 3.dp),

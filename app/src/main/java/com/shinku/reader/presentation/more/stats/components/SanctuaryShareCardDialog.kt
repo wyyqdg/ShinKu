@@ -60,7 +60,7 @@ fun SanctuaryShareCardDialog(
     streakDays: Int,
     topGenres: List<String>,
     unlockedBadgesCount: Int,
-    readingPersona: String = "Sanctuary Scholar",
+    readingPersona: String = stringResource(MR.strings.shinku_persona_sanctuary_scholar),
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current

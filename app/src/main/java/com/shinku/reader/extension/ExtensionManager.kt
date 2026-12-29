@@ -4,14 +4,15 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 import com.shinku.reader.R
+import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.diagnostics.DiagnosticRedactor
+import com.shinku.reader.domain.diagnostics.ExtensionLoadFailureReason
 import com.shinku.reader.domain.diagnostics.ExtensionLoadIssue
 import com.shinku.reader.domain.extension.interactor.TrustExtension
 import com.shinku.reader.domain.source.model.StubSource
 import com.shinku.reader.domain.source.service.SourcePreferences
-import com.shinku.reader.exh.log.xLogD
 import com.shinku.reader.exh.source.BlacklistedSources
 import com.shinku.reader.exh.source.MERGED_SOURCE_ID
 import com.shinku.reader.extension.api.ExtensionApi
@@ -24,21 +25,27 @@ import com.shinku.reader.extension.util.ExtensionInstaller
 import com.shinku.reader.extension.util.ExtensionLoader
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,8 +90,9 @@ class ExtensionManager(
     private val availableExtensionMapFlow = MutableStateFlow(emptyMap<String, Extension.Available>())
 
     // SY -->
-    val availableExtensionsFlow = availableExtensionMapFlow.map { it.filterNotBlacklisted().values.toList() }
-        .stateIn(scope, SharingStarted.Eagerly, availableExtensionMapFlow.value.values.toList())
+    val availableExtensionsFlow = combine(availableExtensionMapFlow, preferences.enableSourceBlacklist().changes()) { extensions, enabled ->
+        extensions.values.filterNot { it.isBlacklisted(enabled) }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     // SY <--
 
     fun getAvailableExtension(pkgName: String): Extension.Available? {
@@ -100,12 +108,46 @@ class ExtensionManager(
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val findAvailableExtensionsMutex = Mutex()
-    private var findAvailableExtensionsJob: kotlinx.coroutines.Job? = null
+    private val installedMutex = Mutex()
+    private val packageStamps = mutableMapOf<String, ExtensionLoader.PackageStamp>()
+    private val foregroundRechecks = Channel<Unit>(Channel.CONFLATED)
 
     init {
         scope.launch(Dispatchers.IO) {
-            initExtensions()
-            ExtensionInstallReceiver(InstallationListener()).register(context)
+            while (isActive) {
+                foregroundRechecks.receive()
+                delay(250)
+                foregroundRechecks.tryReceive()
+                try {
+                    refreshInstalledExtensions()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    logcat(LogPriority.WARN, failure) { "Extension recheck failed" }
+                }
+            }
+        }
+        scope.launch(Dispatchers.IO) {
+            try {
+                ExtensionInstallReceiver { packageName ->
+                    scope.launch(Dispatchers.IO) {
+                        delay(250)
+                        refreshPackages(setOf(packageName))
+                    }
+                }.register(context)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: RuntimeException) {
+                logcat(LogPriority.WARN, failure) { "Extension broadcasts unavailable; using foreground checks" }
+            }
+            try {
+                refreshInstalledExtensions()
+            } finally {
+                _isInitialized.value = true
+            }
+            combine(preferences.showNsfwSource().changes(), preferences.enableSourceBlacklist().changes()) { showNsfw, blacklist ->
+                showNsfw to blacklist
+            }.distinctUntilChanged().drop(1).collect { refreshPackages(null, force = true) }
         }
     }
 
@@ -119,13 +161,8 @@ class ExtensionManager(
 
     internal suspend fun reloadNewlyTrustedExtensions() {
         isInitialized.first { it }
-        for ((packageName, untrusted) in untrustedExtensionMapFlow.value) {
-            val result = ExtensionLoader.loadExtensionFromPkgName(context, packageName)
-            if (result is LoadResult.Success && untrustedExtensionMapFlow.value[packageName] == untrusted) {
-                registerNewExtension(result.extension)
-                untrustedExtensionMapFlow.update { it - packageName }
-            }
-        }
+        val packages = untrustedExtensionMapFlow.value.keys
+        if (packages.isNotEmpty()) refreshPackages(packages, force = true)
     }
 
     private var subLanguagesEnabledOnFirstRun = preferences.enabledLanguages().isSet()
@@ -178,7 +215,6 @@ class ExtensionManager(
     private var availableExtensionsSourcesData: Map<Long, StubSource> = emptyMap()
 
     private fun setupAvailableExtensionsSourcesDataMap(extensions: List<Extension.Available>) {
-        if (extensions.isEmpty()) return
         availableExtensionsSourcesData = extensions
             .flatMap { ext -> ext.sources.map { it.toStubSource() } }
             .associateBy { it.id }
@@ -186,52 +222,70 @@ class ExtensionManager(
 
     fun getSourceData(id: Long) = availableExtensionsSourcesData[id]
 
-    /**
-     * Loads and registers the installed extensions.
-     */
-    private fun initExtensions() {
-        val extensions = ExtensionLoader.loadExtensions(context)
-
-        installedExtensionMapFlow.value = extensions
-            .filterIsInstance<LoadResult.Success>()
-            .associate { it.extension.pkgName to it.extension }
-
-        untrustedExtensionMapFlow.value = extensions
-            .filterIsInstance<LoadResult.Untrusted>()
-            .associate { it.extension.pkgName to it.extension }
-            // SY -->
-            .filterNotBlacklisted()
-        // SY <--
-
-        val now = System.currentTimeMillis()
-        failedExtensionMapFlow.value = extensions
-            .filterIsInstance<LoadResult.Error>()
-            .mapIndexed { index, error ->
-                val pkg = error.pkgName ?: "unknown-$index"
-                pkg to ExtensionLoadIssue(
-                    pkgName = pkg,
-                    name = error.name ?: pkg,
-                    reason = error.reason,
-                    detail = error.detail?.let(DiagnosticRedactor::redact),
-                    detectedAt = now,
-                )
-            }
-            .toMap()
-
-        _isInitialized.value = true
+    fun onAppResumed() {
+        foregroundRechecks.trySend(Unit)
     }
 
-    // EXH -->
-    private fun <T : Extension> Map<String, T>.filterNotBlacklisted(): Map<String, T> {
-        val blacklistEnabled = preferences.enableSourceBlacklist().get()
-        return filterNot { (_, extension) ->
-            extension.isBlacklisted(blacklistEnabled)
-                .also {
-                    if (it) this@ExtensionManager.xLogD("Removing blacklisted extension: (name: %s, pkgName: %s)!", extension.name, extension.pkgName)
+    suspend fun refreshInstalledExtensions() = refreshPackages(null)
+
+    private suspend fun refreshPackages(only: Set<String>?, force: Boolean = false): Unit = withIOContext {
+        installedMutex.withLock {
+            val packages = try {
+                if (only == null) {
+                    ExtensionLoader.discoverExtensions(context)
+                } else {
+                    only.mapNotNull { name ->
+                        ExtensionLoader.getExtensionInfoFromPkgName(context, name)?.let { name to it }
+                    }.toMap()
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                logcat(LogPriority.WARN, failure) { "Could not refresh installed extensions" }
+                return@withLock
+            }
+            val stamps = packages.mapValues { it.value.stamp() }
+            val showNsfw = preferences.showNsfwSource().get()
+            val invalidated = changedExtensionPackages(packageStamps, stamps, only) { name ->
+                force || failedExtensionMapFlow.value[name]?.reason == ExtensionLoadFailureReason.UNKNOWN ||
+                    (!showNsfw && installedExtensionMapFlow.value[name]?.isNsfw == true) ||
+                    (showNsfw && failedExtensionMapFlow.value[name]?.reason == ExtensionLoadFailureReason.NSFW_DISABLED)
+            }
+            if (invalidated.isEmpty()) return@withLock
+            val results = ExtensionLoader.loadDiscoveredExtensions(context, invalidated.mapNotNull(packages::get))
+            val installed = (installedExtensionMapFlow.value - invalidated).toMutableMap()
+            val untrusted = (untrustedExtensionMapFlow.value - invalidated).toMutableMap()
+            val failures = (failedExtensionMapFlow.value - invalidated).toMutableMap()
+            for (result in results) {
+                when (result) {
+                    is LoadResult.Success -> installed[result.extension.pkgName] = result.extension.withRepositoryStatus()
+                    is LoadResult.Untrusted -> if (!result.extension.isBlacklisted()) {
+                        untrusted[result.extension.pkgName] = result.extension
+                    }
+                    is LoadResult.Error -> {
+                        val name = result.pkgName ?: continue
+                        failures[name] = ExtensionLoadIssue(
+                            pkgName = name,
+                            name = result.name ?: name,
+                            reason = result.reason,
+                            detail = result.detail?.let(DiagnosticRedactor::redact),
+                        )
+                    }
+                }
+            }
+            invalidated.forEach {
+                iconMap.remove(it)
+                packageStamps.remove(it)
+            }
+            packageStamps.putAll(stamps)
+            installedExtensionMapFlow.value = installed
+            untrustedExtensionMapFlow.value = untrusted
+            failedExtensionMapFlow.value = failures
+            if (_isInitialized.value || availableExtensionMapFlow.value.isNotEmpty()) updatePendingUpdatesCount()
         }
     }
 
+    // EXH -->
     private fun Extension.isBlacklisted(blacklistEnabled: Boolean = preferences.enableSourceBlacklist().get()): Boolean {
         return pkgName in BlacklistedSources.BLACKLISTED_EXTENSIONS && blacklistEnabled
     }
@@ -243,7 +297,9 @@ class ExtensionManager(
     suspend fun findAvailableExtensions() {
         findAvailableExtensionsMutex.withLock {
             val extensions: List<Extension.Available> = try {
-                api.findExtensions()
+                api.findExtensions(availableExtensionMapFlow.value.values)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
                 withUIContext { context.toast(MR.strings.extension_api_error) }
@@ -252,17 +308,12 @@ class ExtensionManager(
 
             enableAdditionalSubLanguages(extensions)
 
-            availableExtensionMapFlow.value = extensions.associateBy { it.pkgName }
-            updatedInstalledExtensionsStatuses(extensions)
+            installedMutex.withLock {
+                availableExtensionMapFlow.value = extensions.associateBy { it.pkgName }
+                installedExtensionMapFlow.update { installed -> installed.mapValues { it.value.withRepositoryStatus() } }
+                updatePendingUpdatesCount()
+            }
             setupAvailableExtensionsSourcesDataMap(extensions)
-        }
-    }
-
-    private fun refreshAvailableExtensions() {
-        findAvailableExtensionsJob?.cancel()
-        findAvailableExtensionsJob = scope.launch {
-            delay(1000)
-            findAvailableExtensions()
         }
     }
 
@@ -296,47 +347,8 @@ class ExtensionManager(
         subLanguagesEnabledOnFirstRun = true
     }
 
-    /**
-     * Sets the update field of the installed extensions with the given [availableExtensions].
-     *
-     * @param availableExtensions The list of extensions given by the [api].
-     */
-    private fun updatedInstalledExtensionsStatuses(availableExtensions: List<Extension.Available>) {
-        if (availableExtensions.isEmpty()) {
-            preferences.extensionUpdatesCount().set(0)
-            return
-        }
-
-        installedExtensionMapFlow.update { installedExtensionsMap ->
-            val newMap = installedExtensionsMap.toMutableMap()
-            var changed = false
-            for ((pkgName, extension) in newMap) {
-                val availableExt = availableExtensions.find { it.pkgName == pkgName }
-
-                if (availableExt == null && !extension.isObsolete) {
-                    newMap[pkgName] = extension.copy(isObsolete = true)
-                    changed = true
-                    // SY -->
-                } else if (extension.isBlacklisted() && !extension.isRedundant) {
-                    newMap[pkgName] = extension.copy(isRedundant = true)
-                    changed = true
-                    // SY <--
-                } else if (availableExt != null) {
-                    val hasUpdate = extension.updateExists(availableExt)
-                    if (extension.hasUpdate != hasUpdate || extension.isObsolete || extension.repoUrl != availableExt.repoUrl) {
-                        newMap[pkgName] = extension.copy(
-                            hasUpdate = hasUpdate,
-                            isObsolete = false,
-                            repoUrl = availableExt.repoUrl,
-                        )
-                        changed = true
-                    }
-                }
-            }
-            if (changed) newMap else installedExtensionsMap
-        }
-        updatePendingUpdatesCount()
-    }
+    private fun Extension.Installed.withRepositoryStatus(): Extension.Installed =
+        withListing(availableExtensionMapFlow.value[pkgName], isBlacklisted())
 
     /**
      * Returns a flow of the installation process for the given extension. It will complete
@@ -394,116 +406,9 @@ class ExtensionManager(
      * @param extension the extension to trust
      */
     suspend fun trust(extension: Extension.Untrusted) {
-        untrustedExtensionMapFlow.update { it - extension.pkgName }
-
+        if (untrustedExtensionMapFlow.value[extension.pkgName] != extension) return
         trustExtension.trust(extension.pkgName, extension.versionCode, extension.signatureHash)
-
-        ExtensionLoader.loadExtensionFromPkgName(context, extension.pkgName)
-            .let { it as? LoadResult.Success }
-            ?.let { registerNewExtension(it.extension) }
-    }
-
-    /**
-     * Registers the given extension in this and the source managers.
-     *
-     * @param extension The extension to be registered.
-     */
-    private fun registerNewExtension(extension: Extension.Installed) {
-        // SY -->
-        if (extension.isBlacklisted()) {
-            xLogD("Removing blacklisted extension: (name: String, pkgName: %s)!", extension.name, extension.pkgName)
-            return
-        }
-        // SY <--
-
-        installedExtensionMapFlow.update { it + (extension.pkgName to extension) }
-        failedExtensionMapFlow.update { it - extension.pkgName }
-        refreshAvailableExtensions()
-    }
-
-    /**
-     * Registers the given updated extension in this and the source managers previously removing
-     * the outdated ones.
-     *
-     * @param extension The extension to be registered.
-     */
-    private fun registerUpdatedExtension(extension: Extension.Installed) {
-        // SY -->
-        if (extension.isBlacklisted()) {
-            xLogD("Removing blacklisted extension: (name: %s, pkgName: %s)!", extension.name, extension.pkgName)
-            return
-        }
-        // SY <--
-
-        installedExtensionMapFlow.update { it + (extension.pkgName to extension) }
-        failedExtensionMapFlow.update { it - extension.pkgName }
-        refreshAvailableExtensions()
-    }
-
-    /**
-     * Unregisters the extension in this and the source managers given its package name. Note this
-     * method is called for every uninstalled application in the system.
-     *
-     * @param pkgName The package name of the uninstalled application.
-     */
-    private fun unregisterExtension(pkgName: String) {
-        installedExtensionMapFlow.update { it - pkgName }
-        untrustedExtensionMapFlow.update { it - pkgName }
-        failedExtensionMapFlow.update { it - pkgName }
-    }
-
-    /**
-     * Listener which receives events of the extensions being installed, updated or removed.
-     */
-    private inner class InstallationListener : ExtensionInstallReceiver.Listener {
-
-        override fun onExtensionInstalled(extension: Extension.Installed) {
-            registerNewExtension(extension.withUpdateCheck())
-            updatePendingUpdatesCount()
-        }
-
-        override fun onExtensionUpdated(extension: Extension.Installed) {
-            registerUpdatedExtension(extension.withUpdateCheck())
-            updatePendingUpdatesCount()
-        }
-
-        override fun onExtensionUntrusted(extension: Extension.Untrusted) {
-            installedExtensionMapFlow.update { it - extension.pkgName }
-            untrustedExtensionMapFlow.update { it + (extension.pkgName to extension) }
-            updatePendingUpdatesCount()
-        }
-
-        override fun onPackageUninstalled(pkgName: String) {
-            ExtensionLoader.uninstallPrivateExtension(context, pkgName)
-            unregisterExtension(pkgName)
-            updatePendingUpdatesCount()
-        }
-    }
-
-    /**
-     * Extension method to set the update field of an installed extension.
-     */
-    private fun Extension.Installed.withUpdateCheck(): Extension.Installed {
-        return copy(hasUpdate = updateExists())
-    }
-
-    private fun Extension.Installed.updateExists(availableExtension: Extension.Available? = null): Boolean {
-        val availableExt = availableExtension
-            ?: availableExtensionMapFlow.value[pkgName]
-            ?: return false
-
-        val hasUpdatedVer = availableExt.versionCode > versionCode
-        val hasUpdatedLib = availableExt.libVersion > libVersion
-
-        if (hasUpdatedVer || hasUpdatedLib) {
-            logcat(LogPriority.INFO) {
-                "Update available for $pkgName: " +
-                    "installed $versionName ($versionCode), " +
-                    "available ${availableExt.versionName} (${availableExt.versionCode})"
-            }
-        }
-
-        return hasUpdatedVer || hasUpdatedLib
+        refreshPackages(setOf(extension.pkgName), force = true)
     }
 
     private fun updatePendingUpdatesCount() {
@@ -514,12 +419,6 @@ class ExtensionManager(
         }
     }
 
-    private operator fun <T : Extension> Map<String, T>.plus(extension: T) = plus(extension.pkgName to extension)
-
-    private fun <T : Extension> StateFlow<Map<String, T>>.mapExtensions(scope: CoroutineScope): StateFlow<List<T>> {
-        return map { it.values.toList() }.stateIn(scope, SharingStarted.Eagerly, value.values.toList())
-    }
-
     /**
      * Extensions are loaded in the background, and [stateIn] would replay the empty list it was
      * seeded with at construction, so this only starts emitting once that finished.
@@ -527,4 +426,23 @@ class ExtensionManager(
     private fun <T : Extension> StateFlow<Map<String, T>>.mapExtensionsOnceInitialized(): Flow<List<T>> {
         return onStart { isInitialized.first { it } }.map { it.values.toList() }
     }
+}
+
+internal fun changedExtensionPackages(
+    known: Map<String, ExtensionLoader.PackageStamp>,
+    discovered: Map<String, ExtensionLoader.PackageStamp>,
+    queried: Set<String>? = null,
+    retry: (String) -> Boolean = { false },
+): Set<String> {
+    val candidates = queried ?: (known.keys + discovered.keys)
+    return candidates.filterTo(mutableSetOf()) { name ->
+        known[name] != discovered[name] || (name in discovered && retry(name))
+    }
+}
+
+internal fun Extension.Installed.withListing(listing: Extension.Available?, redundant: Boolean): Extension.Installed {
+    val match = listing?.takeIf { it.installPackageName == pkgName }
+        ?: return copy(hasUpdate = false, repoUrl = null, isRedundant = redundant)
+    val update = !redundant && (match.versionCode > versionCode || match.libVersion > libVersion)
+    return copy(hasUpdate = update, repoUrl = match.repoUrl, isRedundant = redundant, isObsolete = false)
 }

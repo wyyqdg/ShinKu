@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<changelog bulletedList="false">
+    <changelogversion versionName="r81" changeDate="Feb 23,2026">
+        <changelogtext>[b]应用包名改为 com.shinku.reader[/b]</changelogtext>
+        <changelogtext>优化界面，整合 ShinKu 功能。</changelogtext>
+        <changelogtext>新增对 Gemini 3.1 Pro 和 2.5 Flash 的支持。</changelogtext>
+        <changelogtext>调整 AI 专业版的请求频率限制处理。</changelogtext>
+        <changelogtext>新增用户代理自动更新工具。</changelogtext>
+        <changelogtext>移除 E-Hentai 和 MangaDex 的冗余逻辑。</changelogtext>
+        <changelogtext>优化极速更新模式，并保留请求间隔。</changelogtext>
+    </changelogversion>
+</changelog>

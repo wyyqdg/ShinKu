@@ -62,7 +62,6 @@ import com.shinku.reader.util.view.isVisibleOnScreen
 import okio.BufferedSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import kotlin.math.max
 
 /**
  * A wrapper view for showing page image.
@@ -729,7 +728,10 @@ open class ReaderPageImageView @JvmOverloads constructor(
     internal fun updateTranslationOverlays(pages: List<TranslationProjectionPage>) {
         val normalized = pages.map { it.copy(page = it.page.translationOwner) }.distinct()
         projections = normalized
-        val primary = normalized.firstOrNull()?.page ?: return
+        val primary = normalized.firstOrNull()?.page ?: run {
+            translationOverlay?.visibility = GONE
+            return
+        }
         val language = Injekt.get<ShinKuPreferences>().translationTargetLanguage().get()
         val enabled = normalized.filter {
             it.page.translationLanguage == language && it.page.showTranslation && !it.page.suppressTranslationOverlay
@@ -803,12 +805,6 @@ class TranslationOverlay(context: Context) : View(context) {
         isAntiAlias = true
     }
 
-    private val maskBorderPaint = Paint().apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.2f
-        isAntiAlias = true
-    }
-
     private val boldTypeface: android.graphics.Typeface by lazy {
         android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
     }
@@ -849,8 +845,8 @@ class TranslationOverlay(context: Context) : View(context) {
         val key = LayoutCacheKey(text, widthBucket, heightBucket, textColor, bgColor)
         layoutCache[key]?.let { return it }
 
-        val horizontalPadding = (widthBucket * 0.06f).coerceIn(4f, 16f)
-        val verticalPadding = (heightBucket * 0.06f).coerceIn(4f, 16f)
+        val horizontalPadding = (widthBucket * 0.06f).coerceIn(1f, 16f)
+        val verticalPadding = (heightBucket * 0.06f).coerceIn(1f, 16f)
         val contentWidth = (widthBucket - 2f * horizontalPadding).toInt().coerceAtLeast(1)
         val maxContentHeight = heightBucket - 2f * verticalPadding
 
@@ -981,23 +977,13 @@ class TranslationOverlay(context: Context) : View(context) {
 
             val width = (actualRight - actualLeft).toInt()
             val height = (actualBottom - actualTop).toInt()
-            if (width <= 8 || height <= 8 || actualBottom < 0 || actualTop > canvas.height || actualRight < 0 || actualLeft > canvas.width) continue
+            if (width < 4 || height < 4 || actualBottom < 0 || actualTop > canvas.height || actualRight < 0 || actualLeft > canvas.width) continue
 
             // 1. Draw soft-cornered speech-balloon mask so corners blend naturally inside oval comic bubbles
             maskPaint.color = block.bgColor
-            maskPaint.alpha = 248
+            maskPaint.alpha = 255
             val cornerRadius = (minOf(width, height) * 0.18f).coerceIn(4f, 18f)
             canvas.drawRoundRect(actualLeft, actualTop, actualRight, actualBottom, cornerRadius, cornerRadius, maskPaint)
-
-            // 2. Draw clean subtle hairline border for comic panel / bubble definition
-            maskBorderPaint.color = if (block.bgColor == android.graphics.Color.WHITE) {
-                android.graphics.Color.BLACK
-            } else {
-                android.graphics.Color.WHITE
-            }
-            maskBorderPaint.alpha = 36
-            maskBorderPaint.strokeWidth = 1.5f
-            canvas.drawRoundRect(actualLeft, actualTop, actualRight, actualBottom, cornerRadius, cornerRadius, maskBorderPaint)
 
             // 2. Typeset cached layout with crisp scanlation halo + foreground text (0 frame allocations)
             val cached = getOrBuildBubbleLayout(

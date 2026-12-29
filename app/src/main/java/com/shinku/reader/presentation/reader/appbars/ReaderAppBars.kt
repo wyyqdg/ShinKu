@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.surfaceColorAtElevation
@@ -44,7 +43,6 @@ import com.shinku.reader.ui.reader.setting.ReadingMode
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.pager.R2LPagerViewer
 import kotlinx.collections.immutable.ImmutableSet
-import com.shinku.reader.presentation.core.components.material.padding
 
 private val readerBarsSlideAnimationSpec = tween<IntOffset>(200)
 private val readerBarsFadeAnimationSpec = tween<Float>(150)
@@ -129,6 +127,7 @@ fun ReaderAppBars(
     onClickTranslate: (() -> Unit)? = null,
     onLongClickTranslate: (() -> Unit)? = null,
     isTranslationActive: Boolean = false,
+    isTranslatingPage: Boolean = false,
     // SY <--
 ) {
     val isRtl = viewer is R2LPagerViewer
@@ -314,6 +313,7 @@ fun ReaderAppBars(
                             onClickTranslate = onClickTranslate,
                             onLongClickTranslate = onLongClickTranslate,
                             isTranslationActive = isTranslationActive,
+                            isTranslatingPage = isTranslatingPage,
                             // SY <--
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -21,6 +21,15 @@ class UpdateExtensionRepo(
             .awaitAll()
     }
 
+    suspend fun refreshIcon(repo: ExtensionRepo, signingKey: String, iconUrl: String) {
+        val expected = normalizeSigningKeyFingerprint(repo.signingKeyFingerprint) ?: return
+        if (normalizeSigningKeyFingerprint(signingKey) != expected || iconUrl.isBlank()) return
+        val url = iconUrl.trim()
+        if (repo.iconUrl != url) {
+            repository.updateDetailsIfCurrent(repo, repo.copy(iconUrl = url))
+        }
+    }
+
     suspend fun await(repo: ExtensionRepo) {
         if (repo.hasPendingSigningKey) {
             refreshPendingSigningKey(repo)
@@ -29,7 +38,8 @@ class UpdateExtensionRepo(
         val newRepo = service.fetchRepoDetails(repo.baseUrl) ?: return
         if (normalizeSigningKeyFingerprint(repo.signingKeyFingerprint) == newRepo.signingKeyFingerprint) {
             // Keep the stored key for existing repositories, including databases with old key spellings.
-            repository.upsertRepo(newRepo.copy(signingKeyFingerprint = repo.signingKeyFingerprint))
+            val updated = newRepo.copy(signingKeyFingerprint = repo.signingKeyFingerprint, iconUrl = newRepo.iconUrl ?: repo.iconUrl)
+            if (repo != updated) repository.updateDetailsIfCurrent(repo, updated)
         }
     }
 

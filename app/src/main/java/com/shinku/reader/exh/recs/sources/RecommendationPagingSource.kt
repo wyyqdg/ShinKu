@@ -1,24 +1,24 @@
 package com.shinku.reader.exh.recs.sources
 
-import dev.icerock.moko.resources.StringResource
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.source.BaseSourcePagingSource
+import com.shinku.reader.data.source.NoResultsException
 import com.shinku.reader.data.track.TrackerManager
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.track.interactor.GetTracks
+import com.shinku.reader.exh.md.similar.MangaDexSimilarPagingSource
+import com.shinku.reader.exh.pref.DelegateSourcePreferences
+import com.shinku.reader.exh.source.getMainSource
+import com.shinku.reader.exh.source.isMdBasedSource
+import com.shinku.reader.i18n.sy.SYMR
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.all.MangaDex
-import com.shinku.reader.exh.md.similar.MangaDexSimilarPagingSource
-import com.shinku.reader.exh.pref.DelegateSourcePreferences
-import com.shinku.reader.exh.source.getMainSource
-import com.shinku.reader.exh.source.isMdBasedSource
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.data.source.BaseSourcePagingSource
-import com.shinku.reader.data.source.NoResultsException
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.track.interactor.GetTracks
-import com.shinku.reader.i18n.sy.SYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -45,21 +45,23 @@ abstract class RecommendationPagingSource(
     open val associatedSourceId: Long? = null
 
     companion object {
-        fun createSources(manga: Manga, source: CatalogueSource): List<RecommendationPagingSource> {
+        fun createSources(manga: Manga, source: CatalogueSource?): List<RecommendationPagingSource> {
             return buildList {
                 add(AniListPagingSource(manga))
                 add(MangaUpdatesCommunityPagingSource(manga))
                 add(MangaUpdatesSimilarPagingSource(manga))
                 add(MyAnimeListPagingSource(manga))
 
-                // Only include MangaDex if the delegate sources are enabled and the source is MD-based
-                if (source.isMdBasedSource() && Injekt.get<DelegateSourcePreferences>().delegateSources().get()) {
-                    add(MangaDexSimilarPagingSource(manga, source.getMainSource() as MangaDex))
-                }
+                if (source != null) {
+                    if (source.isMdBasedSource() && Injekt.get<DelegateSourcePreferences>().delegateSources().get()) {
+                        (source.getMainSource() as? MangaDex)?.let { mangaDex ->
+                            add(MangaDexSimilarPagingSource(manga, mangaDex))
+                        }
+                    }
 
-                // Only include Comick if the source manga is from there
-                if (source.isComickSource()) {
-                    add(ComickPagingSource(manga, source))
+                    if (source.isComickSource()) {
+                        add(ComickPagingSource(manga, source))
+                    }
                 }
             }.sortedWith(compareBy({ it.name }, { it.category.resourceId }))
         }

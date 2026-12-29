@@ -20,7 +20,7 @@ class SYPreferenceModule(val application: Application) : InjektModule {
         }
 
         addSingletonFactory {
-            ShinKuPreferences(get())
+            ShinKuPreferences(get()).apply { migrateLegacyAiProviderSettings() }
         }
     }
 }

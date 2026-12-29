@@ -12,13 +12,16 @@ import com.shinku.reader.domain.diagnostics.ExtensionLoadIssue
 import com.shinku.reader.domain.source.interactor.GetSourceHealth
 import com.shinku.reader.domain.source.interactor.UpdateSourceHealth
 import com.shinku.reader.domain.source.service.SourceManager
+import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.extension.ExtensionManager
 import com.shinku.reader.extension.model.Extension
+import com.shinku.reader.extension.sourcesForHealth
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.more.sourcehealth.ExtensionDimensionStatus
 import com.shinku.reader.presentation.more.sourcehealth.SourceHealthItem
 import com.shinku.reader.presentation.more.sourcehealth.SourceHealthScreenState
 import com.shinku.reader.presentation.more.sourcehealth.SourceHealthSort
+import com.shinku.reader.util.i18n.extensionLoadFailureReasonLabel
 import com.shinku.reader.util.system.isOnline
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -46,6 +49,7 @@ class SourceHealthScreenModel(
     private val extensionManager: ExtensionManager = Injekt.get(),
     private val networkHelper: NetworkHelper = Injekt.get(),
     private val diagnosticsStore: DiagnosticsStore = Injekt.get(),
+    private val sourcePreferences: SourcePreferences = Injekt.get(),
 ) : StateScreenModel<SourceHealthScreenState>(SourceHealthScreenState.Loading) {
 
     private val sortModeFlow = MutableStateFlow(SourceHealthSort.Health)
@@ -105,14 +109,24 @@ class SourceHealthScreenModel(
             )
         }
 
-        combine(extensionFlow, diagnosticFlow) { ext, diag ->
-            buildState(ext, diag)
+        combine(
+            extensionFlow,
+            diagnosticFlow,
+            sourcePreferences.enabledLanguages().changes(),
+            sourcePreferences.showNsfwSource().changes(),
+        ) { ext, diag, languages, showNsfw ->
+            buildState(ext, diag, languages, showNsfw)
         }
             .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .launchIn(screenModelScope)
     }
 
-    private fun buildState(ext: ExtensionSnapshot, diag: DiagnosticInputs): SourceHealthScreenState.Success {
+    private fun buildState(
+        ext: ExtensionSnapshot,
+        diag: DiagnosticInputs,
+        languages: Set<String>,
+        showNsfw: Boolean,
+    ): SourceHealthScreenState.Success {
         val healthMap = diag.healthList.associateBy { it.sourceId }
         val installedSourceIds = ext.installedSources.map { it.id }.toSet()
 
@@ -129,9 +143,7 @@ class SourceHealthScreenModel(
         val untrustedByName = ext.untrustedExtensions.associateBy { it.name.lowercase() }
         val failedByName = ext.failedExtensions.associateBy { it.name.lowercase() }
 
-        val repoSources = ext.availableExtensions.flatMap { available ->
-            available.sources.filter { it.lang == "en" || it.id in installedSourceIds }
-        }
+        val repoSources = ext.availableExtensions.sourcesForHealth(languages, installedSourceIds, showNsfw)
 
         val allSourceGroups = (
             ext.installedSources.map { it.id to it.name } +
@@ -145,7 +157,8 @@ class SourceHealthScreenModel(
             }
 
         val allItems = allSourceGroups.map { (name, sources) ->
-            val representativeSource = sources.find { healthMap.containsKey(it.first) } ?: sources.first()
+            val candidates = sources.filter { it.first in installedSourceIds }.ifEmpty { sources }
+            val representativeSource = candidates.find { healthMap.containsKey(it.first) } ?: candidates.first()
             val id = representativeSource.first
             val dummySource = object : Source {
                 override val id: Long = id
@@ -164,14 +177,15 @@ class SourceHealthScreenModel(
 
             val (extStatus, extDetail) = when {
                 installedExt?.isObsolete == true ->
-                    ExtensionDimensionStatus.OBSOLETE to application.stringResource(MR.strings.shinku_ext_not_in_repo)
+                    ExtensionDimensionStatus.OBSOLETE to application.stringResource(MR.strings.shinku_ext_deprecated_detail)
                 installedExt?.hasUpdate == true ->
                     ExtensionDimensionStatus.UPDATE_AVAILABLE to application.stringResource(
                         MR.strings.shinku_ext_update_available,
                         installedExt.versionName,
                     )
                 installedExt != null -> ExtensionDimensionStatus.LOADED to "${installedExt.name} v${installedExt.versionName}"
-                failedExt != null -> ExtensionDimensionStatus.LOAD_FAILED to (failedExt.detail ?: failedExt.reason.name)
+                failedExt != null -> ExtensionDimensionStatus.LOAD_FAILED to
+                    (failedExt.detail?.takeIf { it.isNotBlank() } ?: application.extensionLoadFailureReasonLabel(failedExt.reason))
                 untrustedExt != null ->
                     ExtensionDimensionStatus.UNTRUSTED to application.stringResource(MR.strings.shinku_ext_awaiting_trust)
                 availableExt != null && !isInstalled ->

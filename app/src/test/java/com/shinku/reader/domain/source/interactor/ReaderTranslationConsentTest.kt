@@ -5,6 +5,8 @@ import com.shinku.reader.domain.ai.AiEngineRegistry
 import com.shinku.reader.domain.ai.CustomAiProvider
 import com.shinku.reader.domain.ai.OpenAiCompatibleEngine
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.presentation.more.settings.widget.AiCredentialState
+import com.shinku.reader.presentation.more.settings.widget.AiSetupSelection
 import eu.kanade.tachiyomi.network.NetworkHelper
 import io.mockk.every
 import io.mockk.mockk
@@ -170,6 +172,28 @@ class ReaderTranslationConsentTest {
     }
 
     @Test
+    fun `automatic setup card and translation choose the same custom service without a Gemini key`() {
+        val custom = CustomAiProvider("selected", baseUrl = "http://127.0.0.1:9000/v1", model = "auto")
+        val profiles = mockk<Preference<List<CustomAiProvider>>> { every { get() } returns listOf(custom) }
+        val preferences = mockk<ShinKuPreferences> {
+            every { aiEngineProvider() } returns pref("auto")
+            every { openRouterApiKey() } returns pref("")
+            every { openAiApiKey() } returns pref("")
+            every { deepSeekApiKey() } returns pref("")
+            every { groqApiKey() } returns pref("")
+            every { customAiProviders() } returns profiles
+        }
+        val network = mockk<NetworkHelper>()
+        val registry = AiEngineRegistry(listOf(OpenAiCompatibleEngine(network, preferences)), preferences)
+        val selection = AiSetupSelection(registry, "auto", "", "auto")
+        val reader = GeminiVibeSearch(network, preferences, registry)
+        assertEquals(custom.providerKey, selection.provider)
+        assertEquals(custom.baseUrl, selection.url)
+        assertEquals(AiCredentialState.OPTIONAL_LOCAL, selection.snapshot("auto").credentialState)
+        assertEquals(reader.readerTranslationProvider("", "auto")?.providerId, selection.provider)
+    }
+
+    @Test
     fun `only missing and untranslated ids retry with approved context`() = runTest {
         val prompts = mutableListOf<String>()
         val provider = GeminiVibeSearch.ReaderTranslationProvider("custom", "Local fixture", "custom:chosen") { prompt ->
@@ -201,6 +225,116 @@ class ReaderTranslationConsentTest {
     }
 
     @Test
+    fun discardLogoOnlyAnswersBeforeRetryingTheMissingReply() = runTest {
+        val prompts = mutableListOf<String>()
+        val provider = GeminiVibeSearch.ReaderTranslationProvider("custom", "Fixture", "custom:test") { prompt ->
+            prompts.add(prompt)
+            if (prompts.size == 1) {
+                """[{"id":0,"text":"新X漫画 真让人满意..!"},{"id":1,"text":"新Ｘ漫畫"}]"""
+            } else {
+                """[{"id":1,"text":"什、什么？"}]"""
+            }
+        }
+        val blocks = listOf(
+            GeminiVibeSearch.TranslationBlockInput(0, "만족스럽다..!"),
+            GeminiVibeSearch.TranslationBlockInput(1, "뭐, 뭐..?"),
+        )
+        val result = GeminiVibeSearch(mockk(), mockk(), mockk()).translateBlocks(blocks, "Chinese", provider = provider) { _, prompt ->
+            prompt.categories
+        }
+        assertEquals(listOf("真让人满意..!", "什、什么？"), result.map { it.text })
+        assertEquals(2, prompts.size)
+        assertTrue("뭐, 뭐..?" in prompts.last())
+        assertFalse("만족스럽다" in prompts.last())
+    }
+
+    @Test
+    fun exactGlossaryEntrySurvivesLogoFilteringOnlyForItsOwnSource() = runTest {
+        val glossary = TranslationGlossary(listOf(TranslationGlossary.Entry("주인공", "TOON")))
+        assertEquals("TOON", glossary.cleanTranslation("주인공", " TOON "))
+        assertEquals("", glossary.cleanTranslation("다른 사람", "TOON"))
+        var requests = 0
+        val provider = GeminiVibeSearch.ReaderTranslationProvider("custom", "Fixture", "custom:test") {
+            requests++
+            """[{"id":7,"text":"TOON"}]"""
+        }
+        val blocks = listOf(GeminiVibeSearch.TranslationBlockInput(7, "주인공"))
+        val outputs = GeminiVibeSearch(mockk(), mockk(), mockk()).translateBlocks(
+            blocks, "Chinese", glossary = glossary, provider = provider,
+        ) { _, prompt -> prompt.categories }
+        assertEquals("TOON", outputs.single().text)
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun customResponsesPreferTranslationsAndRequireMatchingIds() = runTest {
+        val responses = ArrayDeque(
+            listOf(
+                """{"translations":[{"id":7,"text":"Wait for me","translation":"等等我"},{"text":"没有编号"}]}""",
+                """{"id":"8","translation":null,"translatedText":"来了","text":"Coming"}""",
+            ),
+        )
+        val provider = GeminiVibeSearch.ReaderTranslationProvider("custom", "Fixture", "custom:test") { responses.removeFirst() }
+        val blocks = listOf(GeminiVibeSearch.TranslationBlockInput(7, "Wait for me"), GeminiVibeSearch.TranslationBlockInput(8, "Coming"))
+        val outputs = GeminiVibeSearch(mockk(), mockk(), mockk()).translateBlocks(blocks, "Chinese", provider = provider) { _, prompt ->
+            prompt.categories
+        }
+        assertEquals(listOf(7 to "等等我", 8 to "来了"), outputs.map { it.id to it.text })
+    }
+
+    @Test
+    fun repeatedSizeLimitsShrinkRequestsAndOnlyRetryUnansweredIds() = runTest {
+        val attempts = mutableListOf<List<Int>>()
+        val ids = (7..14).toList()
+        val translated = translateById<Int, Int>(ids, { it }, { 10 }, { it }, { input, output -> input == output }) { batch ->
+            attempts.add(batch.toList())
+            if (batch.size > 2) throw TranslationBatchTooLarge()
+            batch.filterNot { it == 10 && batch.size > 1 }
+        }
+        assertEquals(ids, translated)
+        assertEquals(listOf(8, 4, 2, 2, 2, 2, 1), attempts.map { it.size })
+        assertEquals(listOf(10), attempts.last())
+    }
+
+    @Test
+    fun oversizedSingleDoesNotSuppressItsNeighborOrCauseUnboundedSplits() = runTest {
+        val ids = (0 until 24).toList()
+        val output = translateById<Int, Int>(ids.take(2), { it }, { 1 }, { it }, { _, _ -> true }) { batch ->
+            if (0 in batch) throw TranslationBatchTooLarge()
+            batch
+        }
+        assertEquals(listOf(1), output)
+        val attempts = mutableListOf<Int>()
+        val rejected = translateById<Int, Int>(ids, { it }, { 1 }, { it }, { _, _ -> true }) { batch ->
+            attempts.add(batch.size)
+            throw TranslationBatchTooLarge()
+        }
+        assertTrue(rejected.isEmpty())
+        assertEquals(listOf(24, 6, 3, 1, 1), attempts)
+    }
+
+    @Test
+    fun largePageKeepsOriginalIdsAndOnlyRequestsOneApproval() = runTest {
+        val blocks = (0 until 25).map { GeminiVibeSearch.TranslationBlockInput(it, "Line number $it") }
+        var approvals = 0
+        var requests = 0
+        val provider = GeminiVibeSearch.ReaderTranslationProvider("custom", "Fixture", "custom:test") { prompt ->
+            requests++
+            val batch = blocks.filter { "\"id\":${it.id}," in prompt }
+            if (batch.size > 6) throw TranslationBatchTooLarge()
+            batch.joinToString(prefix = "[", postfix = "]") { """{"id":${it.id},"translation":"译文${it.id}"}""" }
+        }
+        val result = GeminiVibeSearch(mockk(), mockk(), mockk()).translateBlocks(blocks, "Chinese", provider = provider) { _, prompt ->
+            approvals++
+            assertTrue("Line number 24" in prompt.render(prompt.categories))
+            prompt.categories
+        }
+        assertEquals(1, approvals)
+        assertEquals(6, requests)
+        assertEquals(blocks.map { it.id }, result.map { it.id })
+    }
+
+    @Test
     fun `invalid responses get one bounded retry without returning the original text`() = runTest {
         var attempts = 0
         val provider = GeminiVibeSearch.ReaderTranslationProvider("cloud", "fixture", "fixture") { prompt ->
@@ -217,6 +351,8 @@ class ReaderTranslationConsentTest {
         assertTrue(result.isEmpty())
         assertEquals(2, attempts)
         assertFalse(isUsableTranslation("어디야?", "Where are you?", "Chinese (Simplified)"))
+        assertFalse(isUsableTranslation("Wait!", "STOP!", "Chinese (Simplified)"))
+        assertTrue(isUsableTranslation("뭐, 뭐..?", "什、什么？", "Chinese (Simplified)"))
         assertTrue(isUsableTranslation("你好", "你好", "Chinese"))
         for (echo in listOf("今日はどうした？", "HELLO!", "뭐, 뭐..?", "新しい")) {
             assertFalse(isUsableTranslation(echo, echo, "Chinese (Simplified)"))
@@ -229,6 +365,10 @@ class ReaderTranslationConsentTest {
         val glossary = TranslationGlossary(listOf(TranslationGlossary.Entry("アリス", "Alice")))
         assertTrue(isUsableTranslation("アリス", "Alice", "Chinese", glossary))
         assertFalse(isUsableTranslation("アリス", "Other", "Chinese", glossary))
+        assertFalse(isUsableTranslation("这里没有车", "这里没有车", "Chinese (Traditional)"))
+        assertTrue(isUsableTranslation("这里没有车", "這裏沒有車", "Chinese (Traditional)"))
+        assertFalse(isUsableTranslation("這裏沒有車", "這裏沒有車", "Chinese (Simplified)"))
+        assertTrue(isUsableTranslation("這裏沒有車", "这里没有车", "Chinese (Simplified)"))
     }
 
     @Test
@@ -242,6 +382,8 @@ class ReaderTranslationConsentTest {
             when (models.size) {
                 1 -> 503 to "{}"
                 2 -> 200 to """{"choices":[{"message":{"content":[{"type":"text","text":"translated"}]}}]}"""
+                4 -> 400 to """{"error":{"message":"model input is too long","code":"context_length_exceeded"}}"""
+                5 -> 413 to "{}"
                 else -> 401 to "{}"
             }
         }
@@ -258,6 +400,38 @@ class ReaderTranslationConsentTest {
             assertEquals(listOf("auto", "auto"), models.toList())
             assertTrue(engine.generateApprovedReaderText("second", config).isFailure)
             assertEquals(listOf("auto", "auto", "auto"), models.toList())
+            repeat(2) {
+                assertTrue(engine.generateApprovedReaderText("oversized", config).exceptionOrNull() is OpenAiCompatibleEngine.InputTooLong)
+            }
+            assertEquals(List(5) { "auto" }, models.toList())
+        } finally {
+            server.close()
+            listener.join(5_000)
+        }
+    }
+
+    @Test
+    fun readerAndConnectionTestUseTheSameAutoFallbackWithoutRetryingAuthErrors() = runTest {
+        val models = LinkedBlockingQueue<String>()
+        val server = ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))
+        val listener = server.listen { path, _, requestBody ->
+            if (path != "/v1/chat/completions") return@listen 404 to "{}"
+            val model = Json.parseToJsonElement(requestBody).jsonObject.getValue("model").jsonPrimitive.content
+            models.add(model)
+            if (model == "gpt-4o-mini") 200 to """{"choices":[{"message":{"content":"OK"}}]}""" else 404 to "{}"
+        }
+        try {
+            val custom = CustomAiProvider("fixture", baseUrl = "http://127.0.0.1:${server.localPort}/v1", model = "auto")
+            val preferences = mockk<ShinKuPreferences> {
+                every { aiEngineProvider() } returns pref(custom.providerKey)
+                every { customAiProviderByKey(custom.providerKey) } returns custom
+            }
+            val network = mockk<NetworkHelper> { every { client } returns OkHttpClient() }
+            val engine = OpenAiCompatibleEngine(network, preferences)
+            val config = engine.resolveConfig()
+            assertEquals("gpt-4o-mini", engine.testReaderConnection(config).getOrThrow())
+            assertEquals("OK", engine.generateApprovedReaderText("first", config).getOrThrow())
+            assertEquals(listOf("auto", "gpt-4o-mini", "auto", "gpt-4o-mini"), models.toList())
         } finally {
             server.close()
             listener.join(5_000)

@@ -1,0 +1,772 @@
+<?xml version="1.0" encoding="utf-8"?>
+<changelog bulletedList="true">
+    <changelogversion versionName="2.8.15" changeDate="December 29, 2026">
+        <changelogtext>[b]中文版 · 翻译缓存与显示[/b] 统一底栏、实时翻译、整章翻译和下一章预翻译的译文显示及缓存读取。完整缓存直接显示；缺失对白单独补译。区域翻译与全页覆盖层互相避让，取消或完成任务后回填当前页。</changelogtext>
+        <changelogtext>[b]中文版 · 识别与供应商[/b] 过滤混入正文的网站水印，收缩译文背景，补扫遗漏的短韩语气泡。自定义供应商配置分行显示，修复旧 Groq、DeepSeek 和自定义配置的升级迁移。</changelogtext>
+        <changelogtext>[b]中文版 · 插件兼容[/b] 目录里暂未找到不再等于插件已废弃；返回应用时补查外部安装与卸载。保留 JSON、protobuf 和 gzip 索引及图标回退。</changelogtext>
+        <changelogtext>[b]详情页推荐与相似作品（#105）[/b] 新增独立的详情页推荐开关，优先按同源题材和作者查找；相似作品优先在当前图源解析，避免一次搜索大量图源。</changelogtext>
+        <changelogtext>[b]应用更新与追踪日期[/b] 修复分架构安装包匹配、语义版本及预览版升级判断。手动更新阅读进度和读完状态时补全缺失日期，不覆盖已有日期。</changelogtext>
+        <changelogtext>[b]阅读统计与界面[/b] 修复经验值、连续阅读、任务护盾和徽章进度。新增经验明细、可点击的阅读热图、升级提示和新徽章标记，补全简体中文。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.14" changeDate="December 29, 2026">
+        <changelogtext>[b]中文版 · 插件管理[/b] 仓库里暂无记录不再等于插件已废弃。返回应用时补查其他应用安装、卸载的插件，复制仓库链接保留原有的 JSON 或 protobuf 索引格式。</changelogtext>
+        <changelogtext>[b]分镜裁剪修复（#104）[/b] 改进满版网点、暗色回忆画面的背景和分隔线识别，减少多格短分镜裁剪时带入相邻画面的情况。</changelogtext>
+        <changelogtext>[b]推荐页兼容性（#103）[/b] 图源插件停用或卸载后改用追踪服务提供推荐，避免推荐页崩溃。作品详情页可按同源作者或题材查找推荐，改进 AniList 和 MyAnimeList 的数据解析。</changelogtext>
+        <changelogtext>[b]更多页与统计同步[/b] 返回页面时刷新阅读统计、徽章和护盾。连续阅读记录即将中断或护盾生效时，可直接在提示中签到。</changelogtext>
+        <changelogtext>[b]每日任务和签到记录[/b] 每日阅读满 15 分钟、完成签到分别可获得 1 个护盾。签到记录最多保留 365 天，并计入连续阅读和热力图。点按护盾可查看明细。</changelogtext>
+        <changelogtext>[b]阅读里程碑与提醒[/b] 新增最长连续阅读记录和即将解锁的徽章。可在“设置 → ShinKu → 界面增强”中开启晚上 8 点的连续阅读提醒。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.13" changeDate="December 28, 2026">
+        <changelogtext>[b]中文版 · 翻译与缓存[/b] 底部翻译按钮、“显示译文”和“实时翻译”同步。点亮按钮会优先显示整章或下一章的缓存，只补缺失对白。长按打开翻译选项。改进了韩语短句识别、水印过滤、同章上下文和译文定位。</changelogtext>
+        <changelogtext>[b]翻译可靠性[/b] 隐藏译文不再丢弃已发送请求的结果。双页模式下空白页不影响另一页翻译；框选漏译时标出原文；明确选择重新翻译时才重新识别。自动预翻译遵守 Wi-Fi 预加载设置。连接测试和阅读器使用相同的模型规则，支持离线简繁转换。</changelogtext>
+        <changelogtext>[b]节日快乐！[/b] 抱歉未能在原定的周末发布新版本。感谢大家在假期里的耐心和支持！</changelogtext>
+        <changelogtext>[b]AI 辅助分类（#100）[/b] 在设置或分类页打开智能分类，选择 AI 自定义模式即可按自己的分类整理书架。发送前可预览内容，逐本确认后添加或替换分类，还能一键撤销。原有的本地状态分类仍可使用。</changelogtext>
+        <changelogtext>[b]蓝光过滤（#99）[/b] 在阅读器设置的颜色滤镜中，可单独开启蓝光过滤、调节强度，方便夜间阅读。</changelogtext>
+        <changelogtext>[b]分镜阅读与初始缩放（#87）[/b] 初始缩放现在可以关闭。开启“将分镜拆分为页面”后，会显示当前分镜序号，并减少裁入相邻分镜的情况。改进了跨分镜气泡的识别。</changelogtext>
+        <changelogtext>[b]相关推荐、导出 PDF 与发现筛选（#98、#95、#89、#90）[/b] 漫画详情页新增横向推荐列表，已下载章节可以导出为 PDF。发现页的筛选说明更清楚，本地推荐也会显示推荐原因。</changelogtext>
+        <changelogtext>[b]Komga、插件仓库与阅读器内存（#102、#101、#75）[/b] 修复 Komga 关联和进度同步。仓库信息无法读取时显示更明确的错误，减少阅读器处理图片时的内存占用。</changelogtext>
+        <changelogtext>[b]稳定性与上游修复[/b] 修复 ColorOS 17 和 Android 17 的预测性返回。调整 WebView 设备信息与自定义用户代理的匹配，减少加载动画重绘。阅读时长和应用锁计时不再受系统时间变化影响。修复 MyAnimeList 日期清除及本地 EPUB 日期解析。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.13-preview.1" changeDate="December 23, 2026">
+        <changelogtext>[b]漫画详情页推荐（#98）[/b] 新增横向推荐列表和“查看推荐”按钮。推荐来自 AniList、MyAnimeList 及图源本身，无需配置 AI。</changelogtext>
+        <changelogtext>[b]分镜阅读与初始缩放（#87）[/b] 翻页阅读器支持关闭初始缩放。启用分镜拆页后，可逐个滚动查看检测到的分镜，避免多余缩放。</changelogtext>
+        <changelogtext>[b]阅读器图像处理优化（#75）[/b] 限制解码尺寸，统一 JPEG 重编码质量，在合并、拆页后回收位图，并限制翻页和条漫模式下的变换缓存大小。</changelogtext>
+        <changelogtext>[b]导出章节为 PDF（#95）[/b] 已下载章节可通过系统文件选择器导出为 PDF。导出支持标题页、进度查看与取消；取消时会清理未完成的文件。导出文件不能用作备份。</changelogtext>
+        <changelogtext>[b]发现页筛选和本地推荐（#89、#90）[/b] 新增安全模式预设和媒体类型筛选。缺少元数据时会提示，AI 标签筛选会标明数据覆盖范围。本地推荐会考虑近期阅读，并显示推荐原因。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.12" changeDate="December 22, 2026">
+        <changelogtext>[b]引导视图和读者稳定性[/b]。修复了从右到左和从左到右面板步进和阅读顺序排序、第一页/最后一页面板导航、navigateToPan 冲突、缓存页面面板重置、TimSort 面板比较器崩溃、onImageLoadError 递归崩溃、HttpPageLoader 重复页面下载以及 ArchivePageLoader 接近竞争和子文件夹冲突。</changelogtext>
+        <changelogtext>[b]翻译与 OCR 稳定性[/b]。修复了 getPageStream 在未缓存的在线页面上永久卡死的问题；在所有 OCR 和翻译流程中回收 ImageDecoder 与全分辨率位图；并修正了降采样长图中的条漫译文覆盖层位置。</changelogtext>
+        <changelogtext>[b]云同步和备份[/b]。防止 Google Drive 同步在读取/解码错误时覆盖远程备份，修复了 SyncManager 首次同步远程恢复、非漫画同步和失败通知，添加了 WebDAV gzip 备份解码，在 BackupCreator 中对合并漫画进行重复数据删除，延迟旧的自动备份修剪直至验证通过，并使 BackupRestorer 进度和错误日志记录线程安全。</changelogtext>
+        <changelogtext>[b]下载和更新[/b]。修复了分块下载器源标头、HTTP 206 验证、逐一字节处理、流清理和单线程回退之前的临时文件清理；修复了 DownloadCache 失效重新扫描抑制和无锁读取安全性；并同步更新选择状态。</changelogtext>
+        <changelogtext>[b]统计数据、库、AI、跟踪器和扩展[/b]。分块大型章节ID查询以防止阅读旅程/统计中的SQLite崩溃，修复了DST阅读条纹，将统计和源健康聚合移出主线程，修复了合并漫画继续阅读和智能类别类别编辑回滚，修复了Feed类别重新点击擦除，通过自动回退分割每个提供者的AI凭证和模型，修复了ExtensionLoader签名Info NPE和ExtensionManager图标映射线程安全，修复了AniList和Bangumi跟踪器拦截器，使失败更新和死源迁移屏幕反应，并修复了类别确认之前的历史记录跟踪器绑定。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.11" changeDate="December 21, 2026">
+        <changelogtext>[b]读取器解码和内存优化 (#75)[/b]。将 TachiyomiImageDecoder 头检查合并到单个 peek 中，添加了具有安全位图清理功能的单条 AVIF/JXL 快速路径，将 ArchivePageLoader 协程绑定到加载器生命周期，无需重复的字节副本，并限制了低 RAM 设备上的预加载深度。</changelogtext>
+        <changelogtext>[b]UI 可读性和可达性[/b]。未剪辑的漫画详细信息操作按钮，添加了 Resume FAB 底部滚动间隙，包装了 Resume 和类似的 Vibes 标题，将更多统计药丸与 TalkBack 标签居中，并使浮动底部导航栏随着更大的系统字体大小而干净地增长。</changelogtext>
+        <changelogtext>[b]AI设置和实时连接测试[/b]。在 AI 设置中添加了庇护所状态卡，显示提供商、屏蔽凭据、功能/后备准备情况、飞行前验证、完全秘密编辑和可操作的 401/429/404/网络错误消息。</changelogtext>
+        <changelogtext>[b]发现清晰度[/b]。添加了明确的库后备横幅，当源丢失或离线时重试，个性化的“因为你读...”流派字幕，更清晰的空状态以及空流派过滤器的重试/重置操作。</changelogtext>
+        <changelogtext>[b]构建和打包卫生（#82、#84、#86）[/b]。删除了过时的 33,495 行 Komikku benchmark-prof.txt 并对齐了 25 个 Kotlin 文件路径和包，同时保留 eu.kanade.tachiyomi 扩展兼容性。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.10" changeDate="December 19, 2026">
+        <changelogtext>[b]TachiyomiSY 1.13.2 备份兼容性 (#76)[/b]。将 ShinKu 类别备份字段移出了 SY 保留范围，以便 SY 1.13.2 备份可以干净地恢复，同时保持旧版 ShinKu 2.8.6-2.8.9 类别计划和父链接正常工作。</changelogtext>
+        <changelogtext>[b]库重复检测 (#74)[/b]。将子字符串匹配替换为标记标准化标题比较、卷后缀处理和作者平局打破，以消除误报合并建议。</changelogtext>
+        <changelogtext>[b]自动跨设备 WebDAV 同步 (#68)[/b]。添加了“在应用程序后台同步”触发器，具有脱机延迟和前台追赶功能，防止失败的 WebDAV 下载覆盖远程备份，并在恢复时遵循选定的同步类别。</changelogtext>
+        <changelogtext>[b]性能和内存（#78）[/b]。流式传输 Google Drive 同步有效负载，从库更新和通知操作中删除了主线程 runBlocking 调用，并针对低 RAM 设备调整了 Coil 内存限制。</changelogtext>
+        <changelogtext>[b]UI 和稳定性修复（#79、#80）[/b]。修复了“更多”上的“已下载”切换图块阴影出血问题，并保护了 MangaDex 委托的最新更新调用和提要请求，以防止切换到“浏览”选项卡时出现 AbstractMethodError 崩溃。</changelogtext>
+        <changelogtext>[b]上游可靠性修复[/b]。关闭了封面/预览获取器、MangaUpdates、MangaDex 注销和 EHentai 收藏夹同步中泄露的 OkHttp 响应；受保护的 EHentai 收藏夹与过期的 cookie 同步并匹配接受的画廊根；通过入口源客户端转发MergedSource覆盖请求；并修复了 SettingsDebugScreen 返回导航。</changelogtext>
+        <changelogtext>[b]社区基础工作和测试可靠性（#70、#73）[/b]。在 CI 中添加了 Shikimori 社区评论数据层和有线：数据单元测试。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.10-preview.1" changeDate="December 15, 2026">
+        <changelogtext>[b]TachiyomiSY 1.13.2 备份兼容性 (#76)[/b]。将 ShinKu 类别备份字段移出了 SY 保留范围，以便 SY 1.13.2 备份可以干净地恢复，同时保持旧版 ShinKu 2.8.6-2.8.9 类别计划和父链接正常工作。</changelogtext>
+        <changelogtext>[b]库重复检测 (#74)[/b]。将子字符串匹配替换为标记标准化标题比较、卷后缀处理和作者平局打破，以消除误报合并建议。</changelogtext>
+        <changelogtext>[b]自动跨设备 WebDAV 同步 (#68)[/b]。添加了“在应用程序后台同步”触发器，具有脱机延迟和前台追赶功能，防止失败的 WebDAV 下载覆盖远程备份，并在恢复时遵循选定的同步类别。</changelogtext>
+        <changelogtext>[b]构建和测试可靠性 (#70)[/b]。添加了 :data 模块单元测试，与现有的 :app、:domain 和 :core:common 测试套件一起连接到 CI 中。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.9" changeDate="December 13, 2026">
+        <changelogtext>[b]网络和 Cloudflare[/b]。通过 cf 缓解检测、每主机读/写锁定、隔离 JS 世界、渲染进程恢复、主线程质询和 toast 处理、不区分大小写的 WebView 主机匹配以及 OkHttp 5.5.1 / Conscrypt 2.9.0 来强化 Cloudflare 绕过。</changelogtext>
+        <changelogtext>[b]跟踪器[/b]。修复 Shikimori OAuth 丢失的created_at 和 Kavita 登录失败问题，添加 MangaBaka 总章节数和默认列表首选项，停止计算 MangaUpdates 愿望列表条目中阅读的第 1 章，并回退到 MyAnimeList 上的中等封面。</changelogtext>
+        <changelogtext>[b]可靠性和上游修复[/b]。修复存档流缓冲区偏移读取、过滤过时的 PackageInstaller 会话、同步恢复进度通知、显示显式 CBZ 创建错误、在全局搜索中保留重复命名的源、在触摸搜索后保持键盘关闭、回收 ImageUtil 位图、获取 SY 同步/推荐唤醒锁以及在禁用时跳过页面预览。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.8" changeDate="December 9, 2026">
+        <changelogtext>[b]库重复扫描（#71）[/b]。在后台线程上进行单遍重复和忽略组扫描，无需重新扫描合并组显示编辑。</changelogtext>
+        <changelogtext>[b]Trackers and extensions[/b].阅读后保留跟踪器端状态更新，支持 Comick 上的十进制评级，添加显式 Kitsu 速率限制，并在扩展语言加载失败时显示错误消息。</changelogtext>
+        <changelogtext>[b]备份[/b]。在备份文件名中包含秒数，以便同一分钟内创建的备份保持标准格式。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.7" changeDate="December 8, 2026">
+        <changelogtext>[b]合并组[/b]。安全重新分组、首选来源、自定义组标题和封面以及重复忽略选项，这些选项在重新添加条目后仍然存在。</changelogtext>
+        <changelogtext>[b]使用 AI 修复[/b]。发送前查看并批准系列详细信息。取消返回编辑信息。</changelogtext>
+        <changelogtext>[b]扩展存储库[/b]。安全地刷新旧签名密钥，识别等效的指纹格式，并显示更清晰的索引错误。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.6" changeDate="November 29, 2026">
+        <changelogtext>[b]图书馆组织[/b]。预览和撤消生成的组、设置每个类别的更新计划以及在一个父级下组织类别。备份保留时间表和父关系。</changelogtext>
+        <changelogtext>[b]浏览和扩展[/b]。添加多个标题、重新排序浏览选项卡、检查可用的扩展详细信息以及排队安装和更新。</changelogtext>
+        <changelogtext>[b]发现和更新[/b]。查看设备上的建议和更少的已识别重复条目。展开单独操作的分组章节更新。</changelogtext>
+        <changelogtext>[b]读者和人工智能隐私[/b]。在保存的页面上继续，使用每个系列的翻译术语表，并选择要包含在云 AI 请求中的上下文。</changelogtext>
+        <changelogtext>[b]诊断和通知[/b]。在本地检查源和扩展的运行状况。可以选择将事件发送到 Discord 或 HTTPS JSON Webhook。</changelogtext>
+        <changelogtext>[b]恢复和可靠性[/b]。更快的历史记录恢复、重复存储库处理、有界扩展索引以及更具弹性的推荐和跟踪器搜索。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.6-preview.4" changeDate="November 27, 2026">
+        <changelogtext>[b]扩展存储库（#53、#57）[/b]。在恢复期间跳过相同的存储库并限制扩展索引大小。</changelogtext>
+        <changelogtext>[b]建议和跟踪器（#54、#55）[/b]。优雅地处理缺失的标题和不受支持的跟踪器搜索。</changelogtext>
+        <changelogtext>[b]首选项和构建可靠性（#56、#60）[/b]。支持内存中字符串集并解析 Maven Central 的下载队列适配器。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.6-preview.3" changeDate="November 26, 2026">
+        <changelogtext>[b]分组章节更新 (#51)[/b]。同系列的连续更新共用一张扩展卡。展开它以阅读或下载各个章节。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.6-preview.2" changeDate="November 25, 2026">
+        <changelogtext>[b]提要和扩展（#43、#44）[/b]。将多个 Fe​​ed 标题添加到库中，并对选定的扩展安装和更新进行排队。</changelogtext>
+        <changelogtext>[b]读者翻译（#47）[/b]。保存的叠加与页面图像匹配，区域结果与整页翻译分开保存。</changelogtext>
+        <changelogtext>[b]云人工智能同意 (#49)[/b]。在向读者发送见解、摘要、系列元数据或个性化发现建议之前，请查看提示。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.6-preview.1" changeDate="November 23, 2026">
+        <changelogtext>[b]读取器位置(#45)[/b]。在离开阅读器时重新打开已保存的页面并按顺序保存章节和页面更改。</changelogtext>
+        <changelogtext>[b]应用程序诊断和源运行状况 (#50)[/b]。运行本地检查，检查单独的运行状况结果，并在共享之前查看报告。源扫描显示进度并支持取消。</changelogtext>
+        <changelogtext>[b]浏览和库（#43、#44）[/b]。在源浏览和全局搜索中进行多项选择，重新排序浏览选项卡，并在图书馆管理中查找重复的标题和丢失的源。</changelogtext>
+        <changelogtext>[b]大型恢复 (#46)[/b]。更快的章节查找减少了恢复阅读历史记录时的工作量。</changelogtext>
+        <changelogtext>[b]读者翻译（#47、#49）[/b]。在批准云翻译之前编辑系列术语表并检查 OCR 文本。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.5" changeDate="November 21, 2026">
+        <changelogtext>[b]流式备份验证和恢复（修复#40）[/b]：用流式线路检查和通过 BackupProtoStream 的单条目恢复替换了全文件字节数组缓冲和全图 protobuf 解码，消除了在 512 MiB 堆限制下的大型多年备份中的 OutOfMemoryError 崩溃。</changelogtext>
+        <changelogtext>[b]源浏览中保存的搜索芯片（修复#39）[/b]：修复了 BrowseSourceScreen 中顶部栏保存的搜索芯片，因此点击芯片会应用保存的查询和保存的过滤器列表，而不是回退到默认过滤器。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.4" changeDate="November 19, 2026">
+        <changelogtext>[b]外部 E-Hentai 扩展兼容性（修复 #38）[/b]：清除旧版内置黑名单条目，以便第三方 E-Hentai 扩展清晰地显示在浏览和源中，并确保源黑名单检查遵守设置切换。</changelogtext>
+        <changelogtext>[b]提要建议的动态优先语言选择[/b]：升级的提要设置和过滤器可在“所有语言”旁边动态显示所有启用的源语言，从而允许读者按其首选语言优先考虑发现建议和亮点。</changelogtext>
+        <changelogtext>[b]本地化 Feed 限制上限同步（PR #37）[/b]：用绑定到 25 个源 Feed 上限的动态格式标记替换了 15 个翻译中的硬编码传统数字，确保小吃栏和 toast 显示准确的本地数字。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.3" changeDate="November 17, 2026">
+        <changelogtext>[b]MangaBaka 跟踪器集成（修复 #31）[/b]：添加了对 MangaBaka 的完整本机跟踪支持，包括基于令牌的身份验证、阅读状态、评分评级和章节同步。</changelogtext>
+        <changelogtext>[b]多选项卡 Feed 类别和限制上限（修复 #32、PR #36）[/b]：将自定义类别选项卡选择集成到 Discover feed 设置中，每个类别独立保存搜索 feed 和域级 25 个源安全上限，以保护设备响应能力。</changelogtext>
+        <changelogtext>[b]图书馆漫画合并组和重复数据删除（修复 #33、PR #34）[/b]：在漫画详细信息中添加了专用合并组查看功能，具有实时合并的章节列表整合、统一章节计数和一键重复清理功能。</changelogtext>
+        <changelogtext>[b]阅读器双页拆分排他性（上游 SY）[/b]：修复了一个静默页面丢失错误，即横向配对支架中的双页拆分模式会丢弃交替的同级页面；分割模式现在可以通过立即寻呼监听器失效来干净地覆盖双页绑定。</changelogtext>
+        <changelogtext>[b]MangaDex 身份验证用户代理合规性（上游 SY）[/b]：向 MangaDex OAuth 令牌交换和会话终止添加了自定义用户代理标头，以防止 HTTP 403 禁止错误。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.2" changeDate="November 15, 2026">
+        <changelogtext>[b]漫画页面下拉刷新恢复（修复#29）[/b]：解决了漫画详细信息屏幕上刷新指示器和垂直滚动章节列表之间的手势冲突，恢复平滑的下拉刷新更新和元数据重新加载。</changelogtext>
+        <changelogtext>[b]AVIF 序列封面解码和清理（修复 #30）[/b]：修复了从 Voratoon 等来源加载动画 AVIF（.avif / avis 品牌）封面时损坏的图像占位符。动态去除冲突的容器盒，使封面呈现干净。 [i]注意：由于 OEM 平台限制（Android ImageDecoder 中的无效输入）和硬件视频解码器限制，AVIF 序列被安全地渲染为清晰的静态覆盖而不是视频循环，与上游行为相匹配。[/i]</changelogtext>
+        <changelogtext>[b]TachiyomiSY 元数据缓存和值相等[/b]：修复了被写入废弃缓存副本的存储源元数据，并添加了值相等检查以防止错误更新或无意重命名。</changelogtext>
+        <changelogtext>[b]Mihon 即将发布的日历区域设置反应性[/b]：更新了即将发布的日历，以便当应用程序区域设置发生更改时，工作日排序和月份标签会立即刷新。</changelogtext>
+        <changelogtext>[b]本机 16 KB 页面对齐和运行时稳定性[/b]：切换到 Mihon 维护的图像解码器分支 (e03b81e18a) 并将 MediaPipe 文本升级到 0.10.35，确保 Android 15+ 设备上 100% 16 KB 内存页面兼容性。</changelogtext>
+        <changelogtext>[b]Sanctuary Visual Suite Polish（板 15-24）[/b]：优化了布局约束、响应式间距以及跨统计、备份、迁移、搜索和阅读器设置的对话框演示。</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.1" changeDate="November 8, 2026">
+        <changelogtext>[b]OAuth 回调安全强化（修复 #28）[/b]：跨外部跟踪器（AniList、Bangumi、Comick、MyAnimeList、Shikimori）强化 OAuth 授权，具有持久加密状态随机数和一次性验证，以防止 CSRF 回调注入和授权代码拦截</changelogtext>
+        <changelogtext>[b]动态 Gemini 模型发现（修复 #27）[/b]：从 Google AI Studio API 集成实时 Gemini 模型发现，具有自动配额安全缓存、动态模型选择以及较新 Gemini 版本所需的零手动代码更新</changelogtext>
+        <changelogtext>[b]阅读器情绪照明恢复（修复 #26）[/b]：通过实时颜色提取、响应强度控制和内存安全背景渲染恢复阅读器设置中的动态环境照明</changelogtext>
+        <changelogtext>[b]Sanctuary UI/UX 更新（板 01-14）[/b]：在库、阅读器、浏览、下载、统计、历史记录、设置和源运行状况中应用共享样式和支持的控件改进。目视审查和实时流验收仍在进行中。</changelogtext>
+        <changelogtext>[b]MangaBat HTTP 429 和 Cloudflare 速率限制节奏[/b]：在全局搜索中添加了 800 毫秒查询间隔和自动 1800 毫秒退避重试，无缝解决跨多源查询的速率限制和 Cloudflare 挑战</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.8.0" changeDate="November 1, 2026">
+        <changelogtext>[b]交互式区域 OCR 和就地翻译（测试版）[/b]：通过 1:1 冻结视口快照选择自定义屏幕区域或特定对话气泡/标志，并将翻译后的文本直接覆盖到漫画页面上。 [i]注意：Area OCR 目前处于 Beta 阶段，并在 OnePlus Ace 5 (Android 15) 上进行了积极测试；坐标缩放和视口行为可能因其他 OEM 设备和纵横比而异。欢迎社区反馈和问题报告！[/i]</changelogtext>
+        <changelogtext>[b]阅读器 UI/UX 优化和防冲突大修（修复 #24）[/b]：将翻译控件完全集成到阅读器底部栏中；删除了与垂直搜索栏和底部导航发生冲突的流氓浮动按钮</changelogtext>
+        <changelogtext>[b]无阻碍的后台翻译[/b]：章节批量翻译现在在后台运行，并带有时尚的顶部中心进度丸，并且严格限制为显式用户触发器（永远不会在章节打开时自动启动）</changelogtext>
+        <changelogtext>[b]跟踪器读取状态同步（修复#23）[/b]：自动将外部跟踪器（AniList、MAL、Kitsu 等）的章节读取进度同步到本地漫画章节</changelogtext>
+        <changelogtext>[b]智能库更新优化（修复#22）[/b]：对手动刷新实施智能更新频率限制，并正确处理所有已完成的漫画状态</changelogtext>
+        <changelogtext>[b]Sanctuary Design &amp; Bento Stats Suite[/b]：现代玻璃形态 Sanctuary 设计系统，具有丰富的阅读分析和 Bento 统计数据</changelogtext>
+        <changelogtext>[b]UI UX Pro Max Resilience[/b]：强化阅读器和设置对话框，防止所有移动设备和平板电脑视口中的按钮挤压、标签截断和水平溢出</changelogtext>
+        <changelogtext>[b]上游安全和 WebKit 同步（上游 Mihon）[/b]：将 Conscrypt 更新至 2.8.0 以实现现代 TLS 1.3 握手稳定性，并将 AndroidX WebKit 提升至 1.18.0 以增强 WebView 渲染器兼容性</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.15" changeDate="October 26, 2026">
+        <changelogtext>[b]扩展 ABI 和协程现代化（修复 #21）[/b]：将协程升级到 1.11.0 以支持 runBlockingK 合成 ABI 帮助程序，并将 minSdk 提升到 26，以实现本机 java.time.Instant JVM 与现代 Keiyoushi 扩展的兼容性</changelogtext>
+        <changelogtext>[b]整章批量翻译[/b]：使用智能后台批处理、持久磁盘缓存、非极大值抑制 (NMS) 气泡重复数据删除和交互式非阻塞进度丸来翻译整章</changelogtext>
+        <changelogtext>[b]统一翻译覆盖控制[/b]：网络漫画和分页查看器之间的同步主覆盖可见性切换，可直接从进度和选项表进行即时切换</changelogtext>
+        <changelogtext>[b]兼容 OpenAI 的通用 AI 引擎[/b]：集成 OpenRouter、DeepSeek、Groq 和自定义端点支持，并具有客户端零泄漏数据隐私保证</changelogtext>
+        <changelogtext>[b]Google Drive SAF Cloud Sync[/b]：通过存储访问框架直接同步到用户控制的 Google Drive 云文件夹</changelogtext>
+        <changelogtext>[b]漫画封面源徽章[/b]：通过库显示设置配置的库封面的可选源徽章覆盖</changelogtext>
+        <changelogtext>[b]安全扩展替换（上游 Mihon）[/b]：在重命名之前将扩展替换为 .part 文件，以消除安装失败时的扩展丢失</changelogtext>
+        <changelogtext>[b]选项卡徽章溢出保护（上游 Mihon）[/b]：应用布局约束偏移，因此选项卡计数器徽章永远不会被长标题剪切或推离屏幕</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.14" changeDate="October 25, 2026">
+        <changelogtext>[b]触觉反馈崩溃修复（修复#20）[/b]：添加了缺少的 VIBRATE 权限和强大的振动器服务异​​常处理，消除了 Samsung Galaxy 和现代 Android 14+ 设备上的崩溃</changelogtext>
+        <changelogtext>[b]Komakun 自适应智能排版[/b]：集成亮度和墨边气泡边界探测，严格将翻译框包含在语音气球内，而不覆盖漫画艺术</changelogtext>
+        <changelogtext>[b]比例读者排版[/b]：排版水平翻译的对话，具有平衡的换行、连字符和匹配扫描标准的动态字体大小</changelogtext>
+        <changelogtext>[b]设备端和云实时翻译[/b]：捆绑离线 Google ML Kit 翻译引擎以及 Google Gemini Cloud AI，实现即时、免费的离线翻译</changelogtext>
+        <changelogtext>[b]阅读器对话框文本溢出修复[/b]：解决了长按页面操作表中的自动换行和文本裁剪问题</changelogtext>
+        <changelogtext>[b]合并漫画查询优化（上游 SY）[/b]：将库合并章节计数切换为直接内连接，显着加快库加载时间</changelogtext>
+        <changelogtext>[b]合并漫画确定性章节排序[/b]：对合并漫画章节强制执行确定性 SQL 排序，以防止打乱阅读顺序</changelogtext>
+        <changelogtext>[b]合并漫画阅读器下载[/b]：正确解析阅读器提前下载循环中的组件漫画源</changelogtext>
+        <changelogtext>[b]空类别崩溃防护（上游 SY）[/b]：在查看或导航空库类别时防止致命崩溃</changelogtext>
+        <changelogtext>[b]数据库迁移兼容性[/b]：修复了迁移 3 中的旧列命名，以保证从旧数据库版本的无缝升级</changelogtext>
+        <changelogtext>[b]安全和隐私（上游 Mihon）[/b]：编辑了 logcat 中的敏感授权和 cookie 标头，将网络日志严格链接到详细的日志记录首选项</changelogtext>
+        <changelogtext>[b]扩展安装程序崩溃防护（上游 Mihon）[/b]：优雅地处理丢失的系统包安装程序确认对话框，而不会崩溃</changelogtext>
+        <changelogtext>[b]跟踪器和元数据增强功能[/b]：添加了对 Kavita、Suwayomi 和 Comick 的跟踪状态支持，并具有自动元数据自动填充功能</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.13" changeDate="October 21,2026">
+        <changelogtext>[b]官方 ShinKu 文档和门户[/b]：推出官方文档网站，提供完整的用户指南、故障排除、本地源教程和 DMCA 安全港合规性</changelogtext>
+        <changelogtext>[b]应用程序内帮助和疑难解答迁移[/b]：更新了所有应用程序内帮助、入门和错误对话框，以直接指向 ShinKu 的专用文档</changelogtext>
+        <changelogtext>[b]支持和社区[/b]：在“关于”屏幕和本机 GitHub 赞助集成中添加了直接 Ko-fi 支持首选项</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.12" changeDate="October 21,2026">
+        <changelogtext>[b]发现 Feed 并发大修[/b]：跨 4 个后台工作人员的并行 feed 查询和并发异步流派亮点，将部分加载时间从约 15 秒缩短至约 2 秒</changelogtext>
+        <changelogtext>[b]Feed 布局稳定性和即时保留[/b]：保留离线库回退部分以防止布局突然变化，并受保护的状态生命周期以 0 毫秒返回延迟保留滚动位置</changelogtext>
+        <changelogtext>[b]探索 UI 和平板电脑波兰语[/b]：添加了 6 秒自动前进英雄横幅、库内视觉状态徽章、响应式多设备尺寸调整 (&gt;= 600dp) 以及流派亮点的标题清除操作</changelogtext>
+        <changelogtext>[b]封面缓存重新加载修复[/b]：删除了不喜欢漫画时的封面时间戳修改，防止线圈磁盘缓存失效以及浏览和提要中的重新加载闪烁</changelogtext>
+        <changelogtext>[b]库更新优先级[/b]：在后台更新期间优先考虑条目数最多的源，以减少同步持续时间</changelogtext>
+        <changelogtext>[b]扩展冷启动竞争修复[/b]：保证扩展在发出之前完成初始磁盘扫描，以防止启动时全局搜索结果为空</changelogtext>
+        <changelogtext>[b]Cloudflare Interactive Early Abort[/b]：为交互式 Cloudflare 挑战添加了事件侦听器，以立即解锁后台工作人员，而不是等待 30 秒超时</changelogtext>
+        <changelogtext>[b]Tracker ID 搜索修剪[/b]：为 MyAnimeList ID 前缀搜索添加了空格修剪</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.11" changeDate="October 19,2026">
+        <changelogtext>[b]AI 放大抖动修复（修复 #19）[/b]：隔离 AI 图像放大严格到读者页面，消除封面缩略图拦截、UI 口吃以及图书馆和浏览屏幕上的滚动抖动</changelogtext>
+        <changelogtext>[b]自适应夜间阅读优化[/b]：限制阅读器中的光传感器事件，以防止窗口亮度变化和 UI 线程抖动</changelogtext>
+        <changelogtext>[b]实时翻译引擎解耦[/b]：选择设备上翻译引擎时解耦云 API 密钥要求</changelogtext>
+        <changelogtext>[b]WebView 渲染器崩溃防护[/b]：从 WebView 请求中删除包括 Origin 在内的危险标头，以防止 Chromium 渲染器终止</changelogtext>
+        <changelogtext>[b]WebView 源标头隔离[/b]：将源标头严格分派到目标源主机，而不是外部重定向</changelogtext>
+        <changelogtext>[b]下载缓存多源分组[/b]：通过存储存根和重复数据删除计数计算，解决了共享目录名称的源丢失下载的问题</changelogtext>
+        <changelogtext>[b]后台扩展初始化[/b]：将扩展发现和类加载卸载到后台 IO 线程，以确保应用程序启动流畅</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.10" changeDate="October 16,2026">
+        <changelogtext>[b]Next.js RSC 流修复[/b]：通过 RSC 流修复和后备页面提取解决了 Drake Scans 和 Next.js 多源源上的“未找到页面”问题</changelogtext>
+        <changelogtext>[b]Slug 自我更正和中毒缓存修复（修复 #18）[/b]：修复了带有数字格式/标点符号的标题上的“未找到页面”（例如，记录 10,000 年）和自动修复损坏的 slug 缓存</changelogtext>
+        <changelogtext>[b]备忘录路由持久性[/b]：跨所有数据库更新和域转换边界保留备忘录路由元数据</changelogtext>
+        <changelogtext>[b]扩展过滤器崩溃防护[/b]：保护浏览源过滤器对话框免受格式错误的扩展过滤器边界和无效三态的影响</changelogtext>
+        <changelogtext>[b]Comick Tracker Sync[/b]：正确格式化十进制章节编号，以确保 Comick 上的无缝进度跟踪</changelogtext>
+        <changelogtext>[b]跟踪器首次读取日期[/b]：删除了保存跟踪开始日期时错误的时区转换</changelogtext>
+        <changelogtext>[b]分页阅读器稳定性[/b]：范围分页扩展到各个章节 ID，以防止章节转换期间发生崩溃</changelogtext>
+        <changelogtext>[b]Webtoon 阅读器稳定性[/b]：添加了对延迟点击处理程序的窗口附件检查，以防止退出阅读器时发生崩溃</changelogtext>
+        <changelogtext>[b]Cloudflare Verification[/b]：重定向非 GET Cloudflare 质询以防止验证期间出现导航错误</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.9" changeDate="October 13,2026">
+        <changelogtext>[b]Webtoon Strip 渲染[/b]：通过将页面渲染为堆叠的水平条带并释放超过 64 MB 的屏幕外条带，使网络漫画滚动更加平滑，并且高条带上的内存减少约 30%</changelogtext>
+        <changelogtext>[b]Comick Tracker[/b]：集成Comick跟踪服务，具有PKCE OAuth身份验证、阅读进度同步、分数跟踪和标题搜索（包括'id：'前缀）</changelogtext>
+        <changelogtext>[b]统计加速[/b]：通过将跟踪查询批处理到单个数据库操作中，统计屏幕加载速度提高了 10 倍</changelogtext>
+        <changelogtext>[b]在 Wi-Fi 上提前加载[/b]：添加了阅读器选项，通过仅预加载蜂窝上的附近页面以及后台下一章预加载来节省移动数据</changelogtext>
+        <changelogtext>[b]更快的章节列表[/b]：通过批量下载和队列查找将输入屏幕（约 900 多个章节）加速达 3 倍</changelogtext>
+        <changelogtext>[b]下载可靠性[/b]：自动取消已删除的源下载，恢复现有磁盘下载而无需重新下载，并消除下载缓存覆盖竞争条件</changelogtext>
+        <changelogtext>[b]已修复[/b]：防止存档损坏时在本地源上列出整个章节失败</changelogtext>
+        <changelogtext>[b]修复[/b]：当漫画标题为空时，重复库搜索匹配整个库</changelogtext>
+        <changelogtext>[b]已修复[/b]：本地源现已包含在全局搜索结果中</changelogtext>
+        <changelogtext>[b]添加[/b]：从漫画屏幕取消收藏漫画时的确认对话框，以防止意外删除</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.8" changeDate="October 09,2026">
+        <changelogtext>[b]Atmospheric Audio Engine[/b]：用 GitHub (Harrys-HQ/ShinKu-Assets) 上托管的真实全长（3-5 分钟）CC0 环境音景替换音频合成，并具有流派感知优先级匹配和无缝等功率交叉淡入淡出功能</changelogtext>
+        <changelogtext>[b]大气音频控制[/b]：添加了音量％滑块（0–100％）、音景氛围覆盖、下载所有音景、清除缓存和直接存储库归属链接</changelogtext>
+        <changelogtext>[b]修复[/b]：跨类别的库范围选择崩溃（IndexOutOfBoundsException）</changelogtext>
+        <changelogtext>[b]已修复[/b]：取消按钮触摸后阅读器点击导航变得无响应</changelogtext>
+        <changelogtext>[b]修复[/b]：网络漫画阅读器视口间隙和窗口调整大小或设备展开后未对齐</changelogtext>
+        <changelogtext>[b]已修复[/b]：防止退出时后台线程因未处理的 WebView JavaScript 对话框而挂起</changelogtext>
+        <changelogtext>[b]已修复[/b]：读取器重试现在强制重新下载新图像以绕过损坏的缓存</changelogtext>
+        <changelogtext>[b]已修复[/b]：防止后台活页夹终止时 Shizuku 解除绑定崩溃</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.7" changeDate="October 05,2026">
+        <changelogtext>[b]修复[/b]：解决了打开或阅读 Drake Scans 和其他现代 Keiyoushi multisrc 扩展中的章节时出现的错误 toast（getClass 上的 NullPointerException）</changelogtext>
+        <changelogtext>[b]修复[/b]：引入了持久的 MangaMemoCache 和 ChapterMemoCache 以及自动合成的后备路由，以确保备忘录参数在重新启动和后台更新后仍然存在</changelogtext>
+        <changelogtext>[b]已修复[/b]：阅读器 WebView 中的预水化章节路由参数、共享操作、深层链接摄取和 ComicInfo 下载生成</changelogtext>
+        <changelogtext>[b]修复[/b]：通过将 ChapterMemoCache 转换为有界内存中 LRU 缓存并清除臃肿的旧缓存文件来优化内存占用（Dalvik 堆从 513 MB 减少到约 30 MB）</changelogtext>
+        <changelogtext>[b]已修复[/b]：通过消除人为延迟和尊重用户并发首选项（Boost/Extreme）恢复极快的库更新速度</changelogtext>
+        <changelogtext>[b]修复[/b]：通过确保非空备忘录获取器和自动 slug 回退，解决了 Asura Scans 和 Mangabat 上的 JsonObject.get NullPointerException</changelogtext>
+        <changelogtext>[b]已修复[/b]：消除了 Mangafreak 和现代扩展中的 Lateinit 属性 url 尚未初始化的崩溃问题</changelogtext>
+        <changelogtext>[b]添加了[/b]：库更新错误通知上的直接“共享”按钮可轻松将错误日志保存到下载或其他应用程序</changelogtext>
+        <changelogtext>[b]已修复[/b]：通过添加初始延迟并在计划作业上使用 KEEP 策略，防止启动后台工作风暴和数据库争用</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.6" changeDate="October 04,2026">
+        <changelogtext>[b]已修复[/b]：通过消除相对页面路径上预置的不正确的baseUrl，解决了MangaDex章节加载和下载失败（cmdxd98sb0x3yprd.mangadex.networkhttps未知主机错误）的问题</changelogtext>
+        <changelogtext>[b]已修复[/b]：自动检测 MangaDex 损坏的旧章节缓存条目并从中恢复</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.5" changeDate="October 04,2026">
+        <changelogtext>[b]已修复[/b]：通过转换到 Dispatchers.IO.limitedParallelism 消除了搜索和 Feed 屏幕上的操作系统线程泄漏</changelogtext>
+        <changelogtext>[b]修复[/b]：解决了搜索结果状态竞争条件，防止漫画源停留在加载状态</changelogtext>
+        <changelogtext>[b]已修复[/b]：为搜索排序添加了源 ID 决胜局，以消除重复源上的 TreeMap 键冲突</changelogtext>
+        <changelogtext>[b]修复[/b]：通过禁用永久性 HTTP 404/410 错误重试并压缩 webtoon 布局来优化阅读器错误视图</changelogtext>
+        <changelogtext>[b]已修复[/b]：通过自动整页列表刷新后备安全处理无法解析的页面图像 URL</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.4" changeDate="September 30,2026">
+        <changelogtext>[b]已修复[/b]：通过自动修复页面列表重新加载解决了现代扩展（例如 MangaFreak）上的阅读器重试崩溃和 URL 丢失问题</changelogtext>
+        <changelogtext>[b]已修复[/b]：协议相关和域相关图像和封面链接的通用 URL 方案规范化</changelogtext>
+        <changelogtext>[b]修复[/b]：防止章节缓存损坏并在章节打开时自动丢弃无效的缓存页面列表</changelogtext>
+        <changelogtext>[b]已修复[/b]：通过使用扩展用户代理和标头进行探测，源运行状况错误的“稳定”评级</changelogtext>
+        <changelogtext>[b]修复[/b]：解决了里程碑过滤器芯片上的水平剪切问题和细化的卡片文本边界</changelogtext>
+        <changelogtext>[b]添加[/b]：升级至 Gemini 3.x AI 模型系列，并具有应用内实时“测试模型”诊断操作</changelogtext>
+        <changelogtext>[b]添加[/b]：动态阅读器预加载缓冲区深度自适应匹配用户阅读速度</changelogtext>
+        <changelogtext>[b]添加[/b]：用于人工智能翻译的读者页面的专用内存和磁盘缓存</changelogtext>
+        <changelogtext>[b]添加了[/b]：源运行状况屏幕中的按需“重新测试”按钮可实时验证各个源</changelogtext>
+        <changelogtext>[b]更改[/b]：提高活动视口页面优先级高于后台预加载队列</changelogtext>
+        <changelogtext>[b]更改[/b]：HTTP 429/503 Cloudflare 速率限制上具有随机抖动的自适应指数退避</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.3" changeDate="September 27,2026">
+        <changelogtext>[b]添加[/b]：扩展的游戏化里程碑中心，包含 7 个类别和 5 个级别的 53 项综合成就</changelogtext>
+        <changelogtext>[b]添加了[/b]：动态读者级别进展和带有实时进度条的完成者概述</changelogtext>
+        <changelogtext>[b]添加了[/b]：状态（全部、已解锁、进行中）和类别过滤器芯片，可轻松发现剩余的里程碑</changelogtext>
+        <changelogtext>[b]添加了[/b]：锁定的里程碑进度指标和视觉锁定指示器按最接近解锁排序</changelogtext>
+        <changelogtext>[b]添加了[/b]：里程碑详细信息检查器对话框，其中包含层、标准、进度和完成提示</changelogtext>
+        <changelogtext>[b]添加了[/b]：交互式里程碑路线图和指南，解释成就等级和读者级别</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.2" changeDate="September 26,2026">
+        <changelogtext>[b]添加[/b]：边到边浮动玻璃导航底座，圆角外有透明背景边距</changelogtext>
+        <changelogtext>[b]添加了[/b]：向下滚动时自动隐藏导航底座，以增强阅读和浏览沉浸感</changelogtext>
+        <changelogtext>[b]添加了[/b]：库中可滚动折叠的跳回甲板可以折叠起来，同时保持类别选项卡固定并完好无损</changelogtext>
+        <changelogtext>[b]添加[/b]：ShinKu Library 设置下的设置切换以显示或隐藏“继续阅读”跳回甲板</changelogtext>
+        <changelogtext>[b]已修复[/b]：建议标题提要深入分析的流程恢复和建议持久性</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.1" changeDate="September 16,2026">
+        <changelogtext>[b]已修复[/b]：解决了打开 Modern Feed 时因扩展时间转换链接错误导致的致命崩溃问题</changelogtext>
+        <changelogtext>[b]已修复[/b]：针对所有提要、搜索和分页源中的 LinkageError 强化了扩展异常边界</changelogtext>
+        <changelogtext>[b]更改[/b]：受保护的 kotlin.time R8 第三方扩展兼容性优化规则</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.7.0" changeDate="September 16,2026">
+        <changelogtext>[b]添加了[/b]：具有动态英雄轮播、交互式流派云和适合您的标题的现代发现源</changelogtext>
+        <changelogtext>[b]添加[/b]：即时 0ms 库预加载和交互式 Discover Feed Skeleton，消除启动延迟</changelogtext>
+        <changelogtext>[b]添加了[/b]：“源过滤器和设置”对话框，用于切换源源、源和语言过滤器</changelogtext>
+        <changelogtext>[b]添加了[/b]：建议标题深入屏幕，用于浏览任何提要类别下的所有标题</changelogtext>
+        <changelogtext>[b]更改[/b]：在所有对话框、指示器、选项卡和组件中完成方圆统一</changelogtext>
+        <changelogtext>[b]更改[/b]：AI 模型端点解析为官方 Gemini 模型，404 重试延迟为零</changelogtext>
+        <changelogtext>[b]修复[/b]：通过宽松的解码和正则表达式回退来强化实时翻译解析器</changelogtext>
+        <changelogtext>[b]已修复[/b]：将隐私政策和帮助设置路由至 Mihon 文档</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.9" changeDate="September 14,2026">
+        <changelogtext>[b]添加[/b]：获取自动更新和App ID解析的包元数据</changelogtext>
+        <changelogtext>[b]添加了[/b]：崩溃和诊断日志导出中的上游版本跟踪</changelogtext>
+        <changelogtext>[b]修复[/b]：收紧 AniList 速率限制以防止 HTTP 429 错误</changelogtext>
+        <changelogtext>[b]更改[/b]：将 JUnit 依赖项更新为 v6.1.2</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.8" changeDate="September 7,2026">
+        <changelogtext>[b]添加[/b]：反机器人欺骗和 Sec-CH-UA 客户端提示与 Chrome 149 同步</changelogtext>
+        <changelogtext>[b]添加[/b]：支持 HTTP 206 字节范围的可断点章节图像下载</changelogtext>
+        <changelogtext>[b]修复[/b]：恢复漫画条目时备份类别恢复竞争条件</changelogtext>
+        <changelogtext>[b]修复[/b]：AniList 令牌过期时间戳乘数和刷新检测</changelogtext>
+        <changelogtext>[b]修复[/b]：阅读器页面滑块释放导航状态同步</changelogtext>
+        <changelogtext>[b]修复[/b]：Shizuku 无根安装程序服务 ProGuard 保存规则</changelogtext>
+        <changelogtext>[b]已修复[/b]：防止设备方向更改期间重复更新检查</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.7" changeDate="August 30,2026">
+        <changelogtext>[b]添加[/b]：Gemini AI 的自动多模型速率限制和配额回退</changelogtext>
+        <changelogtext>[b]添加了[/b]：用于 Vibe 搜索、推荐、回顾和翻译的内存中 LRU 缓存</changelogtext>
+        <changelogtext>[b]添加[/b]：用于即时页面重新翻译的 Vision OCR LRU 缓存</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.6" changeDate="August 30,2026">
+        <changelogtext>[b]添加[/b]：通过 gzip 解压对 Protobuf 扩展目录 (index.pb) 进行本机支持，修复孤立的扩展</changelogtext>
+        <changelogtext>[b]添加[/b]：支持index.pb和旧版index.min.json/index.json的双格式索引回退</changelogtext>
+        <changelogtext>[b]添加了[/b]：自定义和现代存储库的动态 APK 和图标 URL 解析</changelogtext>
+        <changelogtext>[b]添加[/b]：外观设置下的东京之夜配色方案选项</changelogtext>
+        <changelogtext>[b]已修复[/b]：灵活的扩展存储 URL 规范化接受裸 URL 和各种后缀</changelogtext>
+        <changelogtext>[b]已修复[/b]：扩展目录同步时自动恢复孤立/过时状态</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.5" changeDate="July 18,2026">
+        <changelogtext>[b]已修复[/b]：解决了 AsuraScans 等扩展的章节备忘录缓存问题</changelogtext>
+        <changelogtext>[b]已修复[/b]：解决了库刷新冻结的死锁问题</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.4" changeDate="July 12,2026">
+        <changelogtext>[b]已修复[/b]：修复了在页面加载失败时单击“重试”引发异常的阅读器崩溃问题</changelogtext>
+        <changelogtext>[b]更改[/b]：上游依赖同步以与现代上游 Mihon 功能保持同步</changelogtext>
+        <changelogtext>[b]更改[/b]：完成数据库恢复后本地下载目录缓存引用自动失效</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.3" changeDate="June 26,2026">
+        <changelogtext>[b]添加[/b]：多语言翻译设置和全局默认首选项</changelogtext>
+        <changelogtext>[b]已修复[/b]：语音气泡文本合并、OCR 重复数据删除、智能填充和 FAB 手势</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.2" changeDate="June 25,2026">
+        <changelogtext>[b]已修复[/b]：恢复了与所有编译扩展的完全兼容性</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.1" changeDate="June 20,2026">
+        <changelogtext>[b]扩展更新[/b]：修复了扩展更新延迟和包重复问题</changelogtext>
+        <changelogtext>[b]资源占用[/b]：将资源从 PNG 转换为无损 WebP，以获得最佳大小</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.6.0" changeDate="June 1,2026">
+        <changelogtext>[b]沉浸式阅读器[/b]：添加了大气音频、自适应调色板过渡和光线自适应夜间阅读模式</changelogtext>
+        <changelogtext>[b]AI 智能[/b]：集成 Gemini 驱动的故事回顾和高保真锐化升级</changelogtext>
+        <changelogtext>[b]ShinKu Wrapped[/b]：新的阅读速度统计数据和可共享的年度回顾图形</changelogtext>
+        <changelogtext>[b]硬件优化[/b]：具有即时转换和音量键覆盖的新电子墨水配置文件</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.5.1" changeDate="May 31,2026">
+        <changelogtext>[b]扩展更新[/b]：修复了由于 PackageManager 滞后而卡在更新挂起列表中的软件包</changelogtext>
+        <changelogtext>[b]数据库调整[/b]：计划安全后台 VACUUM 以防止启动死锁</changelogtext>
+        <changelogtext>[b]UI 流畅性[/b]：使用 ImmutableLists 优化库屏幕重组</changelogtext>
+        <changelogtext>[b]代码保护[/b]：添加了包完整性检查以保持扩展兼容性</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.3.1" changeDate="Apr 4,2026">
+        <changelogtext>[b]数据库稳定性[/b]：实现 busy_timeout 来解决“数据库被锁定”崩溃问题</changelogtext>
+        <changelogtext>[b]安全性和性能[/b]：将 SQLCipher 更新至 v4.14.1 以提高加密效率</changelogtext>
+        <changelogtext>[b]源可靠性[/b]：将 Nhentai 迁移到 V2 JSON API 以实现更快的元数据检索</changelogtext>
+        <changelogtext>[b]同步完整性[/b]：修复了已删除章节可能重新出现的“幽灵章节”问题</changelogtext>
+        <changelogtext>[b]阅读器稳健性[/b]：改进了“重试”按钮逻辑以强制获取新图像 URL</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.3.0" changeDate="Apr 3,2026">
+        <changelogtext>[b]大气音频[/b]：播放与漫画类型相匹配的环境声音的新偏好</changelogtext>
+        <changelogtext>[b]情绪照明[/b]：根据类型巧妙地调整屏幕色温</changelogtext>
+        <changelogtext>[b]AI“For You”Feed[/b]：由 Gemini AI 提供支持的个性化推荐</changelogtext>
+        <changelogtext>[b]触觉配置文件[/b]：翻页和里程碑的微妙触觉反馈</changelogtext>
+        <changelogtext>[b]深度阅读统计[/b]：高级跟踪阅读时间和阅读量</changelogtext>
+        <changelogtext>[b]已添加书签的章节[/b]：仅下载已添加书签的章节的新选项</changelogtext>
+        <changelogtext>[b]VPN 支持[/b]：自动库更新现在支持 VPN 感知连接处理</changelogtext>
+        <changelogtext>建筑现代化：开始从 Injekt 迁移到 Koin</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.2.1" changeDate="Mar 1,2026">
+        <changelogtext>[b]性能增强[/b]：改进跟踪和整体应用程序响应能力</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.2.0" changeDate="Feb 25,2026">
+        <changelogtext>[b]AI元数据丰富[/b]：使用Gemini自动修复不良描述和缺失标签</changelogtext>
+        <changelogtext>[b]Zen Reader 模式[/b]：隐藏所有 UI 干扰，以获得身临其境的体验</changelogtext>
+        <changelogtext>[b]AI 主动发现[/b]：根据您的阅读历史推荐 Feed 中的漫画部分</changelogtext>
+        <changelogtext>[b]同步冲突处理[/b]：智能检测并解决跨设备进度差异</changelogtext>
+        <changelogtext>修复了阅读之旅 UI 换行和统计屏幕截断问题</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.1.2" changeDate="Feb 25,2026">
+        <changelogtext>[b]人工智能驱动的阅读器[/b]：使用 Gemini AI 添加了实时翻译和交互式脚注</changelogtext>
+        <changelogtext>[b]增强统计数据[/b]：恢复阅读次数和热门流派细分</changelogtext>
+        <changelogtext>[b]精确滚动器[/b]：重写库网格滚动器以提高准确性</changelogtext>
+        <changelogtext>[b]Dropbox 自动同步[/b]：阅读进度现在会触发自动后台同步</changelogtext>
+        <changelogtext>视觉美化：加载漫画封面时的动画闪烁效果</changelogtext>
+        <changelogtext>提高了遗留扩展和大规模迁移的稳定性</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.1.0" changeDate="Feb 23,2026">
+        <changelogtext>[b]更名为 com.shinku.reader[/b]</changelogtext>
+        <changelogtext>优化UI：重新整理ShinKu功能并恢复阅读之旅的统计数据</changelogtext>
+        <changelogtext>增强型 AI：添加了对 [b]Gemini 3.1 Pro / 2.5 Flash[/b] 及更高版本的支持</changelogtext>
+        <changelogtext>AI Pro Tier：Pro 用户无限配额/无速率限制延迟</changelogtext>
+        <changelogtext>使用 Gemini AI 的智能 [b]User-Agent 更新工具[/b]</changelogtext>
+        <changelogtext>安全删除 E-Hentai 和 MangaDex 膨胀以获得最佳性能</changelogtext>
+        <changelogtext>优化[b]极速库更新速度[/b]，并具有安全延迟以防止 IP 封禁</changelogtext>
+        <changelogtext>修复了指向 Harrys-HQ/ShinKu 存储库的“检查更新”逻辑</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="2.0.0" changeDate="Feb 19,2026">
+        <changelogtext>[b]更名为 ShinKu 2.0.0 (Crimson)[/b]</changelogtext>
+        <changelogtext>由 AI 驱动的 [b]Vibe Search[/b] 与 Google Gemini 集成</changelogtext>
+        <changelogtext>“更多”选项卡中的[b]阅读之旅[/b]统计卡</changelogtext>
+        <changelogtext>[b]动态主题[/b]大修，采用基于封面的沉浸式着色</changelogtext>
+        <changelogtext>[b]智能分类器[/b]，用于自动化图书馆组织</changelogtext>
+        <changelogtext>将 Google Drive 和 SyncYomi 替换为 [b]Dropbox 集成[/b]</changelogtext>
+        <changelogtext>添加手动令牌输入以进行 Dropbox 同步</changelogtext>
+        <changelogtext>过渡到 [b]Feed 菜单[/b]，替换旧的“最新”选项卡</changelogtext>
+        <changelogtext>修复库更新进度通知被限制隐藏的问题</changelogtext>
+        <changelogtext>修复存在排除源时库更新过程中进度条卡住的问题</changelogtext>
+        <changelogtext>确保手动更新绕过自动更新限制</changelogtext>
+        <changelogtext>合并库更新警告阈值</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.12.0" changeDate="May 11,2025">
+        <changelogtext>[b]基于Mihon稳定版0.18.0（从0.17.0开始）[/b]</changelogtext>
+        <changelogtext>使用完整类别进行同步完成（感谢@lord-ne）</changelogtext>
+        <changelogtext>从同步接收章节时保持排序顺序（感谢@Lolle2000la）</changelogtext>
+        <changelogtext>未连接到网络时不同步（感谢@NGB-Was-Taken）</changelogtext>
+        <changelogtext>添加二维码扫描按钮以同步 API 密钥（感谢@65-7a）</changelogtext>
+        <changelogtext>更新 CDN 的 NHentai 子域（感谢 @BrutuZ）</changelogtext>
+        <changelogtext>使用NHentai t1 cdn子域（感谢@cfouche3005）</changelogtext>
+        <changelogtext>修复迁移列表屏幕进入后台时的崩溃问题</changelogtext>
+        <changelogtext>改进多推荐的推荐屏幕（感谢@timschneeb）</changelogtext>
+        <changelogtext>将全局搜索快捷方式添加到 SmartSearch 以进行合并（感谢@timschneeb）</changelogtext>
+        <changelogtext>将通知添加到图库更新程序</changelogtext>
+        <changelogtext>修复图库更新程序永远不会在后台更新的问题</changelogtext>
+        <changelogtext>更新 E-Hentai 标签列表</changelogtext>
+        <changelogtext>填充作者字段并明确描述几个来源（感谢@BrutuZ）</changelogtext>
+        <changelogtext>使用 Mangadex 跟踪器链接自动将漫画与跟踪器关联起来（感谢 @timschneeb）</changelogtext>
+        <changelogtext>修复 Mangadex 替代标题被 cleanDescription 删除的问题（感谢 @spicemace）</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.11.0" changeDate="Oct 27,2024">
+        <changelogtext>[b]基于Mihon稳定版0.17.0（从0.16.4开始）[/b]</changelogtext>
+        <changelogtext>[b]添加跨设备同步（感谢@kaiserbh）[/b]</changelogtext>
+        <changelogtext>将成熟添加到淫秽标签过滤器（感谢@gelionexists）</changelogtext>
+        <changelogtext>添加重置自定义漫画信息（感谢@LetrixZ）</changelogtext>
+        <changelogtext>在编辑漫画信息时一次添加多个标签（感谢@NGB-Was-Taken）</changelogtext>
+        <changelogtext>修复某些屏幕源加载太晚的问题</changelogtext>
+        <changelogtext>在读者章节列表中显示下载的阶段（感谢@NGB-Was-Taken）</changelogtext>
+        <changelogtext>修复阿尼斯特</changelogtext>
+        <changelogtext>修复MAL</changelogtext>
+        <changelogtext>添加一个选项以仅显示包含新章节的条目（感谢@timschneeb）</changelogtext>
+        <changelogtext>修复合并源章节不显示源名称的问题</changelogtext>
+        <changelogtext>使用 DownloadChapters 合并漫画设置（感谢@cuong-tran）</changelogtext>
+        <changelogtext>显示合并漫画中下载的本地章节（感谢@NGB-Was-Taken）</changelogtext>
+        <changelogtext>修复 ExHentai 页面列表错误</changelogtext>
+        <changelogtext>改进E-H/Exh章节下载</changelogtext>
+        <changelogtext>使漫画页面预览行可配置（感谢@LetrixZ）</changelogtext>
+        <changelogtext>使用更多 Mangadex 扩展设置（感谢@NGB-Was-Taken）</changelogtext>
+        <changelogtext>改进加密下载（感谢@Shamicen）</changelogtext>
+        <changelogtext>当重复的章节被标记为已读时删除它们（感谢@NGB-Was-Taken）</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.10.5" changeDate="Mar 2,2024">
+        <changelogtext>[b]基于Mihon稳定版0.16.4（从0.16.3开始）[/b]</changelogtext>
+        <changelogtext>将重复章节标记为已读的小修复</changelogtext>
+        <changelogtext>包括延迟跟踪器更新修复</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.10.4" changeDate="Jan 17,2024">
+        <changelogtext>1.10.3 的修补程序</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.10.3" changeDate="Feb 17,2024">
+        <changelogtext>[b]基于Mihon稳定版0.16.3（从0.16.1开始）[/b]</changelogtext>
+        <changelogtext>使用 Mihon.app 网站</changelogtext>
+        <changelogtext>添加隐藏提要选项卡选项（感谢@Riztard）</changelogtext>
+        <changelogtext>添加标记欺骗作为读取选项（感谢@Riztard）</changelogtext>
+        <changelogtext>添加自定义缩略图网址（感谢@Riztard）</changelogtext>
+        <changelogtext>改进中文翻译（感谢@ouovouo）</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.10.2" changeDate="Jan 17,2024">
+        <changelogtext>[b]基于Mihon stable 0.16.1（来自ShinKu 0.15.3）[/b]</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.10.1" changeDate="Jan 13,2024">
+        <changelogtext>[b]基于ShinKu稳定版本0.15.3（从0.15.2开始）[/b]</changelogtext>
+        <changelogtext>修复 MangaDex 身份验证垃圾邮件刷新登录端点</changelogtext>
+        <changelogtext>清理 ShinKu 的链接并将一些链接更改为 Mihon</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.10.0" changeDate="Jan 09,2024">
+        <changelogtext>[b]基于ShinKu稳定版0.15.2（从0.14.7开始）[/b]</changelogtext>
+        <changelogtext>使用 ReadableAt 获取 MangaDex 日期</changelogtext>
+        <changelogtext>添加 Exh 源图标</changelogtext>
+        <changelogtext>允许查看所有已读漫画统计数据</changelogtext>
+        <changelogtext>添加超出页面配额错误</changelogtext>
+        <changelogtext>添加加密数据库（感谢@Shamicen）</changelogtext>
+        <changelogtext>添加加密的本地封面（感谢@Shamicen）</changelogtext>
+        <changelogtext>添加加密的 cbz 档案（感谢@Shamicen）</changelogtext>
+        <changelogtext>将 Exh Utils 居中（感谢@Koranir）</changelogtext>
+        <changelogtext>阅读器中的较短章节列表（感谢@Riztard）</changelogtext>
+        <changelogtext>我放弃了很多其他东西，我只是要发布</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.9.4" changeDate="Oct 29,2023">
+        <changelogtext>[b]基于ShinKu稳定版本0.14.7（从0.14.6开始）[/b]</changelogtext>
+        <changelogtext>使用 ReadableAt 获取 MangaDex 日期</changelogtext>
+        <changelogtext>修复 E-H/Exh 页面预览</changelogtext>
+        <changelogtext>修复页面预览缓存</changelogtext>
+        <changelogtext>修复 E-H/Exh 浏览缩略图</changelogtext>
+        <changelogtext>修复中文崩溃问题</changelogtext>
+        <changelogtext>修复委派关闭时的 Mangadex 推荐</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.9.3" changeDate="Apr 18,2023">
+        <changelogtext>1.9.2 的修补程序，修复备份恢复</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.9.2" changeDate="Apr 17,2023">
+        <changelogtext>1.9.1 的修补程序，修复标签编辑</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.9.1" changeDate="Apr 16,2023">
+        <changelogtext>[b]基于ShinKu稳定版0.14.6（从0.14.3开始）[/b]</changelogtext>
+        <changelogtext>[b]新增[/b] 添加对 wsrv.nl 数据保护程序的支持</changelogtext>
+        <changelogtext>[b]新增[/b] 为 MangaPlus 章节添加 MangaDex Data Saver 支持</changelogtext>
+        <changelogtext>[b]新功能[/b]添加平滑滚动以实现 Webtoon 格式的自动滚动</changelogtext>
+        <changelogtext>正确处理刷新 Feed 并允许手动刷新</changelogtext>
+        <changelogtext>修复在 webview 中打开某些来源的问题</changelogtext>
+        <changelogtext>修复常见崩溃问题</changelogtext>
+        <changelogtext>修复库标签排序</changelogtext>
+        <changelogtext>修复库类别选择</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.9.0" changeDate="Jan 7,2023">
+        <changelogtext>[b]基于ShinKu稳定版本0.14.3（从0.13.6开始）[/b]</changelogtext>
+        <changelogtext>支持新的E-H/EXH搜索引擎</changelogtext>
+        <changelogtext>[b]新增[/b] 添加自定义火成 cookie 选项</changelogtext>
+        <changelogtext>[b]新增[/b] 添加页面预览</changelogtext>
+        <changelogtext>[b]新增内容[/b] 章节重复数据删除</changelogtext>
+        <changelogtext>更新自动填充 E-Hentai 标签</changelogtext>
+        <changelogtext>更好地支持外部扩展仓库</changelogtext>
+        <changelogtext>改进 E-H/Exh 顶部列表支持</changelogtext>
+        <changelogtext>删除 MangaDex 漫画的链接</changelogtext>
+        <changelogtext>使用新的 MangaDex OAuth 登录</changelogtext>
+        <changelogtext>删除了 AutoCaptcha 解算器</changelogtext>
+        <changelogtext>删除了拖放</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.8.5" changeDate="Aug 14,2022">
+        <changelogtext>[b]基于ShinKu稳定版本0.13.6（从0.13.5开始）[/b]</changelogtext>
+        <changelogtext>更新自动完成过滤器的 EH 标签</changelogtext>
+        <changelogtext>更新支持的 MangaDex 语言</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.8.4" changeDate="Jul 13,2022">
+        <changelogtext>[b]基于ShinKu稳定版本0.13.5（从0.13.4开始）[/b]</changelogtext>
+        <changelogtext>修复动态类别中断问题</changelogtext>
+        <changelogtext>通过跟踪修复组</changelogtext>
+        <changelogtext>迁移自定义封面</changelogtext>
+        <changelogtext>改进纸张选择项目</changelogtext>
+        <changelogtext>使用 ShinKu 图像解码器进行双页，修复了某些图像类型无法加载双页的问题</changelogtext>
+        <changelogtext>仅当应用程序处于焦点时才使用自动滚动</changelogtext>
+        <changelogtext>更新合并漫画时停止 ddos</changelogtext>
+        <changelogtext>修复合并漫画的自动下载</changelogtext>
+        <changelogtext>修复 mangadex 阻止的上传者</changelogtext>
+        <changelogtext>为 E-Hentai 添加可视性虚拟标签，您现在可以在库中搜索已删除</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.8.3" changeDate="Apr 22,2022">
+        <changelogtext>[b]基于ShinKu稳定版0.13.4（从0.13.3开始）[/b]</changelogtext>
+        <changelogtext>添加简体中文翻译(By Howard20181)</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.8.2" changeDate="Apr 15,2022">
+        <changelogtext>[b]基于ShinKu稳定版0.13.3（从0.13.1开始）[/b]</changelogtext>
+        <changelogtext>[b]新增[/b] 将“最新”选项卡替换为“源”菜单，以使用保存的搜索</changelogtext>
+        <changelogtext>[b]新功能[/b]通过长按已保存的搜索将源源添加到组合的浏览/最新菜单</changelogtext>
+        <changelogtext>支持Mangadex屏蔽群组和上传者扩展设置</changelogtext>
+        <changelogtext>改进现有画廊的 E-H 重定向</changelogtext>
+        <changelogtext>修复 Tsumino 电子邮件受保护的问题</changelogtext>
+        <changelogtext>修复 HBrowse 新画廊</changelogtext>
+        <changelogtext>改进迁移表，作者：CrepeTF</changelogtext>
+        <changelogtext>修复迁移菜单的圆角</changelogtext>
+        <changelogtext>仅当有 2 个或以上扫描器时才显示扫描器过滤器</changelogtext>
+        <changelogtext>修复重命名漫画阅读后删除的问题</changelogtext>
+        <changelogtext>保存组合图像现在尊重folderPerManga，作者：curche</changelogtext>
+        <changelogtext>修复清除数据库保持读取设置</changelogtext>
+        <changelogtext>更新了俄语翻译（由 D3xron 和 e-shl 提供）</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.8.1" changeDate="Feb 1,2022">
+        <changelogtext>[b]基于ShinKu稳定版0.13.1（从0.13.0开始）[/b]</changelogtext>
+        <changelogtext>[b]新功能[/b]从扩展程序设置中使用 MangaDex 阻止的群组和上传者</changelogtext>
+        <changelogtext>修复了重命名漫画阅读后删除的问题</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.8.0" changeDate="Jan 31,2022">
+        <changelogtext>[b]基于ShinKu稳定版0.13.0（从0.11.1开始）[/b]</changelogtext>
+        <changelogtext>[b]新增[/b] 当图库的收藏夹同步时间超过 5 秒时，显示图库名称</changelogtext>
+        <changelogtext>[b]改进[/b]用常规数据库替换收藏夹同步领域数据库</changelogtext>
+        <changelogtext>修复按来源分组时某些来源未更新的问题</changelogtext>
+        <changelogtext>[b]新[/b]点击搜索EHentai上传者</changelogtext>
+        <changelogtext>修复 EH/ExhHentai 搜索中的重复结果</changelogtext>
+        <changelogtext>[b]新增[/b]添加流行的EH/ExhHentai作为默认浏览菜单</changelogtext>
+        <changelogtext>[b]新增[/b] 添加 E-Hentai 的热门列表过滤器</changelogtext>
+        <changelogtext>[b]改进[/b]当 ExHentai 火成 cookie 是神秘的时候抛出错误</changelogtext>
+        <changelogtext>[b]改进[/b]更新了自动完成视图的 E-Hentai 标签列表</changelogtext>
+        <changelogtext>[b]改进[/b]用更好的图标替换图标</changelogtext>
+        <changelogtext>[b]新增[/b] 添加在 webview 中打开合并漫画的方法</changelogtext>
+        <changelogtext>修复合并漫画阅读后删除的问题</changelogtext>
+        <changelogtext>[b]改进[/b]改进Hitomi标签列表</changelogtext>
+        <changelogtext>[b]改进[/b]更好地支持标签搜索</changelogtext>
+        <changelogtext>停止将 Tsumino 排除在库更新之外</changelogtext>
+        <changelogtext>[b]新增[/b]重新添加MangaDex委托，包括许多功能</changelogtext>
+        <changelogtext>[b]改进[/b]通过扫描器改进过滤器以处理所有源</changelogtext>
+        <changelogtext>[b]新[/b]如果标题更改则重命名漫画目录</changelogtext>
+        <changelogtext>[b]新功能[/b]添加双页面查看器</changelogtext>
+        <changelogtext>[b]新增[/b] 在阅读器章节对话框中添加取消按钮</changelogtext>
+        <changelogtext>[b]改进[/b]为网络漫画模式触发器添加新网站（作者：@joseph619）</changelogtext>
+        <changelogtext>修复寻呼机阅读器的章节导航</changelogtext>
+        <changelogtext>错误修正读者章节列表</changelogtext>
+        <changelogtext>修复迁移期间打开阅读器或 webview 时发生崩溃的问题</changelogtext>
+        <changelogtext>[b]新[/b]添加取消迁移时保留漫画的方法</changelogtext>
+        <changelogtext>[b]改进[/b]更好地处理可配置源的+（由@curche）</changelogtext>
+        <changelogtext>[b]已删除[/b] 删除纯红色主题</changelogtext>
+        <changelogtext>[b]新[/b]添加选项以备份所有已读漫画以及您的图书馆</changelogtext>
+        <changelogtext>将编辑的信息字段与 J2k 同步（作者：@null-dev）</changelogtext>
+        <changelogtext>[b]新增[/b] 添加一种从数据保护程序中排除源的方法</changelogtext>
+        <changelogtext>[b]新增[/b] 添加一种从数据保护程序中排除下载程序的方法</changelogtext>
+        <changelogtext>[b]新增[/b]添加生物识别时间范围</changelogtext>
+        <changelogtext>[b]改进[/b]更新了 PT-BR 翻译（作者：@Sam-Oak）</changelogtext>
+        <changelogtext>[b]改进[/b]更新俄语翻译（由@D3xron和@e-shl）</changelogtext>
+        <changelogtext>[b]新增[/b] 添加印尼语翻译（作者：@HaruSasaki）</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.7.0" changeDate="Jun 1,2021">
+        <changelogtext>[b]基于ShinKu稳定版0.11.1（从0.10.12开始）[/b]</changelogtext>
+        <changelogtext>[b]新增[/b]添加阅读器底部按钮自定义（由 E-SHL 提供）</changelogtext>
+        <changelogtext>添加更多淫秽标签检查（Jobobby04、E-SHL）</changelogtext>
+        <changelogtext>将章节底页转换为对话框</changelogtext>
+        <changelogtext>Exh 登录菜单现在支持自定义火成 cookie</changelogtext>
+        <changelogtext>Exh 同步修复，现在不会因缺少画廊而停止</changelogtext>
+        <changelogtext>现在，从迁移中浏览源可以正确添加它</changelogtext>
+        <changelogtext>放弃对 Android 5 的支持</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.6.2" changeDate="Apr 28,2021">
+        <changelogtext>[b]基于ShinKu稳定版0.10.12（从0.10.11开始）[/b]</changelogtext>
+        <changelogtext>[b]新增[/b]添加深蓝色AMOLED主题（由E-SHL提供）</changelogtext>
+        <changelogtext>修复错误，清理孤立的下载，删除不应该有的漫画下载</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.6.1" changeDate="Apr 19,2021">
+        <changelogtext>[b]基于ShinKu稳定版0.10.11（从0.10.10开始）[/b]</changelogtext>
+        <changelogtext>添加调试功能以解决真正旧的 SY 完整备份读取器模式错误</changelogtext>
+        <changelogtext>阻止合并的漫画迁移</changelogtext>
+        <changelogtext>从溢出中删除无用的源迁移操作</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.6.0" changeDate="Apr 11,2021">
+        <changelogtext>[b]基于ShinKu稳定版0.10.10（从0.10.9开始）[/b]</changelogtext>
+        <changelogtext>[b]新建[/b]编辑漫画状态</changelogtext>
+        <changelogtext>[b]新[/b]备份自定义漫画信息</changelogtext>
+        <changelogtext>[b]新[/b]日志现在输出到文件，记录到文件现在很有用，并且可用于调试</changelogtext>
+        <changelogtext>[b]新[/b]网络漫画和垂直的垂直搜索栏</changelogtext>
+        <changelogtext>[b]新[/b]由 OncePunchedBot 设计的 Hot Pink 主题</changelogtext>
+        <changelogtext>[b]删除[/b] Mangadex 授权和跟踪</changelogtext>
+        <changelogtext>清除数据库现在可以选择继续阅读漫画</changelogtext>
+        <changelogtext>清除数据库现在可以与合并的漫画一起正常工作</changelogtext>
+        <changelogtext>EHentai 更新程序现在应该死得更少</changelogtext>
+        <changelogtext>修复 8Muses 委托</changelogtext>
+        <changelogtext>日志现在输出到文件，记录到文件现在很有用，并且可用于调试</changelogtext>
+        <changelogtext>现在，在浏览/最新菜单中会填充错误，而不仅仅是说未找到结果</changelogtext>
+        <changelogtext>修复合并漫画的 scanlator 的下载问题</changelogtext>
+        <changelogtext>修复迁移卡住的问题</changelogtext>
+        <changelogtext>修复了迁移中从手动搜索打开章节时发生的崩溃问题</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.5.0" changeDate="Feb 12,2021">
+        <changelogtext>[b]基于ShinKu稳定版0.10.9（从0.10.7开始）[/b]</changelogtext>
+        <changelogtext>[b]新[/b]现在点击标题即可进入漫画页面</changelogtext>
+        <changelogtext>[b]新功能[/b]增强型阅读器底部菜单</changelogtext>
+        <changelogtext>[b]新[/b] MDList 现在适用于所有漫画，而不仅仅是 mangadex 漫画</changelogtext>
+        <changelogtext>[b]新[/b]备份现在可以备份不在库中的已读漫画</changelogtext>
+        <changelogtext>[b]新[/b]图书馆更新现在并行更新不同来源的漫画</changelogtext>
+        <changelogtext>[b]新[/b]使用新的 Mangadex API 服务器和 API v2</changelogtext>
+        <changelogtext>[b]新[/b] Deeplink Mangadex 章节</changelogtext>
+        <changelogtext>修复 Mangadex 深层链接错误</changelogtext>
+        <changelogtext>修复 Mangadex 登录自动填充保存错误信息的问题</changelogtext>
+        <changelogtext>修复合并的漫画章节在阅读后未在漫画页面上标记为已读的问题</changelogtext>
+        <changelogtext>修复合并漫画下载</changelogtext>
+        <changelogtext>修复类似漫画通知</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.4.1" changeDate="Dec 14,2020">
+        <changelogtext>[b]基于ShinKu稳定版0.10.7（从0.10.6开始）[/b]</changelogtext>
+        <changelogtext>[b]新增功能[/b]为“连续垂直”添加单独的裁剪边框设置</changelogtext>
+        <changelogtext>[b]新增[/b] 添加简单的外部存储库支持</changelogtext>
+        <changelogtext>使用合并设置修复崩溃</changelogtext>
+        <changelogtext>也许修复对 Mangadex 的推送</changelogtext>
+        <changelogtext>改进 Anilist 记录名称（感谢 She11sh0cked）</changelogtext>
+        <changelogtext>Deeplink 和批量添加现在将仅搜索启用的源</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.4.0" changeDate="Dec 12,2020">
+        <changelogtext>[b]基于ShinKu稳定版0.10.6（从0.10.5开始）[/b]</changelogtext>
+        <changelogtext>[b]新[/b]新图标！感谢 Aytox 创造了它！</changelogtext>
+        <changelogtext>[b]新[/b] 添加法语翻译，感谢 Adam-sama</changelogtext>
+        <changelogtext>[b]新[/b]双击更新底部栏按钮将打开下载</changelogtext>
+        <changelogtext>[b]新功能[/b]添加一种从自动删除中排除某些类别漫画的方法</changelogtext>
+        <changelogtext>[b]新增[/b]添加Sort by Tags库排序方法，添加可自定义的标签列表，漫画将按照标签在列表中的位置进行排序</changelogtext>
+        <changelogtext>更新淫荡漫画过滤器以包含新的来源和标签</changelogtext>
+        <changelogtext>增强更多信息菜单</changelogtext>
+        <changelogtext>清理漫画额外信息的外观</changelogtext>
+        <changelogtext>修复智能背景，使其正常工作（之前只能工作一半）</changelogtext>
+        <changelogtext>社区建议增强，错误现在可以正确显示</changelogtext>
+        <changelogtext>为 Mangadex 漫画添加使用 Neko 类似漫画的功能</changelogtext>
+        <changelogtext>支持短标题NHentai源码设置</changelogtext>
+        <changelogtext>切换到 Mangadex 扩展程序进行低质量封面设置</changelogtext>
+        <changelogtext>[b]新增[/b] 在 Mangadex 设置中添加对 Mangadex 的推送</changelogtext>
+        <changelogtext>修复 Mangadex 设置不一致的问题</changelogtext>
+        <changelogtext>[b]新[/b]如果发送的E-Hentai下载超出限制，则停止下载</changelogtext>
+        <changelogtext>未登录时，EHentai 选项将被隐藏而不是变灰</changelogtext>
+        <changelogtext>修复 MDList 认为已登录但未登录时跟踪停止的问题</changelogtext>
+        <changelogtext>修复 MDList 跟踪在未完成时设置为完成的问题</changelogtext>
+        <changelogtext>E-Hentai 迁移将受到限制，这样您就不会被禁止</changelogtext>
+        <changelogtext>迁移将迁移查看器、章节排序和其他内容</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.3.1" changeDate="Sept 14,2020">
+        <changelogtext>[b]新功能[/b]共享页面时共享漫画信息</changelogtext>
+        <changelogtext>调整预载设置，最大为 20，默认为 10</changelogtext>
+        <changelogtext>将新浏览+最新视图设置为默认</changelogtext>
+        <changelogtext>修复 Mangadex 2FA 输入</changelogtext>
+        <changelogtext>修复合并漫画的备份</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.3.0" changeDate="Sept 14,2020">
+        <changelogtext>[b]基于ShinKu稳定版本0.10.5（从0.10.4开始）[/b]</changelogtext>
+        <changelogtext>[b]新增[/b]委托MangaDex，添加Mangadex关注浏览、导入、推送和跟踪，以及自定义漫画视图！</changelogtext>
+        <changelogtext>[b]新[/b]没有标题网格选项</changelogtext>
+        <changelogtext>[b]新建[/b]启动过滤器</changelogtext>
+        <changelogtext>[b]新增[/b] 抓取 J2k 章节底页</changelogtext>
+        <changelogtext>[b]新增[/b] 添加数据保护程序代理服务器支持</changelogtext>
+        <changelogtext>[b]新建[/b]长按复制元数据信息</changelogtext>
+        <changelogtext>[b]新[/b]展开漫画缩略图（灵感来自J2k）</changelogtext>
+        <changelogtext>[b]重写[/b]大修合并漫画，现在可以实际使用了</changelogtext>
+        <changelogtext>[b]新增[/b]启用保留阅读位置后，始终显示 E-Hentai 章节的阅读进度</changelogtext>
+        <changelogtext>[b]新[/b]添加组合的最新/浏览页面作为选项</changelogtext>
+        <changelogtext>[b]新增[/b] 添加 CBZ 下载</changelogtext>
+        <changelogtext>网络日志记录到文件修复</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.2.0" changeDate="Aug 12,2020">
+        <changelogtext>[b]基于ShinKu稳定版0.10.4（从0.10.2开始）[/b]</changelogtext>
+        <changelogtext>[b]新的[/b]清理孤立下载选项（来自 J2k）</changelogtext>
+        <changelogtext>[b]新[/b]委托瞳，请下载扩展程序以继续使用你的瞳漫画</changelogtext>
+        <changelogtext>[b]新[/b]代表NHentai，请下载扩展程序以继续使用您的NHentai漫画</changelogtext>
+        <changelogtext>[b]新[/b]代表 PervEden，请下载扩展程序以继续使用您的 PervEden 漫画</changelogtext>
+        <changelogtext>[b]新建[/b]委托8Muses，由于扩展格式的原因，您库中的漫画无法迁移，8Muses位于EroMuse扩展中</changelogtext>
+        <changelogtext>[b]新的[/b]动态类别，受 J2ks 功能启发，但从头开始编写，可以按源、状态和跟踪快速将您的库组织成不同的类别集，或者完全未分组，它位于库底部表中</changelogtext>
+        <changelogtext>[b]新增[/b]继续阅读按钮，受到J2k功能的启发，它会带你到第一个未读的章节，可以在图书馆底页中切换</changelogtext>
+        <changelogtext>[b]重写[/b]重做拖放，现在你可以在任何模式下拖放，并且当你拖放东西时它会将你的模式切换到它</changelogtext>
+        <changelogtext>[b]新的[/b]快速清理标题，添加了快速清理功能，可以清理某些来源的漫画标题，它将快速消除不必要的臃肿</changelogtext>
+        <changelogtext>[b]重写[/b]重写库搜索引擎（继承自EH），它现在可以排除，使用引号进行绝对搜索，它支持命名空间标签，等等，它可能是任何Tachi分支拥有的最先进的搜索引擎</changelogtext>
+        <changelogtext>修复了在 Exh 漫画上按下载未读章节会下载最新章节，即使已阅读的问题</changelogtext>
+        <changelogtext>[b]新[/b]智能背景，当使用像LTR这样的寻呼机时，背景现在将根据页面改变颜色（来自J2k）</changelogtext>
+        <changelogtext>[b]新的[/b]强制禁用网络漫画模式的缩小选项，您不会再意外缩小，默认情况下打开，但可以关闭（来自 J2k）</changelogtext>
+        <changelogtext>[b]新增[/b] 完成 Exh 章节会将之前的章节标记为已读</changelogtext>
+        <changelogtext>刷新Exh漫画后不要下载新章节</changelogtext>
+        <changelogtext>修复章节列表抛出异常时发生的迁移崩溃</changelogtext>
+        <changelogtext>修复导致某些人无法使用该应用程序的启动崩溃</changelogtext>
+        <changelogtext>一些图标修复</changelogtext>
+        <changelogtext>改变版本的构建方式，可能会解决某些人安装应用程序时出现的问题</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.1.1" changeDate="Aug 2,2020">
+        <changelogtext>[b]基于ShinKu稳定版本0.10.2（从0.10.1开始）[/b]</changelogtext>
+        <changelogtext>委托 HBrowse，如果您使用该来源，请安装扩展以继续使用您的漫画</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.1.0" changeDate="Aug 1,2020">
+        <changelogtext>[b]基于 ShinKu 稳定版 0.10.1（来自 0.9.2 预览版）[/b]</changelogtext>
+        <changelogtext>Made the app translatable!如果您想帮助翻译，请随时询问如何在 ShinKu 不和谐中或打开问题</changelogtext>
+        <changelogtext>移至新的 0.10.0 漫画页面</changelogtext>
+        <changelogtext>[b]新增[/b] 将移动建议添加到溢出菜单选项</changelogtext>
+        <changelogtext>[b]新增[/b] 添加 E-Hentai 的特殊浏览视图</changelogtext>
+        <changelogtext>[b]新[/b]将特殊的漫画信息视图添加到集成和委托源中</changelogtext>
+        <changelogtext>[b]新增[/b]为某些来源添加特殊标签视图</changelogtext>
+        <changelogtext>使全局搜索尊重源漫画视图设置</changelogtext>
+        <changelogtext>[b]新[/b]漫画信息编辑</changelogtext>
+        <changelogtext>[b]新[/b] 按下载 E-Hentai 漫画未读章节将仅下载最新版本</changelogtext>
+        <changelogtext>[b]新[/b]使用E-Hentai漫画上的漫画浮动操作按钮将打开最新版本</changelogtext>
+        <changelogtext>[b]新[/b]允许hitomi.la用户选择是否要将漫画下载为webp</changelogtext>
+        <changelogtext>修复8个缪斯</changelogtext>
+        <changelogtext>修复 hitomi.la</changelogtext>
+        <changelogtext>修复嘌呤蛋白</changelogtext>
+        <changelogtext>修复列入黑名单的 Nhentai 来源</changelogtext>
+        <changelogtext>修复内部源的下载徽章</changelogtext>
+        <changelogtext>修复源类别删除崩溃问题</changelogtext>
+    </changelogversion>
+    <changelogversion versionName="1.0.0" changeDate="July 9,2020">
+        <changelogtext>欢迎来到我的第一个完整版本的 ShinKu（基于 ShinKuSY）！</changelogtext>
+        <changelogtext>希望您住得愉快，我们计划进行许多改进！</changelogtext>
+    </changelogversion>
+</changelog>

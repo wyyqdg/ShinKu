@@ -1,6 +1,25 @@
 # ShinKu Changelog
 
+## 2.8.15 (2026-12-29)
+
+- **Chinese fork — translation and extension reliability.** Live, manual batch and next-chapter translation share image- and profile-scoped cached dialogue. Restore overlays on image readiness, retry only missing provider IDs, separate area results, filter mixed watermarks and recover short Korean replies. Clarify custom provider settings, migrate legacy credentials before use, and reconcile external extension installations without inferring deprecation from a missing listing. Retain all upstream languages and translate the new UI into Simplified Chinese.
+- **Inline Suggestions & Find Similar Vibes Fix (#105).** Decoupled Inline Suggestions from the legacy **Recommendations in overflow** setting with a dedicated **Inline suggestions** toggle (enabled by default), prioritized lightweight same-source genre/split-author discovery for 1-tap browsing, and resolved **Find Similar Vibes** against the current source first instead of launching a 44-source global search.
+- **In-App Updater ABI & Version Fix.** Fixed release asset matching for `devRelease` APK filenames across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` with a `universal` APK fallback, and fixed semver and preview-to-stable version comparison.
+- **Stats & Gamification Reliability + UI/UX.** Prevented XP/level drops and streak-badge re-locking when streaks reset, carried over quest-earned streak shields into streak bridging, fixed genre double-counting and velocity badge thresholds, moved Evening Streak Reminder to a lightweight streak query, made Check-In update smoothly in place, and added an **XP Breakdown** dialog, interactive consistency heatmap with day inspection, 44dp shield hit targets, Level-Up banner, and `NEW` badge indicators.
+- **Upstream Tracker Reading Dates.** Automatically set missing finish dates when marking a tracker Completed and missing start dates when manually advancing from chapter 0 without overwriting existing dates.
+
+## 2.8.14 (2026-12-29)
+
+- **Chinese fork — extension status and localization.** Missing listings are not treated as deprecation. Reconcile external package changes on return, preserve JSON and protobuf repository links, and localize the new statistics, badges, check-ins and reminders.
+- **Split Panels Cropping Fix (#104).** Improved background and gutter detection for full-bleed screentone and dark flashback pages, and aligned minimum panel height and width thresholds so shorter multi-panel strips split cleanly without bleeding into adjacent panels.
+- **StubSource Crash Fix & Inline Suggestions (#103).** Replaced unsafe `CatalogueSource` casts across Recommendations, Browse Recommendations, and Batch Recommendations so uninstalled or disabled sources fall back to tracker recommenders without crashing; kept Inline Suggestions visible for all sources with a same-source author/genre fallback and hardened AniList/MyAnimeList parsing.
+- **More Menu & Statistics Sync + Streak Awareness.** Synced the More menu user card stats, badges, and streak shields live on tab return and resume, and added a Streak-at-Risk / Shield-Active warning banner with a 1-tap **Check In** button on both cards.
+- **Daily Sanctuary Quests (+1 Shield) & Check-In History.** Added `+1 Shield` rewards for non-chapter daily quests (**Deep Sanctuary Focus** 15m reading and **Sanctuary Check-In**), persisted check-in history (365 days) for multi-day streak continuity and heatmap visibility, and made shield pills tappable for a full **Shield Breakdown** dialog.
+- **Longest Streak, Next Milestones & Evening Streak Reminder.** Added personal-best **Longest Streak** tracking, a **Next Milestones** teaser card on the Statistics Overview tab, and an opt-in 8:00 PM **Evening Streak Reminder** notification under **Settings → ShinKu → Interface Enhancements**.
+
 ## 2.8.13 (2026-12-28)
+
+- **Chinese fork — translation reliability.** Hiding overlays no longer discards a submitted translation. Reopening a pre-translated chapter reads matching saved pages before new requests. Explicit retranslation reruns OCR, both sides of a spread are scheduled, and partial area results preserve untranslated lines. Next-chapter loading respects Wi-Fi-only preloading and retries failed pages on later progress. Provider checks follow the reader model rules. Chinese script conversion works offline.
 
 - **Chinese fork — reader translation.** The existing Show translations switch now controls live and pre-translated overlays together. Compatible pages are reused and missing dialogue is repaired without retranslating the whole page. The reader respects the selected custom provider, limits optional context to adjacent pages in the same chapter, and improves short Korean replies, watermark filtering, zoomed selections and split-page alignment.
 

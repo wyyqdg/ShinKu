@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import android.os.Looper
 import android.webkit.WebView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -70,6 +69,7 @@ import com.shinku.reader.exh.log.EnhancedFilePrinter
 import com.shinku.reader.exh.log.XLogLogcatLogger
 import com.shinku.reader.exh.log.xLogD
 import com.shinku.reader.exh.syDebugVersion
+import com.shinku.reader.extension.ExtensionManager
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.widget.WidgetManager
 import com.shinku.reader.ui.base.delegate.SecureActivityDelegate
@@ -101,6 +101,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     private val networkPreferences: NetworkPreferences by injectLazy()
 
     private val disableIncognitoReceiver = DisableIncognitoReceiver()
+    private var hasEnteredForeground = false
 
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
@@ -153,6 +154,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 RepoHealthScanJob.setupTask(this@App)
                 MangaEmbeddingJob.setupTask(this@App)
                 DatabaseMaintenanceWorker.setupPeriodicWork(this@App)
+                com.shinku.reader.data.notification.StreakReminderJob.setupTask(this@App)
 
                 // Updates widget update
                 WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
@@ -268,6 +270,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart()
+        if (hasEnteredForeground) Injekt.get<ExtensionManager>().onAppResumed()
+        hasEnteredForeground = true
 
         val syncPreferences: SyncPreferences = Injekt.get()
         val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()

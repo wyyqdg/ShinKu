@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
 import com.shinku.reader.domain.history.model.SanctuaryXpEngine
+import com.shinku.reader.domain.history.model.StreakStatus
 import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
@@ -63,6 +65,7 @@ fun CommandProfileHeader(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     levelInfoOverride: SanctuaryLevelInfo? = null,
+    onDailyCheckIn: (() -> Unit)? = null,
 ) {
     val durationText = formatDuration(readDuration)
 
@@ -80,6 +83,8 @@ fun CommandProfileHeader(
     val nickname by shinkuPreferences.readerNickname().collectAsState()
     val equippedTitle by shinkuPreferences.equippedBadgeTitle().collectAsState()
     var showEditDialog by remember { mutableStateOf(false) }
+    var showShieldDialog by remember { mutableStateOf(false) }
+    var showXpDialog by remember { mutableStateOf(false) }
 
     val defaultRankTitle = rankTitleForLevel(levelInfo.level)
     val activeTitle = if (equippedTitle.isBlank()) defaultRankTitle else badgeDisplayName(equippedTitle)
@@ -88,6 +93,22 @@ fun CommandProfileHeader(
     if (showEditDialog) {
         ReaderIdentityDialog(
             onDismiss = { showEditDialog = false },
+        )
+    }
+
+    if (showShieldDialog) {
+        ShieldBreakdownDialog(
+            currentStreak = readStreak,
+            levelInfo = levelInfo,
+            onDismiss = { showShieldDialog = false },
+        )
+    }
+
+    if (showXpDialog) {
+        XpBreakdownDialog(
+            levelInfo = levelInfo,
+            activeTitle = activeTitle,
+            onDismiss = { showXpDialog = false },
         )
     }
 
@@ -167,43 +188,58 @@ fun CommandProfileHeader(
                         MR.strings.shinku_streak_shields_a11y,
                         levelInfo.streakShields,
                     )
-                    Surface(
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = streakShieldsDescription
-                        },
-                        shape = SanctuaryShapes.pill,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = streakShieldsDescription
+                            }
+                            .clip(SanctuaryShapes.pill)
+                            .clickable { showShieldDialog = true },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Surface(
+                            shape = SanctuaryShapes.pill,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            ),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "${levelInfo.streakShields}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "${levelInfo.streakShields}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Unified Live XP Bar
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                // Unified Live XP Bar (tap to inspect XP breakdown)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(SanctuaryShapes.medium)
+                        .clickable { showXpDialog = true }
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -235,7 +271,30 @@ fun CommandProfileHeader(
                     )
                 }
 
+                if (levelInfo.streakStatus == StreakStatus.AT_RISK ||
+                    levelInfo.streakStatus == StreakStatus.SHIELD_ACTIVE
+                ) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StreakStatusBanner(
+                        currentStreak = readStreak,
+                        streakStatus = levelInfo.streakStatus,
+                        streakShields = levelInfo.streakShields,
+                        dailyCheckInDone = levelInfo.dailyCheckInDone,
+                        onDailyCheckIn = onDailyCheckIn,
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
+
+                val streakValueColor = when (levelInfo.streakStatus) {
+                    StreakStatus.SHIELD_ACTIVE -> MaterialTheme.colorScheme.error
+                    StreakStatus.AT_RISK -> if (levelInfo.streakShields == 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.tertiary
+                    }
+                    else -> MaterialTheme.colorScheme.primary
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -254,6 +313,7 @@ fun CommandProfileHeader(
                     MetricPill(
                         value = pluralStringResource(MR.plurals.day, readStreak, readStreak),
                         label = stringResource(MR.strings.shinku_streak_label),
+                        valueColor = streakValueColor,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -267,6 +327,7 @@ private fun MetricPill(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
+    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
 ) {
     Surface(
         modifier = modifier,
@@ -284,7 +345,7 @@ private fun MetricPill(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                 ),
-                color = MaterialTheme.colorScheme.primary,
+                color = valueColor,
                 textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

@@ -1,25 +1,22 @@
 package com.shinku.reader.exh.recs.sources
 
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.source.NoResultsException
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.sy.SYMR
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.data.source.NoResultsException
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.i18n.sy.SYMR
 
 class AniListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
     "https://graphql.anilist.co/", manga,
@@ -33,41 +30,26 @@ class AniListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
     override val associatedTrackerId: Long
         get() = trackerManager.aniList.id
 
-    private fun countOccurrence(arr: JsonArray, search: String): Int {
-        return arr.count {
-            val synonym = it.jsonPrimitive.content
-            synonym.contains(search, true)
-        }
-    }
+    private fun JsonObject.text(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
-    private fun languageContains(obj: JsonObject, language: String, search: String): Boolean {
-        return obj["title"]?.jsonObject?.get(language)?.jsonPrimitive?.contentOrNull?.contains(search, true) == true
-    }
+    private fun JsonObject.synonyms(): List<String> = (this["synonyms"] as? JsonArray).orEmpty()
+        .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
 
-    private fun getTitle(obj: JsonObject): String {
-        val titleObj = obj["title"]!!.jsonObject
-
-        val english = titleObj["english"]?.jsonPrimitive?.contentOrNull
-        val romaji = titleObj["romaji"]?.jsonPrimitive?.contentOrNull
-        val native = titleObj["native"]?.jsonPrimitive?.contentOrNull
-        val synonym = obj["synonyms"]!!.jsonArray.getOrNull(0)?.jsonPrimitive?.contentOrNull
-
-        val isJP = obj["countryOfOrigin"]?.jsonPrimitive?.contentOrNull == "JP"
-
-        return when {
-            !english.isNullOrBlank() -> english
-            isJP && !romaji.isNullOrBlank() -> romaji
-            !synonym.isNullOrBlank() -> synonym
-            !isJP && !romaji.isNullOrBlank() -> romaji
-            else -> native ?: "NO NAME FOUND"
-        }
+    private fun getTitle(obj: JsonObject): String? {
+        val titles = obj["title"] as? JsonObject
+        val romaji = titles?.text("romaji")
+        return titles?.text("english")
+            ?: romaji?.takeIf { obj.text("countryOfOrigin") == "JP" }
+            ?: obj.synonyms().firstOrNull()
+            ?: romaji
+            ?: titles?.text("native")
     }
 
     private suspend fun getRecs(
         query: String,
         variables: JsonObject,
-        queryParam: String? = null,
-        filter: List<JsonElement>.() -> List<JsonElement> = { this },
+        filter: List<JsonObject>.() -> List<JsonObject> = { this },
     ): List<SManga> {
         val payload = buildJsonObject {
             put("query", query)
@@ -80,22 +62,29 @@ class AniListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
                 .parseAs<JsonObject>()
         }
 
-        val media = data["data"]!!
-            .jsonObject["Page"]!!
-            .jsonObject["media"]!!
-            .jsonArray
+        val page = (data["data"] as? JsonObject)?.get("Page") as? JsonObject
+        val media = (page?.get("media") as? JsonArray).orEmpty()
+            .filterIsInstance<JsonObject>()
             .ifEmpty { throw NoResultsException() }
             .filter()
 
-        return media.flatMap { it.jsonObject["recommendations"]!!.jsonObject["edges"]!!.jsonArray }.map {
-            val rec = it.jsonObject["node"]!!.jsonObject["mediaRecommendation"]!!.jsonObject
-            val recTitle = getTitle(rec)
+        return media.flatMap { item ->
+            val recommendations = item["recommendations"] as? JsonObject
+            (recommendations?.get("edges") as? JsonArray).orEmpty()
+        }.mapNotNull { edge ->
+            val rec = (edge as? JsonObject)
+                ?.get("node")?.let { it as? JsonObject }
+                ?.get("mediaRecommendation")?.let { it as? JsonObject }
+                ?: return@mapNotNull null
+            val siteUrl = rec.text("siteUrl") ?: return@mapNotNull null
+            val coverUrl = (rec["coverImage"] as? JsonObject)?.text("large")
+            val recTitle = getTitle(rec) ?: return@mapNotNull null
             logcat { "ANILIST > RECOMMENDATION: $recTitle" }
             SManga(
                 title = recTitle,
-                thumbnail_url = rec["coverImage"]!!.jsonObject["large"]!!.jsonPrimitive.content,
+                thumbnail_url = coverUrl,
                 initialized = true,
-                url = rec["siteUrl"]!!.jsonPrimitive.content,
+                url = siteUrl,
             )
         }
     }
@@ -180,17 +169,15 @@ class AniListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
             put("search", search)
         }
         return getRecs(
-            queryParam = search,
             query = query,
             variables = variables,
             filter = {
-                filter {
-                    val jsonObject = it.jsonObject
-                    languageContains(jsonObject, "romaji", search) ||
-                        languageContains(jsonObject, "english", search) ||
-                        languageContains(jsonObject, "native", search) ||
-                        countOccurrence(jsonObject["synonyms"]!!.jsonArray, search) > 0
+                val matched = filter { item ->
+                    val titles = item["title"] as? JsonObject
+                    listOf("romaji", "english", "native").any { titles?.text(it)?.contains(search, true) == true } ||
+                        item.synonyms().any { it.contains(search, true) }
                 }
+                matched.ifEmpty { take(1) }
             },
         )
     }

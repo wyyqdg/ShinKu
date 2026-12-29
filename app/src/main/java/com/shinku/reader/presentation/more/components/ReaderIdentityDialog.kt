@@ -114,7 +114,7 @@ fun SanctuaryAvatarBox(
                 shadowElevation = 2.dp,
             ) {
                 Text(
-                    text = "Lv.$levelBadge",
+                    text = stringResource(MR.strings.shinku_reader_level, levelBadge),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.ExtraBold,
                     ),

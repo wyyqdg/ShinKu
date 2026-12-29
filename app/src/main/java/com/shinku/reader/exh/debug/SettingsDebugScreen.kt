@@ -38,17 +38,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.preference.PreferenceMutableState
 import com.shinku.reader.exh.util.capitalize
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.core.components.ScrollbarLazyColumn
 import com.shinku.reader.presentation.core.components.material.Scaffold
 import com.shinku.reader.presentation.core.components.material.topSmallPaddingValues
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.screens.LoadingScreen
 import com.shinku.reader.presentation.core.util.plus
 import com.shinku.reader.presentation.more.settings.widget.TextPreferenceWidget
@@ -93,7 +97,7 @@ class SettingsDebugScreen : Screen() {
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
-                    title = "DEBUG MENU",
+                    title = stringResource(MR.strings.shinku_debug_menu),
                     scrollBehavior = scrollBehavior,
                     navigateUp = navigator::pop,
                 )
@@ -115,6 +119,7 @@ class SettingsDebugScreen : Screen() {
         toggles: ImmutableList<DebugToggle>,
         scope: CoroutineScope,
     ) {
+        val context = LocalContext.current
         Box(Modifier.fillMaxSize()) {
             var running by remember { mutableStateOf(false) }
             var result by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -126,7 +131,7 @@ class SettingsDebugScreen : Screen() {
             ) {
                 item {
                     Text(
-                        text = "Functions",
+                        text = stringResource(MR.strings.shinku_debug_functions),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp),
@@ -139,9 +144,9 @@ class SettingsDebugScreen : Screen() {
                             scope.launch(Dispatchers.Default) {
                                 val text = try {
                                     running = true
-                                    "Function returned result:\n\n${func.call(DebugFunctions)}"
+                                    context.stringResource(MR.strings.shinku_debug_result, func.call(DebugFunctions).toString())
                                 } catch (e: Exception) {
-                                    "Function threw exception:\n\n${Log.getStackTraceString(e)}"
+                                    context.stringResource(MR.strings.shinku_debug_exception, Log.getStackTraceString(e))
                                 } finally {
                                     running = false
                                 }
@@ -155,7 +160,7 @@ class SettingsDebugScreen : Screen() {
                 }
                 item {
                     Text(
-                        text = "Toggles",
+                        text = stringResource(MR.strings.shinku_debug_toggles),
                         color = MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp),
@@ -168,7 +173,7 @@ class SettingsDebugScreen : Screen() {
                             .lowercase(Locale.getDefault())
                             .capitalize(Locale.getDefault()),
                         subtitle = if (pref.value != default) {
-                            AnnotatedString("MODIFIED", SpanStyle(color = Color.Red))
+                            AnnotatedString(stringResource(MR.strings.shinku_debug_modified), SpanStyle(color = Color.Red))
                         } else {
                             null
                         },

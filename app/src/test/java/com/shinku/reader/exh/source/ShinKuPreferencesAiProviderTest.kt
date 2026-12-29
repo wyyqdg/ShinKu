@@ -79,6 +79,55 @@ class ShinKuPreferencesAiProviderTest {
     }
 
     @Test
+    fun `legacy provider at the default endpoint migrates before reader use`() {
+        for (provider in listOf("groq", "deepseek")) {
+            val preferences = ShinKuPreferences(MutablePreferenceStore())
+            preferences.aiEngineProvider().set(provider)
+            preferences.openAiApiKey().set("legacy-key")
+            preferences.openAiModel().set("legacy-model")
+            preferences.migrateLegacyAiProviderSettings()
+
+            assertEquals(if (provider == "groq") "legacy-key" else "", preferences.groqApiKey().get())
+            assertEquals(if (provider == "deepseek") "legacy-key" else "", preferences.deepSeekApiKey().get())
+            assertTrue(preferences.openAiApiKey().get().isEmpty())
+            assertTrue(preferences.customAiProviders().get().isEmpty())
+        }
+    }
+
+    @Test
+    fun `migration runs once and never moves an explicit OpenAI profile into another provider`() {
+        val preferences = ShinKuPreferences(MutablePreferenceStore())
+        preferences.migrateLegacyAiProviderSettings()
+        preferences.openAiApiKey().set("openai-only-key")
+        preferences.openAiModel().set("gpt-4o-mini")
+
+        for (provider in listOf("deepseek", "groq", "openrouter")) {
+            preferences.aiEngineProvider().set(provider)
+            preferences.migrateLegacyAiProviderSettings()
+            assertTrue(preferences.deepSeekApiKey().get().isEmpty())
+            assertTrue(preferences.groqApiKey().get().isEmpty())
+            assertEquals("openai-only-key", preferences.openAiApiKey().get())
+            assertEquals("gpt-4o-mini", preferences.openAiModel().get())
+        }
+    }
+
+    @Test
+    fun `unset translation target follows Chinese system locale instead of forcing English`() {
+        val preferences = ShinKuPreferences(MutablePreferenceStore())
+        val original = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            assertEquals("Chinese (Simplified)", preferences.translationTargetLanguage().get())
+            java.util.Locale.setDefault(java.util.Locale.TRADITIONAL_CHINESE)
+            assertEquals("Chinese (Traditional)", preferences.translationTargetLanguage().get())
+            java.util.Locale.setDefault(java.util.Locale.US)
+            assertEquals("English", preferences.translationTargetLanguage().get())
+        } finally {
+            java.util.Locale.setDefault(original)
+        }
+    }
+
+    @Test
     fun `legacy selected custom provider migrates and becomes normalized`() {
         val preferences = ShinKuPreferences(MutablePreferenceStore())
         preferences.aiEngineProvider().set("custom")

@@ -7,6 +7,7 @@ import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import com.shinku.reader.domain.manga.model.Manga
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
 
 class ShinKuPreferences(
     private val preferenceStore: PreferenceStore,
@@ -20,7 +21,15 @@ class ShinKuPreferences(
 
     fun geminiModel() = preferenceStore.getString("pref_gemini_model", "auto")
 
-    fun translationTargetLanguage() = preferenceStore.getString("pref_translation_target_language", "English")
+    fun translationTargetLanguage(): Preference<String> {
+        val locale = Locale.getDefault()
+        val target = when {
+            locale.language != "zh" -> "English"
+            locale.script == "Hant" || (locale.script.isEmpty() && locale.country in setOf("TW", "HK", "MO")) -> "Chinese (Traditional)"
+            else -> "Chinese (Simplified)"
+        }
+        return preferenceStore.getString("pref_translation_target_language", target)
+    }
 
     fun translationSourceLanguage() = preferenceStore.getString("pref_translation_source_language", "Auto-Detect")
 
@@ -150,12 +159,16 @@ class ShinKuPreferences(
 
     @Synchronized
     fun migrateLegacyAiProviderSettings() {
+        val migration = preferenceStore.getString("pref_ai_profile_migration", "")
+        if (migration.get() == "independent") return
         val selected = aiEngineProvider().get()
+        val hasIndependentProfiles = customAiProviders().isSet() || deepSeekApiKey().isSet() || groqApiKey().isSet() ||
+            deepSeekModel().isSet() || groqModel().isSet()
         val legacyKey = openAiApiKey().get().trim()
         val legacyModel = openAiModel().get().trim()
         val legacy = legacyCustomAiProvider()
 
-        if (customAiProviders().get().isEmpty() && legacy != null) {
+        if (!hasIndependentProfiles && customAiProviders().get().isEmpty() && legacy != null) {
             val customOwnsLegacyKey = isCustomProviderKey(selected)
             val profile = if (customOwnsLegacyKey) {
                 legacy.copy(
@@ -173,13 +186,14 @@ class ShinKuPreferences(
             }
         }
 
+        val sharedCredentials = !hasIndependentProfiles && legacyKey.isNotBlank()
         when (selected) {
-            "deepseek" -> if (deepSeekApiKey().get().isBlank() && legacyKey.isNotBlank()) {
+            "deepseek" -> if (sharedCredentials) {
                 deepSeekApiKey().set(legacyKey)
                 migrateLegacyModel(deepSeekModel(), legacyModel)
                 clearLegacyOpenAiCredentials()
             }
-            "groq" -> if (groqApiKey().get().isBlank() && legacyKey.isNotBlank()) {
+            "groq" -> if (sharedCredentials) {
                 groqApiKey().set(legacyKey)
                 migrateLegacyModel(groqModel(), legacyModel)
                 clearLegacyOpenAiCredentials()
@@ -192,6 +206,7 @@ class ShinKuPreferences(
         } else if (selected == "custom") {
             aiEngineProvider().set(profiles.firstOrNull()?.providerKey ?: "auto")
         }
+        migration.set("independent")
     }
 
     private fun migrateLegacyModel(modelPreference: Preference<String>, legacyModel: String) {
@@ -237,6 +252,18 @@ class ShinKuPreferences(
     fun equippedBadgeTitle() = preferenceStore.getString("pref_equipped_badge_title", "")
 
     fun streakShieldCount() = preferenceStore.getInt("pref_streak_shield_count", 1)
+
+    fun lastDailyCheckInDate() = preferenceStore.getString("pref_sanctuary_daily_checkin_date", "")
+
+    fun dailyCheckInDates() = preferenceStore.getStringSet("pref_sanctuary_daily_checkin_dates", emptySet())
+
+    fun streakReminderEnabled() = preferenceStore.getBoolean("pref_sanctuary_streak_reminder", false)
+
+    fun lastStreakReminderDate() = preferenceStore.getString("pref_sanctuary_last_streak_reminder_date", "")
+
+    fun lastSeenLevel() = preferenceStore.getInt("pref_sanctuary_last_seen_level", 0)
+
+    fun seenBadgeIds() = preferenceStore.getStringSet("pref_sanctuary_seen_badge_ids", emptySet())
 
     fun feedSourceFilter() = preferenceStore.getString("pref_feed_source_filter", "all")
 

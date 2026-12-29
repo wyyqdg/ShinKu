@@ -3,33 +3,24 @@ package com.shinku.reader.domain.extensionrepo.interactor
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.extensionrepo.exception.SaveExtensionRepoException
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.ExtensionRepoAddress
 import com.shinku.reader.domain.extensionrepo.repository.ExtensionRepoRepository
 import com.shinku.reader.domain.extensionrepo.service.ExtensionRepoService
 import logcat.LogPriority
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class CreateExtensionRepo(
     private val repository: ExtensionRepoRepository,
     private val service: ExtensionRepoService,
 ) {
     suspend fun await(indexUrl: String): Result {
-        val baseUrl = normalizeUrl(indexUrl) ?: return Result.InvalidUrl
-        return service.fetchRepoDetails(baseUrl)?.let { insert(it) } ?: Result.RepoFetchFailed
+        val address = ExtensionRepoAddress.parse(indexUrl) ?: return Result.InvalidUrl
+        return await(address)
     }
 
-    private fun normalizeUrl(url: String): String? {
-        val trimmed = url.trim()
-        val httpUrl = trimmed.toHttpUrlOrNull() ?: return null
-        if (!httpUrl.isHttps) return null
-
-        var baseUrl = httpUrl.toString().trimEnd('/')
-        baseUrl = baseUrl
-            .removeSuffix("/index.min.json")
-            .removeSuffix("/index.json")
-            .removeSuffix("/index.pb")
-            .removeSuffix("/repo.json")
-            .trimEnd('/')
-        return baseUrl.takeIf { it.isNotBlank() }
+    suspend fun await(address: ExtensionRepoAddress): Result {
+        val repo = service.fetchRepoDetails(address.baseUrl, preferProtobuf = address.indexFile == "index.pb")
+            ?: return Result.RepoFetchFailed
+        return insert(repo)
     }
 
     private suspend fun insert(repo: ExtensionRepo): Result {

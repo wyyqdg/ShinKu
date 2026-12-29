@@ -2,7 +2,6 @@ package com.shinku.reader.data.ai
 
 import android.content.Context
 import androidx.core.app.NotificationCompat
-import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -14,12 +13,14 @@ import androidx.work.WorkerParameters
 import com.google.mediapipe.tasks.text.textembedder.TextEmbedder
 import com.google.mediapipe.tasks.text.textembedder.TextEmbedder.TextEmbedderOptions
 import com.shinku.reader.R
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.notification.Notifications
 import com.shinku.reader.domain.ai.interactor.UpdateMangaEmbedding
 import com.shinku.reader.domain.ai.model.MangaEmbedding
 import com.shinku.reader.domain.ai.repository.AiRepository
 import com.shinku.reader.domain.manga.interactor.GetLibraryManga
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.system.notificationManager
 import com.shinku.reader.util.system.workManager
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -78,7 +79,7 @@ class MangaEmbeddingJob(
                 val total = pending.size
                 val builder = NotificationCompat.Builder(context, Notifications.CHANNEL_LIBRARY_PROGRESS)
                     .setSmallIcon(R.drawable.ic_tachi)
-                    .setContentTitle("AI: Analyzing Library")
+                    .setContentTitle(context.stringResource(MR.strings.shinku_library_analyzing))
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                 try {

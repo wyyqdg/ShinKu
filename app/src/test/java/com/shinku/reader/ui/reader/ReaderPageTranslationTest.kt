@@ -8,6 +8,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ReaderPageTranslationTest {
@@ -42,6 +44,29 @@ class ReaderPageTranslationTest {
         assertEquals(7, requests.onPage(page.copy(chapterId = 33)) { 7 })
         owner.cancelAndJoin()
         assertEquals(8, requests.onPage(page) { 8 })
+    }
+
+    @Test
+    fun `only automatic retries of the same page image and profile need a delay`() {
+        var now = 100L
+        val scheduler = ReaderPageTranslation { now }
+        val attempt = TranslationPageAttempt(page, "image", "model")
+        assertFalse(scheduler.isRetryPending(attempt))
+        scheduler.recordAttempt(attempt, complete = false)
+        assertTrue(scheduler.isRetryPending(attempt))
+        assertFalse(scheduler.isRetryPending(attempt.copy(image = "different")))
+        assertFalse(scheduler.isRetryPending(attempt.copy(profile = "other")))
+        assertFalse(scheduler.isRetryPending(attempt.copy(page = page.copy(chapterId = 33))))
+        now += 10_000L
+        assertFalse(scheduler.isRetryPending(attempt))
+        scheduler.recordAttempt(attempt, complete = false)
+        scheduler.recordAttempt(attempt, complete = true)
+        assertFalse(scheduler.isRetryPending(attempt))
+        scheduler.recordAttempt(attempt, complete = false)
+        scheduler.clearRetryDelays(33)
+        assertTrue(scheduler.isRetryPending(attempt))
+        scheduler.clearRetryDelays(page.chapterId)
+        assertFalse(scheduler.isRetryPending(attempt))
     }
 
     @Test

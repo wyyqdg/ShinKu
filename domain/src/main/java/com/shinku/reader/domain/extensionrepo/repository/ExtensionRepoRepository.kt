@@ -46,6 +46,8 @@ interface ExtensionRepoRepository {
 
     suspend fun replaceRepo(newRepo: ExtensionRepo)
 
+    suspend fun updateDetailsIfCurrent(original: ExtensionRepo, updated: ExtensionRepo)
+
     suspend fun pinPendingSigningKey(pending: ExtensionRepo, refreshed: ExtensionRepo): Boolean
 
     suspend fun deleteRepo(baseUrl: String)

@@ -1,23 +1,33 @@
 package com.shinku.reader.presentation.more.stats.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.DailyQuest
@@ -28,14 +38,26 @@ import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
+import com.shinku.reader.presentation.more.components.ShieldBreakdownDialog
 
 @Composable
 fun DailySanctuaryQuestsCard(
     levelInfo: SanctuaryLevelInfo,
     modifier: Modifier = Modifier,
+    currentStreak: Int = 0,
+    onDailyCheckIn: (() -> Unit)? = null,
 ) {
     val completedCount = levelInfo.dailyQuests.count { it.isCompleted }
     val totalCount = levelInfo.dailyQuests.size
+    var showShieldDialog by remember { mutableStateOf(false) }
+
+    if (showShieldDialog) {
+        ShieldBreakdownDialog(
+            currentStreak = currentStreak,
+            levelInfo = levelInfo,
+            onDismiss = { showShieldDialog = false },
+        )
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -47,7 +69,11 @@ fun DailySanctuaryQuestsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 SanctuarySectionHeader(
                     title = stringResource(MR.strings.shinku_daily_quests_title),
                     overline = stringResource(
@@ -55,24 +81,64 @@ fun DailySanctuaryQuestsCard(
                         completedCount,
                         totalCount,
                     ),
+                    modifier = Modifier.weight(1f),
                 )
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clip(SanctuaryShapes.pill)
+                        .clickable { showShieldDialog = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = SanctuaryShapes.pill,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (levelInfo.streakShields == 1) {
+                                    stringResource(MR.strings.shinku_shield_single)
+                                } else {
+                                    stringResource(MR.strings.shinku_shields_count, levelInfo.streakShields)
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (completedCount == totalCount && totalCount > 0) {
                 Surface(
                     shape = SanctuaryShapes.pill,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Shield,
+                            imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = stringResource(MR.strings.shinku_shields_count, levelInfo.streakShields),
+                            text = stringResource(MR.strings.shinku_quests_done),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -82,14 +148,20 @@ fun DailySanctuaryQuestsCard(
             }
 
             levelInfo.dailyQuests.forEach { quest ->
-                QuestRow(quest = quest)
+                QuestRow(
+                    quest = quest,
+                    onDailyCheckIn = onDailyCheckIn,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QuestRow(quest: DailyQuest) {
+private fun QuestRow(
+    quest: DailyQuest,
+    onDailyCheckIn: (() -> Unit)? = null,
+) {
     Surface(
         shape = SanctuaryShapes.medium,
         color = if (quest.isCompleted) {
@@ -117,7 +189,7 @@ private fun QuestRow(quest: DailyQuest) {
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -127,6 +199,31 @@ private fun QuestRow(quest: DailyQuest) {
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (quest.grantsShield) {
+                        Surface(
+                            shape = SanctuaryShapes.pill,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                Text(
+                                    text = stringResource(MR.strings.shinku_quest_shield_reward),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = stringResource(MR.strings.shinku_xp_reward_format, quest.xpReward),
                         style = MaterialTheme.typography.labelSmall,
@@ -148,17 +245,36 @@ private fun QuestRow(quest: DailyQuest) {
                     progress = quest.progress,
                     height = 5.dp,
                 )
+                if (quest.id == "daily_checkin" && !quest.isCompleted && onDailyCheckIn != null) {
+                    val haptic = LocalHapticFeedback.current
+                    FilledTonalButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onDailyCheckIn()
+                        },
+                        shape = SanctuaryShapes.pill,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Text(
+                            text = stringResource(MR.strings.shinku_check_in),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun questTitle(quest: DailyQuest): String {
+internal fun questTitle(quest: DailyQuest): String {
     val resource = when (quest.id) {
         "daily_immerse" -> MR.strings.shinku_quest_daily_immerse_title
         "daily_momentum" -> MR.strings.shinku_quest_daily_momentum_title
         "daily_focus" -> MR.strings.shinku_quest_daily_focus_title
+        "daily_checkin" -> MR.strings.shinku_quest_daily_checkin_title
         else -> null
     }
     return if (resource != null) stringResource(resource) else quest.title
@@ -170,6 +286,7 @@ private fun questDescription(quest: DailyQuest): String {
         "daily_immerse" -> MR.strings.shinku_quest_daily_immerse_desc
         "daily_momentum" -> MR.strings.shinku_quest_daily_momentum_desc
         "daily_focus" -> MR.strings.shinku_quest_daily_focus_desc
+        "daily_checkin" -> MR.strings.shinku_quest_daily_checkin_desc
         else -> null
     }
     return if (resource != null) stringResource(resource) else quest.description

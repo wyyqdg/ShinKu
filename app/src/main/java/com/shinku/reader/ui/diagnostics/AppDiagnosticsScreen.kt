@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.components.AppBarActions
@@ -83,7 +84,7 @@ class AppDiagnosticsScreen : Screen() {
                 selectedSections = state.selectedExportSections,
                 onToggleSection = screenModel::toggleExportSection,
                 onCopy = { payload ->
-                    context.copyToClipboard("ShinKu Diagnostics", payload)
+                    context.copyToClipboard(context.stringResource(MR.strings.diagnostics_title), payload)
                     screenModel.dismissExportPreview()
                 },
                 onShare = { payload ->

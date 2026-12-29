@@ -6,21 +6,25 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.diagnostics.ExtensionLoadFailureReason
 import com.shinku.reader.domain.extension.interactor.TrustExtension
 import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.extension.model.Extension
 import com.shinku.reader.extension.model.LoadResult
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.lang.Hash
 import com.shinku.reader.util.storage.copyAndSetReadOnlyTo
 import com.shinku.reader.util.system.ChildFirstPathClassLoader
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import logcat.LogPriority
 import uy.kohesive.injekt.injectLazy
@@ -45,9 +49,6 @@ internal object ExtensionLoader {
 
     private val preferences: SourcePreferences by injectLazy()
     private val trustExtension: TrustExtension by injectLazy()
-    private val loadNsfwSource by lazy {
-        preferences.showNsfwSource().get()
-    }
 
     private const val EXTENSION_FEATURE = "tachiyomi.extension"
     private const val METADATA_SOURCE_CLASS = "tachiyomi.extension.class"
@@ -126,7 +127,11 @@ internal object ExtensionLoader {
      *
      * @param context The application context.
      */
-    fun loadExtensions(context: Context): List<LoadResult> {
+    fun loadExtensions(context: Context): List<LoadResult> = runBlocking(Dispatchers.IO) {
+        loadDiscoveredExtensions(context, discoverExtensions(context).values)
+    }
+
+    fun discoverExtensions(context: Context): Map<String, ExtensionInfo> {
         val pkgManager = context.packageManager
 
         val installedPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -135,63 +140,30 @@ internal object ExtensionLoader {
             pkgManager.getInstalledPackages(PACKAGE_FLAGS)
         }
 
-        val sharedExtPkgs = installedPkgs
+        val packages = installedPkgs
             .asSequence()
             .filter { isPackageAnExtension(it) }
-            .map { ExtensionInfo(packageInfo = it, isShared = true) }
+            .associateTo(mutableMapOf()) { it.packageName to ExtensionInfo(packageInfo = it, isShared = true) }
 
-        val privateExtPkgs = getPrivateExtensionDir(context)
-            .listFiles()
-            ?.asSequence()
-            ?.filter { it.isFile && it.extension == PRIVATE_EXTENSION_EXTENSION }
-            ?.mapNotNull {
-                // Just in case, since Android 14+ requires them to be read-only
-                if (it.canWrite()) {
-                    it.setReadOnly()
-                }
-
-                val path = it.absolutePath
-                pkgManager.getPackageArchiveInfo(path, PACKAGE_FLAGS)
-                    ?.apply { applicationInfo!!.fixBasePaths(path) }
-            }
-            ?.filter { isPackageAnExtension(it) }
-            ?.map { ExtensionInfo(packageInfo = it, isShared = false) }
-            ?: emptySequence()
-
-        val extPkgs = (sharedExtPkgs + privateExtPkgs)
-            // Remove duplicates. Shared takes priority than private by default
-            .distinctBy { it.packageInfo.packageName }
-            // Compare version number
-            .mapNotNull { sharedPkg ->
-                val privatePkg = privateExtPkgs
-                    .singleOrNull { it.packageInfo.packageName == sharedPkg.packageInfo.packageName }
-                selectExtensionPackage(sharedPkg, privatePkg)
-            }
-            .toList()
-
-        logcat(LogPriority.DEBUG) { "Found ${extPkgs.size} extension packages to load" }
-
-        if (extPkgs.isEmpty()) return emptyList()
-
-        // Load each extension concurrently and wait for completion
-        val results = runBlocking(Dispatchers.IO) {
-            val deferred = extPkgs.map {
-                async {
-                    runCatching { loadExtension(context, it) }
-                        .getOrElse { e ->
-                            LoadResult.Error(
-                                pkgName = it.packageInfo.packageName,
-                                reason = ExtensionLoadFailureReason.UNKNOWN,
-                                detail = e.message,
-                            )
-                        }
-                }
-            }
-            deferred.awaitAll()
+        for ((name, extension) in privateExtensions(context)) {
+            packages[name] = selectExtensionPackage(packages[name], extension) ?: extension
         }
+        return packages
+    }
 
-        logcat(LogPriority.DEBUG) { "Successfully loaded ${results.count { it is LoadResult.Success }} extensions" }
-        return results
+    suspend fun loadDiscoveredExtensions(context: Context, packages: Collection<ExtensionInfo>): List<LoadResult> = coroutineScope {
+        packages.map { info ->
+            async(Dispatchers.IO) {
+                try {
+                    loadExtension(context, info)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    if (failure is VirtualMachineError || failure is ThreadDeath) throw failure
+                    LoadResult.Error(pkgName = info.packageInfo.packageName, detail = failure.message)
+                }
+            }
+        }.awaitAll()
     }
 
     /**
@@ -205,7 +177,7 @@ internal object ExtensionLoader {
             return LoadResult.Error(
                 pkgName = pkgName,
                 reason = ExtensionLoadFailureReason.MISSING_PACKAGE,
-                detail = "Extension package is not installed or is missing extension metadata",
+                detail = context.stringResource(MR.strings.shinku_ext_package_missing),
             )
         }
         return loadExtension(context, extensionPackage)
@@ -215,25 +187,36 @@ internal object ExtensionLoader {
         return getExtensionInfoFromPkgName(context, pkgName)?.packageInfo
     }
 
-    private fun getExtensionInfoFromPkgName(context: Context, pkgName: String): ExtensionInfo? {
-        val privateExtensionFile = getPrivateExtensionDir(context).listFiles()
-            ?.filter { it.name == "$pkgName.$PRIVATE_EXTENSION_EXTENSION" || (it.name.startsWith("$pkgName-") && it.name.endsWith(".$PRIVATE_EXTENSION_EXTENSION")) }
-            ?.maxByOrNull { it.lastModified() }
-            ?: File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION")
-
-        val privatePkg = if (privateExtensionFile.isFile) {
-            context.packageManager.getPackageArchiveInfo(privateExtensionFile.absolutePath, PACKAGE_FLAGS)
-                ?.takeIf { isPackageAnExtension(it) }
-                ?.let {
-                    it.applicationInfo!!.fixBasePaths(privateExtensionFile.absolutePath)
-                    ExtensionInfo(
-                        packageInfo = it,
-                        isShared = false,
-                    )
-                }
-        } else {
-            null
+    private fun privateExtensions(context: Context, packageName: String? = null): Map<String, ExtensionInfo> {
+        val candidates = getPrivateExtensionDir(context).listFiles().orEmpty()
+        val packages = mutableMapOf<String, ExtensionInfo>()
+        for (file in candidates) {
+            if (!file.isFile || file.extension != PRIVATE_EXTENSION_EXTENSION) continue
+            if (packageName != null && file.nameWithoutExtension != packageName && !file.name.startsWith("$packageName-")) continue
+            val info = try {
+                if (file.canWrite()) file.setReadOnly()
+                context.packageManager.getPackageArchiveInfo(file.absolutePath, PACKAGE_FLAGS) ?: continue
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: RuntimeException) {
+                logcat(LogPriority.WARN, failure) { "Could not read one private extension archive" }
+                continue
+            }
+            if (packageName != null && info.packageName != packageName) continue
+            if (!isPackageAnExtension(info)) continue
+            val applicationInfo = info.applicationInfo ?: continue
+            applicationInfo.fixBasePaths(file.absolutePath)
+            val extension = ExtensionInfo(info, isShared = false)
+            val previous = packages[info.packageName]
+            if (previous == null || extension.stamp().isPreferredPrivateCopyTo(previous.stamp())) {
+                packages[info.packageName] = extension
+            }
         }
+        return packages
+    }
+
+    fun getExtensionInfoFromPkgName(context: Context, pkgName: String): ExtensionInfo? {
+        val privatePkg = privateExtensions(context, pkgName)[pkgName]
 
         val sharedPkg = try {
             context.packageManager.getPackageInfo(pkgName, PACKAGE_FLAGS)
@@ -280,7 +263,7 @@ internal object ExtensionLoader {
                 pkgName = pkgName,
                 name = extName,
                 reason = ExtensionLoadFailureReason.MISSING_VERSION,
-                detail = "Missing extension versionName",
+                detail = context.stringResource(MR.strings.shinku_ext_version_missing),
             )
         }
 
@@ -295,7 +278,12 @@ internal object ExtensionLoader {
                 pkgName = pkgName,
                 name = extName,
                 reason = ExtensionLoadFailureReason.INCOMPATIBLE_LIB,
-                detail = "Extension API version $libVersion is outside supported $LIB_VERSION_MIN–$LIB_VERSION_MAX",
+                detail = context.stringResource(
+                    MR.strings.shinku_ext_api_range,
+                    libVersion?.toString() ?: versionName,
+                    LIB_VERSION_MIN.toString(),
+                    LIB_VERSION_MAX.toString(),
+                ),
             )
         }
 
@@ -306,7 +294,7 @@ internal object ExtensionLoader {
                 pkgName = pkgName,
                 name = extName,
                 reason = ExtensionLoadFailureReason.UNSIGNED,
-                detail = "Extension APK has no signing certificate",
+                detail = context.stringResource(MR.strings.shinku_ext_unsigned_apk),
             )
         } else if (!trustExtension.isTrusted(pkgInfo, signatures)) {
             val extension = Extension.Untrusted(
@@ -321,14 +309,14 @@ internal object ExtensionLoader {
             return LoadResult.Untrusted(extension)
         }
 
-        val isNsfw = appInfo.metaData.getInt(METADATA_NSFW) == 1
-        if (!loadNsfwSource && isNsfw) {
+        val isNsfw = appInfo.metaData?.getInt(METADATA_NSFW) == 1
+        if (isNsfw && !preferences.showNsfwSource().get()) {
             logcat(LogPriority.WARN) { "NSFW extension $pkgName not allowed" }
             return LoadResult.Error(
                 pkgName = pkgName,
                 name = extName,
                 reason = ExtensionLoadFailureReason.NSFW_DISABLED,
-                detail = "18+ / NSFW sources are disabled in Browse settings",
+                detail = context.stringResource(MR.strings.shinku_ext_disabled_adult),
             )
         }
 
@@ -344,13 +332,13 @@ internal object ExtensionLoader {
             )
         }
 
-        val sourceClassMetadata = appInfo.metaData.getString(METADATA_SOURCE_CLASS)
+        val sourceClassMetadata = appInfo.metaData?.getString(METADATA_SOURCE_CLASS)
         if (sourceClassMetadata.isNullOrBlank()) {
             return LoadResult.Error(
                 pkgName = pkgName,
                 name = extName,
                 reason = ExtensionLoadFailureReason.INSTANTIATION_ERROR,
-                detail = "Missing $METADATA_SOURCE_CLASS manifest metadata",
+                detail = context.stringResource(MR.strings.shinku_ext_missing_metadata, METADATA_SOURCE_CLASS),
             )
         }
 
@@ -369,7 +357,9 @@ internal object ExtensionLoader {
                     when (val obj = Class.forName(it, false, classLoader).getDeclaredConstructor().newInstance()) {
                         is Source -> listOf(obj)
                         is SourceFactory -> obj.createSources()
-                        else -> throw Exception("Unknown source class type: ${obj.javaClass}")
+                        else -> throw IllegalArgumentException(
+                            context.stringResource(MR.strings.shinku_ext_invalid_source_type, obj.javaClass.name),
+                        )
                     }
                 } catch (e: Throwable) {
                     logcat(LogPriority.ERROR, e) { "Extension load error: $extName ($it)" }
@@ -377,7 +367,8 @@ internal object ExtensionLoader {
                         pkgName = pkgName,
                         name = extName,
                         reason = ExtensionLoadFailureReason.INSTANTIATION_ERROR,
-                        detail = "${e::class.simpleName}: ${e.message ?: "Failed to instantiate $it"}",
+                        detail = e.message?.takeIf { message -> message.isNotBlank() }
+                            ?: context.stringResource(MR.strings.shinku_ext_init_failed, it),
                     )
                 }
             }
@@ -400,7 +391,7 @@ internal object ExtensionLoader {
             lang = lang,
             isNsfw = isNsfw,
             sources = sources,
-            pkgFactory = appInfo.metaData.getString(METADATA_SOURCE_FACTORY),
+            pkgFactory = appInfo.metaData?.getString(METADATA_SOURCE_FACTORY),
             icon = appInfo.loadIcon(pkgManager),
             isShared = extensionInfo.isShared,
         )
@@ -435,9 +426,11 @@ internal object ExtensionLoader {
      * @param pkgInfo The package info of the application.
      */
     private fun isPackageAnExtension(pkgInfo: PackageInfo): Boolean {
+        val packageName = pkgInfo.packageName
+        if (packageName.isNullOrBlank()) return false
         return pkgInfo.reqFeatures.orEmpty().any { it.name == EXTENSION_FEATURE } ||
-            pkgInfo.packageName.startsWith("eu.kanade.tachiyomi.extension") ||
-            pkgInfo.packageName.startsWith("mihon.extension") ||
+            packageName.startsWith("eu.kanade.tachiyomi.extension") ||
+            packageName.startsWith("mihon.extension") ||
             pkgInfo.applicationInfo?.metaData?.containsKey(METADATA_SOURCE_CLASS) == true
     }
 
@@ -476,8 +469,23 @@ internal object ExtensionLoader {
         }
     }
 
-    private data class ExtensionInfo(
+    data class ExtensionInfo(
         val packageInfo: PackageInfo,
         val isShared: Boolean,
-    )
+    ) {
+        fun stamp(): PackageStamp {
+            val path = packageInfo.applicationInfo?.sourceDir.orEmpty()
+            return PackageStamp(
+                PackageInfoCompat.getLongVersionCode(packageInfo),
+                isShared,
+                if (isShared) packageInfo.lastUpdateTime else File(path).lastModified(),
+                path,
+            )
+        }
+    }
+
+    data class PackageStamp(val version: Long, val shared: Boolean, val updated: Long, val path: String) {
+        internal fun isPreferredPrivateCopyTo(other: PackageStamp): Boolean =
+            compareValuesBy(this, other, PackageStamp::version, PackageStamp::updated, PackageStamp::path) > 0
+    }
 }

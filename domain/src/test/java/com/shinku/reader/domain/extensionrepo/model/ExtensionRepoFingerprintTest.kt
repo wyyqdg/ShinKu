@@ -36,7 +36,7 @@ class ExtensionRepoFingerprintTest {
 
         UpdateExtensionRepo(repository, service).await(original)
 
-        coVerify(exactly = 1) { repository.upsertRepo(refreshed.copy(signingKeyFingerprint = original.signingKeyFingerprint)) }
+        coVerify(exactly = 1) { repository.updateDetailsIfCurrent(original, refreshed.copy(signingKeyFingerprint = original.signingKeyFingerprint)) }
     }
 
     @Test
@@ -48,6 +48,19 @@ class ExtensionRepoFingerprintTest {
 
         UpdateExtensionRepo(repository, service).await(original)
 
+        coVerify(exactly = 0) { repository.updateDetailsIfCurrent(any(), any()) }
         coVerify(exactly = 0) { repository.upsertRepo(any()) }
+    }
+
+    @Test
+    fun `index icon must match the pinned key and cannot replace other metadata`() = runTest {
+        val repository = mockk<ExtensionRepoRepository>(relaxed = true)
+        val updater = UpdateExtensionRepo(repository, mockk())
+        val original = ExtensionRepo("https://repo.example", "Original", null, "", "AB".repeat(32))
+        updater.refreshIcon(original, "cd".repeat(32), "wrong.png")
+        updater.refreshIcon(original.copy(signingKeyFingerprint = "NOFINGERPRINT-1"), "ab".repeat(32), "unknown.png")
+        updater.refreshIcon(original, "ab".repeat(32), " icon.png ")
+        coVerify(exactly = 1) { repository.updateDetailsIfCurrent(any(), any()) }
+        coVerify { repository.updateDetailsIfCurrent(original, original.copy(iconUrl = "icon.png")) }
     }
 }

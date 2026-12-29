@@ -124,6 +124,7 @@ class MainActivity : BaseActivity() {
     // To be checked by splash screen. If true then splash screen will be removed.
     var ready = false
     var migrationDone = false
+    private var hasResumed = false
 
     private var navigator: Navigator? = null
 
@@ -314,6 +315,14 @@ class MainActivity : BaseActivity() {
                 chapterCache.clear()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (hasResumed || (migrationDone && extensionManager.isInitialized.value)) {
+            extensionManager.onAppResumed()
+        }
+        hasResumed = true
     }
 
     override fun onProvideAssistContent(outContent: AssistContent) {

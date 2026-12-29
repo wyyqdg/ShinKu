@@ -4,20 +4,21 @@ import android.app.Application
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import dev.icerock.moko.resources.StringResource
+import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.domain.base.BasePreferences
 import com.shinku.reader.domain.extension.interactor.GetExtensionsByType
 import com.shinku.reader.domain.source.service.SourcePreferences
-import com.shinku.reader.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import com.shinku.reader.extension.ExtensionManager
 import com.shinku.reader.extension.model.Extension
 import com.shinku.reader.extension.model.InstallStep
-import eu.kanade.tachiyomi.source.online.HttpSource
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import com.shinku.reader.util.system.LocaleHelper
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -31,11 +32,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import kotlin.time.Duration.Companion.seconds
 
 class ExtensionsScreenModel(
     preferences: SourcePreferences = Injekt.get(),
@@ -46,6 +44,7 @@ class ExtensionsScreenModel(
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
     private var batchJob: Job? = null
+    private var refreshJob: Job? = null
 
     init {
         val context = Injekt.get<Application>()
@@ -60,6 +59,7 @@ class ExtensionsScreenModel(
                 query.split(",").any { _input ->
                     val input = _input.trim()
                     if (input.isEmpty()) return@any false
+                    if (extension.installPackageName.contains(input, ignoreCase = true)) return@any true
                     when (extension) {
                         is Extension.Available -> {
                             extension.sources.any {
@@ -97,12 +97,7 @@ class ExtensionsScreenModel(
 
                 val itemsGroups: ItemGroups = mutableMapOf()
 
-                val updates = _updates.filter(queryFilter(searchQuery)).map(extensionMapper(downloads))
-                if (updates.isNotEmpty()) {
-                    itemsGroups[ExtensionUiModel.Header.Resource(MR.strings.ext_updates_pending)] = updates
-                }
-
-                val installed = _installed.filter(queryFilter(searchQuery)).map(extensionMapper(downloads))
+                val installed = (_updates + _installed).filter(queryFilter(searchQuery)).map(extensionMapper(downloads))
                 val untrusted = _untrusted.filter(queryFilter(searchQuery)).map(extensionMapper(downloads))
                 if (installed.isNotEmpty() || untrusted.isNotEmpty()) {
                     itemsGroups[ExtensionUiModel.Header.Resource(MR.strings.ext_installed)] = installed + untrusted
@@ -110,11 +105,11 @@ class ExtensionsScreenModel(
 
                 val languagesWithExtensions = _available
                     .filter(queryFilter(searchQuery))
-                    .groupBy { it.lang }
-                    .toSortedMap(LocaleHelper.comparator)
-                    .map { (lang, exts) ->
-                        ExtensionUiModel.Header.Text(LocaleHelper.getSourceDisplayName(lang, context)) to
-                            exts.map(extensionMapper(downloads))
+                    .groupBy { LocaleHelper.getSourceDisplayName(it.lang, context) }
+                    .entries
+                    .sortedWith(compareBy({ it.value.first().lang != "all" }, { it.key }))
+                    .map { (name, exts) ->
+                        ExtensionUiModel.Header.Text(name) to exts.map(extensionMapper(downloads))
                     }
                 if (languagesWithExtensions.isNotEmpty()) {
                     itemsGroups.putAll(languagesWithExtensions)
@@ -132,7 +127,7 @@ class ExtensionsScreenModel(
                 }
         }
 
-        screenModelScope.launchIO { findAvailableExtensions() }
+        findAvailableExtensions()
 
         preferences.extensionUpdatesCount().changes()
             .onEach { mutableState.update { state -> state.copy(updates = it) } }
@@ -266,15 +261,15 @@ class ExtensionsScreenModel(
     }
 
     fun findAvailableExtensions() {
-        screenModelScope.launchIO {
+        if (refreshJob?.isActive == true) return
+        refreshJob = screenModelScope.launchIO {
             mutableState.update { it.copy(isRefreshing = true) }
-
-            extensionManager.findAvailableExtensions()
-
-            // Fake slower refresh so it doesn't seem like it's not doing anything
-            delay(1.seconds)
-
-            mutableState.update { it.copy(isRefreshing = false) }
+            try {
+                extensionManager.refreshInstalledExtensions()
+                extensionManager.findAvailableExtensions()
+            } finally {
+                mutableState.update { it.copy(isRefreshing = false) }
+            }
         }
     }
 

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
+import com.shinku.reader.domain.history.model.StreakStatus
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
@@ -41,6 +46,9 @@ import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.theme.sanctuaryShadow
 import com.shinku.reader.presentation.more.components.SanctuaryAvatarBox
+import com.shinku.reader.presentation.more.components.ShieldBreakdownDialog
+import com.shinku.reader.presentation.more.components.StreakStatusBanner
+import com.shinku.reader.presentation.more.components.XpBreakdownDialog
 import com.shinku.reader.presentation.more.stats.data.StatsData
 import java.text.NumberFormat
 import java.util.Locale
@@ -54,10 +62,29 @@ internal fun SanctuaryStatsHeroCard(
     streaks: StatsData.Streaks,
     levelInfo: SanctuaryLevelInfo,
     onEditIdentity: () -> Unit,
+    onDailyCheckIn: (() -> Unit)? = null,
 ) {
     val numFormat = remember { NumberFormat.getIntegerInstance(Locale.US) }
     val fallbackTitle = stringResource(MR.strings.shinku_sanctuary_chronicles)
     val headerTitle = nickname.ifBlank { fallbackTitle }
+    var showShieldDialog by remember { mutableStateOf(false) }
+    var showXpDialog by remember { mutableStateOf(false) }
+
+    if (showShieldDialog) {
+        ShieldBreakdownDialog(
+            currentStreak = streaks.currentStreak,
+            levelInfo = levelInfo,
+            onDismiss = { showShieldDialog = false },
+        )
+    }
+
+    if (showXpDialog) {
+        XpBreakdownDialog(
+            levelInfo = levelInfo,
+            activeTitle = activeTitle,
+            onDismiss = { showXpDialog = false },
+        )
+    }
 
     ElevatedCard(
         modifier = Modifier
@@ -128,46 +155,62 @@ internal fun SanctuaryStatsHeroCard(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    Surface(
-                        shape = SanctuaryShapes.pill,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                        ),
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clip(SanctuaryShapes.pill)
+                            .clickable { showShieldDialog = true },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Surface(
+                            shape = SanctuaryShapes.pill,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            ),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "${levelInfo.streakShields}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "${levelInfo.streakShields}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Clean Single-Line XP & Streak Row
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    androidx.compose.foundation.layout.FlowRow(
+                // Clean Single-Line XP & Streak Row (tap to inspect XP breakdown)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(SanctuaryShapes.medium)
+                        .clickable { showXpDialog = true }
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -178,16 +221,24 @@ internal fun SanctuaryStatsHeroCard(
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
-                                text = stringResource(
-                                    MR.strings.shinku_streak_level_format,
-                                    streaks.currentStreak,
-                                    levelInfo.level,
-                                ),
+                                text = if (streaks.longestStreak > streaks.currentStreak) {
+                                    stringResource(
+                                        MR.strings.shinku_streak_best_level_format,
+                                        streaks.currentStreak,
+                                        streaks.longestStreak,
+                                        levelInfo.level,
+                                    )
+                                } else {
+                                    stringResource(MR.strings.shinku_streak_level_format, streaks.currentStreak, levelInfo.level)
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(
                                 MR.strings.shinku_xp_progress,
@@ -197,12 +248,25 @@ internal fun SanctuaryStatsHeroCard(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 3,
+                            maxLines = 1,
                         )
                     }
                     SanctuaryProgressBar(
                         progress = levelInfo.levelProgress,
                         height = 6.dp,
+                    )
+                }
+
+                if (levelInfo.streakStatus == StreakStatus.AT_RISK ||
+                    levelInfo.streakStatus == StreakStatus.SHIELD_ACTIVE
+                ) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StreakStatusBanner(
+                        currentStreak = streaks.currentStreak,
+                        streakStatus = levelInfo.streakStatus,
+                        streakShields = levelInfo.streakShields,
+                        dailyCheckInDone = levelInfo.dailyCheckInDone,
+                        onDailyCheckIn = onDailyCheckIn,
                     )
                 }
 

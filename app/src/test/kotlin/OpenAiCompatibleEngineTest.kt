@@ -26,7 +26,9 @@ class OpenAiCompatibleEngineTest {
         assertEquals("deepseek-chat", OpenAiCompatibleEngine.resolveModel("auto", "deepseek"))
         assertEquals("llama-3.3-70b-versatile", OpenAiCompatibleEngine.resolveModel("auto", "groq"))
         assertEquals("gpt-4o-mini", OpenAiCompatibleEngine.resolveModel("auto", "openai"))
-        assertEquals("gpt-4o-mini", OpenAiCompatibleEngine.resolveModel("auto", "custom"))
+        assertEquals("auto", OpenAiCompatibleEngine.resolveModel("auto", "custom"))
+        assertEquals("auto", OpenAiCompatibleEngine.resolveModel(" auto ", "custom:demo"))
+        assertEquals("gpt-4o-mini", OpenAiCompatibleEngine.resolveModel("", "custom"))
 
         // Explicit model preserved
         assertEquals("anthropic/claude-3.5-sonnet", OpenAiCompatibleEngine.resolveModel("anthropic/claude-3.5-sonnet", "openrouter"))
@@ -36,6 +38,14 @@ class OpenAiCompatibleEngineTest {
 
     @Test
     fun verifyEndpointNormalization() {
+        assertEquals(
+            "https://example.test/proxy%20one/v1/models?api-version=2025-01",
+            OpenAiCompatibleEngine.modelsEndpoint("https://example.test/proxy%20one/v1/chat/completions/?api-version=2025-01#info"),
+        )
+        assertEquals(
+            "http://localhost:11434/v1/chat/completions?tenant=demo",
+            OpenAiCompatibleEngine.chatEndpoint("http://localhost:11434/v1/models?tenant=demo"),
+        )
         assertEquals(
             "https://api.example.com/v1/models",
             OpenAiCompatibleEngine.modelsEndpoint("https://api.example.com/v1/"),
@@ -56,6 +66,8 @@ class OpenAiCompatibleEngineTest {
 
     @Test
     fun parseOpenAiCompatibleModelLists() {
+        val listPayload = """[null,true,12,"auto",{"id":null,"name":"sample"},{"model":"local"},{"id":"auto"}]"""
+        assertEquals(listOf("auto", "local", "sample"), OpenAiCompatibleEngine.parseModelIds(listPayload))
         val dataPayload = """{"data":[{"id":"gpt-4o"},{"id":"claude-3"},{"id":"gpt-4o"}]}"""
         assertEquals(listOf("claude-3", "gpt-4o"), OpenAiCompatibleEngine.parseModelIds(dataPayload))
 
@@ -110,7 +122,7 @@ class OpenAiCompatibleEngineTest {
         val profile = CustomAiProvider(
             id = "auto-provider",
             name = "Auto Provider",
-            baseUrl = "https://api.example.com/v1",
+            baseUrl = "https://api.example.com/v1/?route=local/#fragment",
             apiKey = "key",
             model = "auto",
         )
@@ -122,6 +134,8 @@ class OpenAiCompatibleEngineTest {
         val config = engine.resolveConfig()
 
         assertEquals("auto", config.model)
+        assertEquals("https://api.example.com/v1?route=local/", config.baseUrl)
+        assertEquals("https://api.example.com/v1/models?route=local/", OpenAiCompatibleEngine.modelsEndpoint(config.baseUrl))
     }
 
     @Test

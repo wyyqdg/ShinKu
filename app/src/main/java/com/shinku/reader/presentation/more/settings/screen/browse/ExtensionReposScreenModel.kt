@@ -3,6 +3,7 @@ package com.shinku.reader.presentation.more.settings.screen.browse
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.data.diagnostics.DiagnosticsStore
 import com.shinku.reader.domain.diagnostics.DiagnosticCheckStatus
@@ -12,8 +13,11 @@ import com.shinku.reader.domain.extensionrepo.interactor.GetExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.ReplaceExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.UpdateExtensionRepo
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.ExtensionRepoAddress
 import com.shinku.reader.domain.source.model.SourceHealthCategory
 import com.shinku.reader.extension.ExtensionManager
+import com.shinku.reader.extension.api.forgetExtensionIndex
+import com.shinku.reader.extension.api.rememberExtensionIndex
 import com.shinku.reader.i18n.MR
 import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.ImmutableMap
@@ -37,6 +41,7 @@ class ExtensionReposScreenModel(
     private val updateExtensionRepo: UpdateExtensionRepo = Injekt.get(),
     private val extensionManager: ExtensionManager = Injekt.get(),
     private val diagnosticsStore: DiagnosticsStore = Injekt.get(),
+    private val preferenceStore: PreferenceStore = Injekt.get(),
 ) : StateScreenModel<RepoScreenState>(RepoScreenState.Loading) {
 
     private val _events: Channel<RepoEvent> = Channel(Int.MAX_VALUE)
@@ -68,28 +73,39 @@ class ExtensionReposScreenModel(
      */
     fun createRepo(baseUrl: String) {
         screenModelScope.launchIO {
-            when (val result = createExtensionRepo.await(baseUrl)) {
-                CreateExtensionRepo.Result.Success -> extensionManager.findAvailableExtensions()
+            val address = ExtensionRepoAddress.parse(baseUrl)
+            if (address == null) {
+                _events.send(RepoEvent.InvalidUrl)
+                return@launchIO
+            }
+            when (val result = createExtensionRepo.await(address)) {
+                CreateExtensionRepo.Result.Success -> {
+                    preferenceStore.rememberExtensionIndex(address.baseUrl, address.indexFile)
+                    refreshExtensionList()
+                }
                 CreateExtensionRepo.Result.InvalidUrl -> _events.send(RepoEvent.InvalidUrl)
                 CreateExtensionRepo.Result.RepoFetchFailed -> _events.send(RepoEvent.RepoFetchFailed)
                 CreateExtensionRepo.Result.RepoAlreadyExists -> _events.send(RepoEvent.RepoAlreadyExists)
                 is CreateExtensionRepo.Result.DuplicateFingerprint -> {
-                    showDialog(RepoDialog.Conflict(result.oldRepo, result.newRepo))
+                    showDialog(RepoDialog.Conflict(result.oldRepo, result.newRepo, address.indexFile))
                 }
-                else -> {}
+                CreateExtensionRepo.Result.Error -> _events.send(RepoEvent.SaveFailed)
             }
         }
     }
 
-    /**
-     * Inserts a repo to the database, replace a matching repo with the same signing key fingerprint if found.
-     *
-     * @param newRepo The repo to insert
-     */
-    fun replaceRepo(newRepo: ExtensionRepo) {
+    fun replaceRepo(conflict: RepoDialog.Conflict) {
         screenModelScope.launchIO {
-            replaceExtensionRepo.await(newRepo)
+            replaceExtensionRepo.await(conflict.newRepo)
+            preferenceStore.forgetExtensionIndex(conflict.oldRepo.baseUrl)
+            preferenceStore.rememberExtensionIndex(conflict.newRepo.baseUrl, conflict.indexFile)
+            refreshExtensionList()
         }
+    }
+
+    private suspend fun refreshExtensionList() {
+        extensionManager.reloadNewlyTrustedExtensions()
+        extensionManager.findAvailableExtensions()
     }
 
     /**
@@ -101,8 +117,7 @@ class ExtensionReposScreenModel(
         if (status is RepoScreenState.Success) {
             screenModelScope.launchIO {
                 updateExtensionRepo.awaitAll()
-                extensionManager.reloadNewlyTrustedExtensions()
-                extensionManager.findAvailableExtensions()
+                refreshExtensionList()
             }
         }
     }
@@ -113,6 +128,7 @@ class ExtensionReposScreenModel(
     fun deleteRepo(baseUrl: String) {
         screenModelScope.launchIO {
             deleteExtensionRepo.await(baseUrl)
+            preferenceStore.forgetExtensionIndex(baseUrl)
             extensionManager.findAvailableExtensions()
         }
     }
@@ -141,12 +157,13 @@ sealed class RepoEvent {
     data object InvalidUrl : LocalizedMessage(MR.strings.invalid_repo_name)
     data object RepoFetchFailed : LocalizedMessage(MR.strings.error_repo_fetch_failed)
     data object RepoAlreadyExists : LocalizedMessage(MR.strings.error_repo_exists)
+    data object SaveFailed : LocalizedMessage(MR.strings.shinku_repo_save_failed)
 }
 
 sealed class RepoDialog {
     data object Create : RepoDialog()
     data class Delete(val repo: String) : RepoDialog()
-    data class Conflict(val oldRepo: ExtensionRepo, val newRepo: ExtensionRepo) : RepoDialog()
+    data class Conflict(val oldRepo: ExtensionRepo, val newRepo: ExtensionRepo, val indexFile: String?) : RepoDialog()
     data class Confirm(val url: String) : RepoDialog()
 }
 

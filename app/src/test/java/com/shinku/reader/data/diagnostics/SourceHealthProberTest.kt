@@ -274,6 +274,8 @@ class SourceHealthProberTest {
                         "/valid/index.pb" -> "404 Not Found" to "missing"
                         "/valid/index.min.json" -> "200 OK" to """[{"name":"ShinKu: Demo","pkg":"eu.kanade.tachiyomi.extension.en.demo","apk":"demo.apk","lang":"en","code":1,"version":"1.5.1"}]"""
                         "/badjson/index.pb" -> "404 Not Found" to "missing"
+                        "/fallback/index.min.json" -> "200 OK" to "[]"
+                        "/fallback/index.json" -> "200 OK" to """[{"name":"Demo","pkg":"demo","apk":"demo.apk","lang":"en","code":1,"version":"1.6.1"}]"""
                         "/badjson/index.min.json" -> "200 OK" to """{"not":"an array"""
                         "/down/index.pb" -> "500 Internal Server Error" to "err"
                         "/down/index.min.json" -> "500 Internal Server Error" to "err"
@@ -298,6 +300,10 @@ class SourceHealthProberTest {
             assertEquals(SourceHealthCategory.HEALTHY, validCheck.category)
             assertEquals("127.0.0.1:${server.localPort}", validCheck.repoHost)
             assertFalse(validCheck.repoHost.contains("/valid"))
+
+            val fallbackRepo = validRepo.copy(baseUrl = "$base/fallback")
+            val fallbackCheck = SourceHealthProber.probeExtensionRepo(client, fallbackRepo, protoBuf, json, isNetworkAvailable = { true })
+            assertEquals(SourceHealthCategory.HEALTHY, fallbackCheck.category)
 
             val badIndexRepo = ExtensionRepo("$base/badjson", "Broken Index", null, "https://example.org", "abc")
             val badIndexCheck = SourceHealthProber.probeExtensionRepo(client, badIndexRepo, protoBuf, json, isNetworkAvailable = { true }, correlationId = "diag-r2")

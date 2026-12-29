@@ -144,6 +144,8 @@ fun Context.workerStateLabel(stateName: String): String =
         "ENQUEUED" -> stringResource(MR.strings.shinku_diag_worker_state_enqueued)
         "BLOCKED" -> stringResource(MR.strings.shinku_diag_worker_state_blocked)
         "FAILED" -> stringResource(MR.strings.shinku_diag_worker_state_failed)
+        "SUCCEEDED" -> stringResource(MR.strings.shinku_diag_worker_state_succeeded)
+        "CANCELLED" -> stringResource(MR.strings.shinku_phase_cancelled)
         else -> stateName
     }
 

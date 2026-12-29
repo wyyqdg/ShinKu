@@ -63,7 +63,7 @@ fun TranslationOptionsDialog(
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
     onRetranslateCurrentPage: () -> Unit = {},
-    onContextAwareRetranslate: (() -> Unit)? = null,
+    contextAware: Boolean = false,
     onInspectBubbles: () -> Unit = {},
     onTranslateEntireChapter: () -> Unit,
     onChangeLanguages: () -> Unit,
@@ -71,6 +71,7 @@ fun TranslationOptionsDialog(
     onOpenGlossary: (() -> Unit)? = null,
     onShowOlderTranslations: (() -> Unit)? = null,
     preTranslateEngineLabel: String = "",
+    pageStatus: String = "",
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -114,7 +115,7 @@ fun TranslationOptionsDialog(
                 onToggleOverlay = onToggleOverlay,
                 onTranslateCurrentPage = onTranslateCurrentPage,
                 onRetranslateCurrentPage = onRetranslateCurrentPage,
-                onContextAwareRetranslate = onContextAwareRetranslate,
+                contextAware = contextAware,
                 onInspectBubbles = onInspectBubbles,
                 onTranslateEntireChapter = onTranslateEntireChapter,
                 onChangeLanguages = onChangeLanguages,
@@ -122,6 +123,7 @@ fun TranslationOptionsDialog(
                 onOpenGlossary = onOpenGlossary,
                 onShowOlderTranslations = onShowOlderTranslations,
                 preTranslateEngineLabel = preTranslateEngineLabel,
+                pageStatus = pageStatus,
             )
         },
         confirmButton = {
@@ -144,7 +146,7 @@ fun TranslationOptionsContent(
     onToggleOverlay: () -> Unit = {},
     onTranslateCurrentPage: () -> Unit,
     onRetranslateCurrentPage: () -> Unit = {},
-    onContextAwareRetranslate: (() -> Unit)? = null,
+    contextAware: Boolean = false,
     onInspectBubbles: () -> Unit = {},
     onTranslateEntireChapter: () -> Unit,
     onChangeLanguages: () -> Unit,
@@ -152,10 +154,10 @@ fun TranslationOptionsContent(
     onOpenGlossary: (() -> Unit)? = null,
     onShowOlderTranslations: (() -> Unit)? = null,
     preTranslateEngineLabel: String = "",
+    pageStatus: String = "",
 ) {
     val languageLabel = localizedLanguageLabel(targetLanguage)
     var confirmClear by remember { mutableStateOf(false) }
-    val contextAwareAction = onContextAwareRetranslate
     val preTranslateSubtitle = if (preTranslateEngineLabel.isNotBlank()) {
         stringResource(
             MR.strings.shinku_pre_translate_chapter_subtitle_pages_engine,
@@ -169,7 +171,7 @@ fun TranslationOptionsContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 420.dp)
+            .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp)
             .verticalScroll(rememberScrollState())
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -186,13 +188,27 @@ fun TranslationOptionsContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    stringResource(MR.strings.reader_show_translation_overlays),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(MR.strings.reader_show_translation_overlays), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(
+                            if (hasCachedTranslations) MR.strings.reader_saved_translation_summary else MR.strings.pref_live_translation_summary,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Switch(checked = isOverlayVisible, onCheckedChange = null)
             }
+        }
+
+        if (pageStatus.isNotBlank()) {
+            Text(
+                text = pageStatus,
+                modifier = Modifier.padding(horizontal = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
 
         if (currentPageBlockCount > 0) {
@@ -209,36 +225,41 @@ fun TranslationOptionsContent(
 
             OptionRow(
                 icon = Icons.Outlined.Refresh,
-                title = stringResource(if (currentPageComplete) MR.strings.reader_inspect_retry else MR.strings.shinku_translate_missing),
-                subtitle = stringResource(if (currentPageComplete) MR.strings.shinku_retranslate_page_subtitle else MR.strings.shinku_translate_missing_summary),
+                title = stringResource(MR.strings.shinku_translate_missing),
+                subtitle = stringResource(MR.strings.shinku_translate_missing_summary),
                 iconTint = MaterialTheme.colorScheme.tertiary,
-                onClick = {
-                    onDismissRequest()
-                    if (currentPageComplete) onRetranslateCurrentPage() else onTranslateCurrentPage()
-                },
-            )
-        } else {
-            OptionRow(
-                icon = Icons.Outlined.Translate,
-                title = stringResource(MR.strings.shinku_translate_current_page),
-                subtitle = stringResource(MR.strings.shinku_translate_current_page_subtitle),
-                iconTint = MaterialTheme.colorScheme.primary,
                 onClick = {
                     onDismissRequest()
                     onTranslateCurrentPage()
                 },
             )
-        }
-
-        if (contextAwareAction != null) {
+            if (currentPageComplete) {
+                OptionRow(
+                    icon = if (contextAware) Icons.Outlined.AutoAwesome else Icons.Outlined.Refresh,
+                    title = stringResource(
+                        if (contextAware) MR.strings.shinku_context_retranslate_title else MR.strings.reader_inspect_retry,
+                    ),
+                    subtitle = stringResource(
+                        if (contextAware) MR.strings.shinku_context_retranslate_subtitle else MR.strings.shinku_retranslate_page_subtitle,
+                    ),
+                    iconTint = MaterialTheme.colorScheme.tertiary,
+                    onClick = {
+                        onDismissRequest()
+                        onRetranslateCurrentPage()
+                    },
+                )
+            }
+        } else {
             OptionRow(
-                icon = Icons.Outlined.AutoAwesome,
-                title = stringResource(MR.strings.shinku_context_retranslate_title),
-                subtitle = stringResource(MR.strings.shinku_context_retranslate_subtitle),
+                icon = Icons.Outlined.Translate,
+                title = stringResource(
+                    if (contextAware) MR.strings.shinku_context_translation_title else MR.strings.shinku_translate_current_page,
+                ),
+                subtitle = stringResource(MR.strings.shinku_translate_current_page_subtitle),
                 iconTint = MaterialTheme.colorScheme.primary,
                 onClick = {
                     onDismissRequest()
-                    contextAwareAction()
+                    onTranslateCurrentPage()
                 },
             )
         }

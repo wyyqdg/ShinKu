@@ -175,14 +175,14 @@ internal fun ColumnScope.GeneralPage(screenModel: ReaderSettingsScreenModel) {
         SettingsChipRow(SYMR.strings.pref_atmospheric_audio_vibe) {
             val vibes = listOf(
                 "auto" to stringResource(SYMR.strings.pref_atmospheric_audio_vibe_auto),
-                "action" to "Action",
-                "historical" to "Martial Arts",
-                "horror" to "Horror",
-                "mystery" to "Mystery",
-                "cyberpunk" to "Cyberpunk",
-                "cafe" to "Cafe",
-                "rain" to "Rain",
-                "forest" to "Forest",
+                "action" to stringResource(MR.strings.shinku_reader_vibe_action),
+                "historical" to stringResource(MR.strings.shinku_reader_vibe_historical),
+                "horror" to stringResource(MR.strings.shinku_reader_vibe_horror),
+                "mystery" to stringResource(MR.strings.shinku_reader_vibe_mystery),
+                "cyberpunk" to stringResource(MR.strings.shinku_reader_vibe_cyberpunk),
+                "cafe" to stringResource(MR.strings.shinku_reader_vibe_cafe),
+                "rain" to stringResource(MR.strings.shinku_reader_vibe_rain),
+                "forest" to stringResource(MR.strings.shinku_reader_vibe_forest),
             )
             vibes.map { (key, label) ->
                 FilterChip(

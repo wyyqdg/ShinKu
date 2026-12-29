@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.ExtensionRepoAddress
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
@@ -50,16 +51,18 @@ fun ExtensionRepoCreateDialog(
     var name by remember { mutableStateOf("") }
 
     val focusRequester = remember { FocusRequester() }
-    val nameAlreadyExists = remember(name) { repoUrls.contains(name) }
+    val address = remember(name) { ExtensionRepoAddress.parse(name) }
+    val nameAlreadyExists = address?.baseUrl?.let(repoUrls::contains) == true
+    val invalidAddress = name.isNotBlank() && address == null
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             Button(
-                enabled = name.isNotEmpty() && !nameAlreadyExists,
+                enabled = address != null && !nameAlreadyExists,
                 shape = SanctuaryShapes.medium,
                 onClick = {
-                    onCreate(name)
+                    onCreate(name.trim())
                     onDismissRequest()
                 },
             ) {
@@ -97,14 +100,14 @@ fun ExtensionRepoCreateDialog(
                         Text(text = stringResource(MR.strings.label_add_repo_input))
                     },
                     supportingText = {
-                        val msgRes = if (name.isNotEmpty() && nameAlreadyExists) {
-                            MR.strings.error_repo_exists
-                        } else {
-                            MR.strings.information_required_plain
+                        val msgRes = when {
+                            nameAlreadyExists -> MR.strings.error_repo_exists
+                            invalidAddress -> MR.strings.invalid_repo_name
+                            else -> MR.strings.information_required_plain
                         }
                         Text(text = stringResource(msgRes))
                     },
-                    isError = name.isNotEmpty() && nameAlreadyExists,
+                    isError = nameAlreadyExists || invalidAddress,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     singleLine = true,
                 )

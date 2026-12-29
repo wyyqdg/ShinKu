@@ -57,6 +57,33 @@ class TranslationProjectionTest {
     }
 
     @Test
+    fun `nested and touching masks retain separate drawable rectangles`() {
+        val boxes = listOf(OverlayBox.FULL, OverlayBox(0.01f, 0.65f, 0.12f, 0.79f), OverlayBox(0.02f, 0.7f, 0.1f, 0.75f))
+        val masks = fitTranslationMasks(boxes, boxes)
+        masks.forEachIndexed { index, mask ->
+            assertTrue(boxes[index].contains(mask))
+            masks.drop(index + 1).forEach { assertNull(mask.intersect(it)) }
+        }
+    }
+
+    @Test
+    fun oversizedLegacyBackgroundsCannotHideArtworkOrClipAnAdjacentLine() {
+        val words = listOf(OverlayBox(0.04f, 0.2f, 0.5f, 0.35f), OverlayBox(0.501f, 0.21f, 0.55f, 0.34f))
+        val fitted = fitTranslationMasks(words, listOf(OverlayBox.FULL, OverlayBox.FULL))
+        assertNull(fitted.first().intersect(fitted.last()))
+        for ((index, mask) in fitted.withIndex()) {
+            assertTrue(mask.contains(words[index]))
+            assertTrue(mask.width <= words[index].width * 1.37f)
+            assertTrue(mask.height <= words[index].height * 1.31f)
+        }
+        val caption = OverlayBox(0.29f, 0.57f, 0.68f, 0.60f)
+        val single = fitTranslationMasks(listOf(caption), listOf(OverlayBox.FULL)).single()
+        assertTrue(single.contains(caption))
+        assertTrue(single.top > 0.56f && single.bottom < 0.61f)
+        assertEquals(caption, fitTranslationMasks(listOf(caption), listOf(caption)).single())
+    }
+
+    @Test
     fun `inflated bubble masks never suppress a neighbouring short reply`() {
         val words = listOf(OverlayBox(0.1f, 0.2f, 0.4f, 0.5f), OverlayBox(0.7f, 0.3f, 0.8f, 0.4f))
         val masks = fitTranslationMasks(words, listOf(OverlayBox.FULL, OverlayBox.FULL))

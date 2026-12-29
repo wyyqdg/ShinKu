@@ -4,10 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.presentation.core.screens.LoadingScreen
 import com.shinku.reader.presentation.more.settings.screen.browse.components.ExtensionRepoConfirmDialog
 import com.shinku.reader.presentation.more.settings.screen.browse.components.ExtensionRepoConflictDialog
 import com.shinku.reader.presentation.more.settings.screen.browse.components.ExtensionRepoCreateDialog
@@ -18,7 +22,6 @@ import com.shinku.reader.util.system.openInBrowser
 import com.shinku.reader.util.system.toast
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.collectLatest
-import com.shinku.reader.presentation.core.screens.LoadingScreen
 
 class ExtensionReposScreen(
     private val url: String? = null,
@@ -32,16 +35,18 @@ class ExtensionReposScreen(
         val screenModel = rememberScreenModel { ExtensionReposScreenModel() }
         val state by screenModel.state.collectAsState()
 
-        LaunchedEffect(url) {
-            url?.let { screenModel.showDialog(RepoDialog.Confirm(it)) }
-        }
-
         if (state is RepoScreenState.Loading) {
             LoadingScreen()
             return
         }
 
         val successState = state as RepoScreenState.Success
+        var confirmationHandled by rememberSaveable(url) { mutableStateOf(false) }
+        LaunchedEffect(url) {
+            if (url != null && !confirmationHandled && successState.dialog == null) {
+                screenModel.showDialog(RepoDialog.Confirm(url))
+            }
+        }
 
         ExtensionReposScreen(
             state = successState,
@@ -71,14 +76,17 @@ class ExtensionReposScreen(
             is RepoDialog.Conflict -> {
                 ExtensionRepoConflictDialog(
                     onDismissRequest = screenModel::dismissDialog,
-                    onMigrate = { screenModel.replaceRepo(dialog.newRepo) },
+                    onMigrate = { screenModel.replaceRepo(dialog) },
                     oldRepo = dialog.oldRepo,
                     newRepo = dialog.newRepo,
                 )
             }
             is RepoDialog.Confirm -> {
                 ExtensionRepoConfirmDialog(
-                    onDismissRequest = screenModel::dismissDialog,
+                    onDismissRequest = {
+                        confirmationHandled = true
+                        screenModel.dismissDialog()
+                    },
                     onCreate = { screenModel.createRepo(dialog.url) },
                     repo = dialog.url,
                 )

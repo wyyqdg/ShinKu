@@ -7,155 +7,32 @@ import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.shinku.reader.BuildConfig
-import com.shinku.reader.domain.diagnostics.ExtensionLoadFailureReason
-import com.shinku.reader.extension.model.Extension
-import com.shinku.reader.extension.model.LoadResult
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import logcat.LogPriority
-import com.shinku.reader.core.common.util.system.logcat
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 
-/**
- * Broadcast receiver that listens for the system's packages installed, updated or removed, and only
- * notifies the given [listener] when the package is an extension.
- *
- * @param listener The listener that should be notified of extension installation events.
- */
-internal class ExtensionInstallReceiver(private val listener: Listener) : BroadcastReceiver() {
-
-    val scope = CoroutineScope(SupervisorJob())
+internal class ExtensionInstallReceiver(private val onPackageChanged: (String) -> Unit) : BroadcastReceiver() {
 
     fun register(context: Context) {
-        ContextCompat.registerReceiver(context, this, internalFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        ContextCompat.registerReceiver(context, this, externalFilter, ContextCompat.RECEIVER_EXPORTED)
+        val internal = IntentFilter().apply {
+            addAction(ACTION_EXTENSION_ADDED)
+            addAction(ACTION_EXTENSION_REPLACED)
+            addAction(ACTION_EXTENSION_REMOVED)
+            addDataScheme("package")
+        }
+        val external = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(context, this, internal, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, this, external, ContextCompat.RECEIVER_EXPORTED)
     }
 
-    private val internalFilter = IntentFilter().apply {
-        addAction(ACTION_EXTENSION_ADDED)
-        addAction(ACTION_EXTENSION_REPLACED)
-        addAction(ACTION_EXTENSION_REMOVED)
-        addDataScheme("package")
-    }
-
-    private val externalFilter = IntentFilter().apply {
-        addAction(Intent.ACTION_PACKAGE_ADDED)
-        addAction(Intent.ACTION_PACKAGE_REPLACED)
-        addAction(Intent.ACTION_PACKAGE_REMOVED)
-        addDataScheme("package")
-    }
-
-    /**
-     * Called when one of the events of the [filter] is received. When the package is an extension,
-     * it's loaded in background and it notifies the [listener] when finished.
-     */
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
-
-        when (intent.action) {
-            Intent.ACTION_PACKAGE_ADDED, ACTION_EXTENSION_ADDED -> {
-                if (isReplacing(intent)) return
-
-                scope.launch {
-                    when (val result = getExtensionFromIntent(context, intent)) {
-                        is LoadResult.Success -> listener.onExtensionInstalled(result.extension)
-                        is LoadResult.Untrusted -> listener.onExtensionUntrusted(result.extension)
-                        else -> {}
-                    }
-                }
-            }
-            Intent.ACTION_PACKAGE_REPLACED, ACTION_EXTENSION_REPLACED -> {
-                scope.launch {
-                    val pkgName = getPackageNameFromIntent(intent) ?: return@launch
-                    // Delay to ensure PackageManager starts processing the updated PackageInfo
-                    kotlinx.coroutines.delay(2000)
-
-                    val expectedVersionCode = try {
-                        Injekt.get<com.shinku.reader.extension.ExtensionManager>()
-                            .getAvailableExtension(pkgName)?.versionCode
-                    } catch (e: Exception) {
-                        null
-                    }
-
-
-                    var result = ExtensionLoader.loadExtensionFromPkgName(context, pkgName)
-                    if (expectedVersionCode != null) {
-                        val expected = expectedVersionCode
-                        var attempts = 0
-                        while (attempts < 5) {
-                            val currentVersionCode = when (result) {
-                                is LoadResult.Success -> result.extension.versionCode
-                                is LoadResult.Untrusted -> result.extension.versionCode
-                                else -> 0L
-                            }
-                            if (currentVersionCode >= expected) {
-                                break
-                            }
-                            attempts++
-                            kotlinx.coroutines.delay(1000)
-                            result = ExtensionLoader.loadExtensionFromPkgName(context, pkgName)
-                        }
-                    }
-
-                    when (result) {
-                        is LoadResult.Success -> listener.onExtensionUpdated(result.extension)
-                        is LoadResult.Untrusted -> listener.onExtensionUntrusted(result.extension)
-                        else -> {}
-                    }
-                }
-            }
-            Intent.ACTION_PACKAGE_REMOVED, ACTION_EXTENSION_REMOVED -> {
-                if (isReplacing(intent)) return
-
-                val pkgName = getPackageNameFromIntent(intent)
-                if (pkgName != null) {
-                    listener.onPackageUninstalled(pkgName)
-                }
-            }
-        }
-    }
-
-    /**
-     * Returns true if this package is performing an update.
-     *
-     * @param intent The intent that triggered the event.
-     */
-    private fun isReplacing(intent: Intent): Boolean {
-        return intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
-    }
-
-    /**
-     * Returns the extension triggered by the given intent.
-     *
-     * @param context The application context.
-     * @param intent The intent containing the package name of the extension.
-     */
-    private suspend fun getExtensionFromIntent(context: Context, intent: Intent?): LoadResult {
-        val pkgName = getPackageNameFromIntent(intent)
-        if (pkgName == null) {
-            logcat(LogPriority.WARN) { "Package name not found" }
-            return LoadResult.Error(reason = ExtensionLoadFailureReason.MISSING_PACKAGE)
-        }
-        return ExtensionLoader.loadExtensionFromPkgName(context, pkgName)
-    }
-
-    /**
-     * Returns the package name of the installed, updated or removed application.
-     */
-    private fun getPackageNameFromIntent(intent: Intent?): String? {
-        return intent?.data?.encodedSchemeSpecificPart ?: return null
-    }
-
-    /**
-     * Listener that receives extension installation events.
-     */
-    interface Listener {
-        fun onExtensionInstalled(extension: Extension.Installed)
-        fun onExtensionUpdated(extension: Extension.Installed)
-        fun onExtensionUntrusted(extension: Extension.Untrusted)
-        fun onPackageUninstalled(pkgName: String)
+        val packageName = intent.data?.schemeSpecificPart?.takeIf { it.isNotBlank() } ?: return
+        if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+        onPackageChanged(packageName)
     }
 
     companion object {

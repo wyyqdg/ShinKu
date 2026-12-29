@@ -4,10 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import cafe.adriel.voyager.core.model.StateScreenModel
-import com.shinku.reader.presentation.util.ioCoroutineScope
-import eu.kanade.tachiyomi.source.CatalogueSource
+import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.NetworkToLocalManga
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.model.toDomainManga
+import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.exh.recs.sources.RecommendationPagingSource
 import com.shinku.reader.exh.recs.sources.StaticResultPagingSource
+import com.shinku.reader.presentation.util.ioCoroutineScope
+import eu.kanade.tachiyomi.source.CatalogueSource
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
@@ -22,11 +27,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.shinku.reader.domain.manga.model.toDomainManga
-import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.domain.manga.interactor.NetworkToLocalManga
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -51,12 +51,12 @@ open class RecommendsScreenModel(
         ioCoroutineScope.launch {
             val recommendationSources = when (args) {
                 is RecommendsScreen.Args.SingleSourceManga -> {
-                    val manga = getManga.await(args.mangaId)!!
+                    val manga = getManga.await(args.mangaId) ?: return@launch
                     mutableState.update { it.copy(title = manga.title) }
 
                     RecommendationPagingSource.createSources(
                         manga,
-                        sourceManager.getOrStub(args.sourceId) as CatalogueSource,
+                        sourceManager.getOrStub(args.sourceId) as? CatalogueSource,
                     )
                 }
                 is RecommendsScreen.Args.MergedSourceMangas -> {

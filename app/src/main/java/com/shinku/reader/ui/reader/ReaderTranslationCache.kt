@@ -4,17 +4,20 @@ import android.graphics.Rect
 import com.shinku.reader.data.cache.TranslationRevision
 import com.shinku.reader.domain.source.interactor.OcrWatermarkFilter
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
+import com.shinku.reader.domain.source.interactor.cleanTranslation
 import com.shinku.reader.domain.source.interactor.isUsableTranslation
 import com.shinku.reader.ui.reader.model.TranslatedBlock
 import com.shinku.reader.ui.reader.model.TranslationCache
 import com.shinku.reader.ui.reader.viewer.OverlayBox
 
-internal fun TranslatedBlock.cleanedForDisplay(): TranslatedBlock? {
+private const val RECOGNITION_VERSION = 1
+
+internal fun TranslatedBlock.cleanedForDisplay(glossary: TranslationGlossary): TranslatedBlock? {
     val original = OcrWatermarkFilter.cleanText(originalText)
-    val translation = OcrWatermarkFilter.cleanText(translatedText)
+    val translation = glossary.cleanTranslation(original, translatedText)
     if (original.isEmpty() || translation.isEmpty()) return null
     if (original == originalText && translation == translatedText) return this
-    return copy(originalText = original, translatedText = translation)
+    return copy(originalText = original, translatedText = translation, bubbleRect = boundingBox ?: bubbleRect)
 }
 
 private fun Rect.normalized(width: Int, height: Int): OverlayBox? {
@@ -72,7 +75,7 @@ internal class ReaderTranslationCache(
     private val mixedKey: String? = null,
     private val sourceLanguage: String = "Auto-Detect",
 ) {
-    private fun usable(block: TranslatedBlock): TranslatedBlock? = block.cleanedForDisplay()?.takeIf {
+    private fun usable(block: TranslatedBlock): TranslatedBlock? = block.cleanedForDisplay(glossary)?.takeIf {
         (it.boundingBox ?: it.bubbleRect)?.isEmpty == false && isUsableTranslation(it.originalText, it.translatedText, target, glossary, sourceLanguage)
     }
 
@@ -80,9 +83,11 @@ internal class ReaderTranslationCache(
         val pages = keys.mapNotNull { key ->
             val snapshot = TranslationCache.getSnapshot(chapterId, pageIndex, key, identity) ?: return@mapNotNull null
             val blocks = snapshot.blocks.mapNotNull(::usable)
-            if (blocks.isEmpty()) return@mapNotNull null
-            val complete = snapshot.complete && blocks.size == snapshot.blocks.size
-            SavedReaderTranslation(key, blocks, emptyList(), complete, snapshot.preview.mapNotNull(::usable), snapshot.revision)
+            val preview = snapshot.preview.mapNotNull(::usable)
+            if (blocks.isEmpty() && preview.isEmpty()) return@mapNotNull null
+            val complete = snapshot.complete && blocks.isNotEmpty() && blocks == snapshot.blocks &&
+                snapshot.revision.recognitionVersion == RECOGNITION_VERSION
+            SavedReaderTranslation(key, blocks, emptyList(), complete, preview, snapshot.revision)
         }
         val selected = pages.filterNot { it.key == localAlternative }.maxByOrNull { it.revision.number } ?: pages.firstOrNull()
         val cutoff = selected?.revision?.supersededAreas ?: -1L
@@ -93,20 +98,19 @@ internal class ReaderTranslationCache(
             if (blocks.isEmpty()) return@mapNotNull null
             Triple(key, blocks, snapshot.revision.number)
         }.sortedBy { it.third }
-        val activeAreas = areas.filterNot { it.first == localAlternative && selected != null && selected.key != localAlternative }
-        val latest = maxOf(selected?.revision?.number ?: 0L, activeAreas.lastOrNull()?.third ?: 0L)
-        val key = selected?.key ?: activeAreas.lastOrNull()?.first ?: return null
-        val displayKey = mixedKey?.takeIf { activeAreas.any { area -> area.first != key } } ?: key
+        val latest = maxOf(selected?.revision?.number ?: 0L, areas.lastOrNull()?.third ?: 0L)
+        val key = selected?.key ?: areas.lastOrNull()?.first ?: return null
+        val displayKey = mixedKey?.takeIf { areas.any { area -> area.first != key } } ?: key
         return SavedReaderTranslation(
-            displayKey, selected?.blocks.orEmpty(), activeAreas.flatMap { it.second }, selected?.complete == true,
-            selected?.preview.orEmpty(), TranslationRevision(latest, cutoff),
+            displayKey, selected?.blocks.orEmpty(), areas.flatMap { it.second }, selected?.complete == true,
+            selected?.preview.orEmpty(), TranslationRevision(latest, cutoff, selected?.revision?.recognitionVersion ?: 0),
         )
     }
 
     private fun nextRevision(saved: SavedReaderTranslation?, refresh: Boolean = false): TranslationRevision {
         val previous = saved?.revision ?: TranslationRevision()
         val number = maxOf(System.currentTimeMillis(), previous.number + 1)
-        return TranslationRevision(number, if (refresh) number else previous.supersededAreas)
+        return TranslationRevision(number, if (refresh) number else previous.supersededAreas, RECOGNITION_VERSION)
     }
 
     suspend fun writePage(
@@ -117,15 +121,26 @@ internal class ReaderTranslationCache(
         refresh: Boolean = false,
     ): SavedReaderTranslation {
         require(blocks.isNotEmpty() && key in keys)
+        val retained = if (refresh || saved == null) {
+            blocks
+        } else {
+            saved.blocks.filterNot { old ->
+                val box = old.normalizedTextBox() ?: return@filterNot true
+                blocks.any { fresh ->
+                    val region = fresh.normalizedTextBox() ?: return@any false
+                    box.replacedBy(region, old.originalText.sameDialogue(fresh.originalText))
+                }
+            } + blocks
+        }
         val preview = if (complete || saved == null) {
             emptyList()
         } else {
-            mergeTranslationAreas(saved.display, blocks).filterNot { it in blocks }
+            mergeTranslationAreas(saved.display, retained).filterNot { it in retained }
         }
         val revision = nextRevision(saved, refresh)
-        TranslationCache.put(chapterId, pageIndex, key, blocks, identity, complete, preview, revision)
+        TranslationCache.put(chapterId, pageIndex, key, retained, identity, complete, preview, revision)
         val areas = if (refresh) emptyList() else saved?.areas.orEmpty()
-        return SavedReaderTranslation(key, blocks, areas, complete, preview, revision)
+        return SavedReaderTranslation(key, retained, areas, complete, preview, revision)
     }
 
     suspend fun writeAreas(key: String, blocks: List<TranslatedBlock>) {
